@@ -33,7 +33,12 @@ Glowstead is a cosy farming game set in the Australian inland long after the end
   - Seasons (stage 2): 2 real weeks each, so an 8-week year: spring, summer, autumn, fallout season.
 - **Balance target (stage 3):** by week 8 a daily player farms about 44 plots, a weekly player about 16.
 - **Tech:** plain HTML, CSS and JavaScript (ES modules) with Three.js 0.170 (vendored in `vendor/`, loaded by an import map). Installable PWA. No build step.
-- **Phone first:** Will wants it mainly for phones. Design and test at 390 px portrait first; keep it lean (pixel ratio capped at 2, one shadow-casting light, no post-processing).
+- **Phone first:** Will wants it mainly for phones. Design and test at 390 px portrait first; keep it lean (one shadow-casting light). Smoothness on phones comes first (Will, 2026-12-03: "make it as smooth as possible").
+  - `js/world/quality.js` holds a quality ladder: pixel ratio, bloom size, fine lens detail, shadow redraw rate and anti-aliasing. Phones start at rung 2 (pixel ratio 1.5) and never go above it. The governor steps down when frames drop, steps up only after a long smooth stretch, and remembers the rung (`glowstead-quality`).
+  - Phones also get lighter scenery (`SCENERY`): fewer grass clumps, the plain PCF shadow filter, and no sun shadows for small stones, spinifex or the characters, which keep their contact shadows.
+  - On phones the farm draws at half rate after 4 s without a touch.
+  - Keep full-screen CSS effects (blend modes, filters) off the 3D canvas. The dormant look and the grain are drawn in the grade shader instead.
+  - The grade pass does the tone mapping, so `renderer.toneMapping` stays off.
 - **Saving:** localStorage, saved after every action. Export and import a save file. No accounts, no analytics. Ask the browser for persistent storage, and nudge players to install to the home screen, because Safari can wipe website storage after about 7 days without a visit.
 - **Time-travel tool:** private test panel. Open it with `?dev` in the address or by tapping the version label five times.
 - **Hosting (changed 2026-12-04):** public repo github.com/woeman/glowstead, played at https://woeman.github.io/glowstead/ (GitHub Pages from main, root). Pushing to main updates the live game, so test before pushing.

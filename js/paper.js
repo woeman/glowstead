@@ -23,6 +23,13 @@ const LEADS = [
   { head: 'PERTH CONTINUES TO EXIST, IN ITS WAY', deck: 'Western capital sends a postcard, three years late', body: 'A postcard arrived today postmarked Perth. It shows a beach and says "Wish you were here". It is not addressed to anyone. Your correspondent has decided it was addressed to us, and wishes to reply: we wish we were there too, but we are here, which is also somewhere.' },
   { head: 'UPPER HOUSE PASSES MOTION ON THE CHOOKS', deck: 'Chooks did not attend', body: 'In a sitting that lasted forty seconds and was attended by a recording, the Legislative Council passed a motion recognising chooks as the true custodians of the backyard. The chooks have not responded. They have been seen walking away from the matter in a determined fashion, which is how chooks do politics.' },
   { head: 'THE BIG BANANA HAS NOT BEEN EATEN', deck: 'Regional landmark survives, against expectations of the hungry', body: 'Reports from Coffs Harbour confirm that the Big Banana stands, yellow and unbothered. The Big Prawn, the Big Pineapple and the Big Merino were unavailable for comment. Your correspondent is assembling a register of the Big Things and asks the reader to report any sightings, particularly of the Big Lobster, which has not been seen since the incident.' },
+  { head: 'ULURU HAS BEEN ASKED TO KEEP AN EYE ON THINGS', deck: 'Rock accepts, as it has done before', body: 'Following the departure of everybody, responsibility for the middle of the country has passed to the oldest available party. The rock has not made a statement. It turns red at sunset each evening, which observers have taken as a yes. Your correspondent sends its respects, and asks nothing, and will keep the paper quiet in that direction.' },
+  { head: 'TELEPHONE RINGS IN ALICE SPRINGS', deck: 'Nobody answers; correspondent wonders who was calling', body: 'At 3.12 a.m. a telephone was heard ringing in a phone box on Todd Street. It rang forty times. It was answered by the wind, which said nothing, and the caller hung up. Your correspondent has since tried calling every number in the book and got the same wind, which is beginning to sound familiar. If you were the caller, please try again. We will run.' },
+  { head: 'BELLWETHER ANNOUNCES RECOVERY PLAN', deck: 'Plan to recover is "on track", track "being sought"', body: 'Bellwether Holdings has released a forty-page recovery plan. Pages one to thirty-nine are the cover. Page forty reads "Phase One: wait". Phase One is reported to be going well. Shareholders, of whom there are now none, have welcomed the plan, which a spokesman described as "lean, focused, and largely blank".' },
+  { head: 'THE MURRAY STILL REACHES THE SEA, ON GOOD DAYS', deck: 'River makes the trip "out of habit"', body: 'The country’s longest river was observed reaching the ocean on Tuesday, then thinking better of it on Wednesday. Pelicans along the Coorong report conditions as "fine, considering". Your correspondent notes that rivers do not give up easily, and finds this a useful example.' },
+  { head: 'THE LAST CRICKET MATCH: STUMPS STILL NOT CALLED', deck: 'Test enters its eleventh year; result possible', body: 'Play continues at the Adelaide Oval, where the remaining fielder, a sprinkler, has held the slips cordon without a dropped catch since the change of era. The batting side is thought to have declared, though nobody heard it. Bad light has been offered and refused. Your correspondent will report the result when there is one, and suspects that will not be soon.' },
+  { head: 'A LIGHT ON THE HORIZON', deck: 'Correspondent saw it; correspondent would like you to know', body: 'At 9.40 p.m., looking south-west from the homestead, a small light was seen low on the horizon. It did not move. It was not a star. By morning it was gone. It may have been a campfire. It may have been a reflection. Your correspondent does not wish to raise anyone’s hopes and has, therefore, raised only its own.' },
+  { head: 'THE DOG FENCE STANDS', deck: '5,600 km of wire now guards nothing from nothing', body: 'The great fence running across three states remains upright for most of its length. Dingoes on the northern side and sheep on the southern side have both gone, leaving the fence to do its job on principle. A section near Coober Pedy has started leaning towards the north, which some have read as a sign of the fence choosing sides.' },
   { head: 'THE GREAT ARTESIAN BASIN IS GENEROUS AGAIN', deck: 'Bores near the farm run clear and slightly warm', body: 'Deep under the red country the old water moves, very slowly, like a thought that takes a million years to have. Your correspondent cannot see it but believes in it. Bellwether Water would like to remind you it owns it. The water would like to remind Bellwether it was here first.' },
 ];
 
@@ -49,6 +56,22 @@ const SMALLS = [
   ['LIZARD SUNS ITSELF', 'A bearded dragon sat on the bowser all morning. It is understood to be fully fuelled.'],
   ['FLYWIRE HOLDS', 'The flywire on the kitchen window held against an estimated 400 flies. Mallee Flywire has been informed and is "not surprised".'],
   ['DUST SETTLES', 'Yesterday’s dust settled overnight on everything, evenly, like a fair government.'],
+  ['SPOON FOUND', 'A teaspoon was found in the drawer where the teaspoons are kept. This is the first time in weeks. Celebrations were brief but heartfelt.'],
+  ['WINDMILL SQUEAKS', 'The windmill squeaked once at 4.30 p.m. and then went back to turning quietly. An oiling has been pencilled in, which is as close as the windmill will come.'],
+  ['ANT TRAIL REROUTED', 'The ants that cross the kitchen step have moved their road a hand’s width to the left, without consultation. Your correspondent respects this. It is their road.'],
+  ['STAR FALLS', 'A shooting star crossed the sky over the paddock at 10.06 p.m. A wish was made on the reader’s behalf. It is private.'],
+  ['HAT BLOWS OFF', 'The farmer’s hat blew off near the tank stand and was recovered by the kelpie, who did not give it back for some time. Terms were negotiated.'],
+  ['BILLBOARD PEELS', 'A corner of the billboard poster came loose overnight and has been flapping since. It appears to be waving. Your correspondent has waved back, to be polite.'],
+  ['CLOCK GAINS A MINUTE', 'The kitchen clock is now one minute fast. This puts the homestead one minute into the future, alone. It is quiet there too.'],
+  ['ROSE OPENS', 'The first rose of the week opened by the front gate at about 9 a.m. It is red. It smelt, according to the one person who checked, "like before".'],
+  ['TOAST BURNT', 'Toast was burnt at breakfast. The smoke alarm, which has never worked, did not work. The toast was eaten anyway. This is resilience.'],
+  ['FROG HEARD', 'A frog was heard near the tank overflow after dark. A frog means water and water means a future. Your correspondent did not see the frog and will not intrude.'],
+  ['BOWSER READS ZERO', 'The bowser at the Galah Roadhouse read $0.00 all day, the lowest fuel price on record. There is no fuel. The price remains very competitive.'],
+  ['SHED DOOR SHUTS ITSELF', 'The shed door closed itself in the afternoon wind with a sound like a full stop. Nobody was in the shed. Nobody is ever in the shed. It is a very private shed.'],
+  ['CORRESPONDENT RECHARGES', 'Your correspondent spent four hours on the charger this afternoon and feels much better. It apologises for yesterday’s shorter edition, which was entirely the word "sand".'],
+  ['CAT NOT SEEN', 'There is no cat at the homestead. The Courier reports this daily, in case it changes.'],
+  ['BEES SIGHTED', 'Three bees visited the flowers near the beds. They are the first bees in some time. They stayed eleven minutes and left a good impression.'],
+  ['WASHING DRY', 'The washing on the line was dry by 10.15 a.m., an inland record for the week. It was then dusty by 10.20 a.m. Swings and roundabouts.'],
   ['MYSTERY PIE: DEVELOPMENTS', 'The Galah Roadhouse reports that the mystery pie is now 30% less mystery. The remaining 70% is under review.'],
 ];
 
@@ -69,6 +92,18 @@ const NOTICES = [
   ['BIRTHS', 'A pumpkin, glowing, 4.1 kg, mother and vine doing well.'],
   ['DEATHS', 'None this week. None last week. The Courier is very proud of this column.'],
   ['NOTICE', 'The town meeting will be held on Thursday at the hall. All residents are expected to attend. Your correspondent will set out one chair.'],
+  ['CORRECTION', 'Last Thursday’s item "DOG BARKS AT NOTHING" should have read "DOG BARKS AT SOMETHING WE CANNOT SEE". The kelpie has asked for this to be recorded.'],
+  ['CORRECTION', 'The Courier wrongly reported that the sea was "about four hundred kilometres away". It is about four hundred kilometres away from some of us. We apologise to the sea.'],
+  ['LOST', 'Sense of time, last seen around the change of era. If found, do not return. We are managing.'],
+  ['FOUND', 'One (1) left boot, near the road, pointing east. Owner may collect it from the porch, or may send the right one so they can be together.'],
+  ['FOR SALE', 'Encyclopaedia set, volumes A to Mabel. Volumes Mac to Z lost in the dust storm. Knowledge is now alphabetically incomplete but very thorough about aardvarks.'],
+  ['SWAP', 'Will swap one (1) jar of quince jam for any news from the coast. Any news. Even bad news. Mostly jam.'],
+  ['WANTED', 'Second opinion on the sky. First opinion (ours) is "blue, mostly", but we would welcome a reader’s view.'],
+  ['LETTERS', '"Dear Editor, why do you only print good news? Yours, DISPATCH." Dear DISPATCH, it was all that was left, and we kept it for you.'],
+  ['LETTERS', '"Dear Editor, the crossword has not been printed for nine years. Yours, DISPATCH." The crossword is the empty paddock behind the shed. 1 Across: grass.'],
+  ['PUBLIC NOTICE', 'Bellwether Holdings advises that the warranty on the world has expired. Customers who wish to extend their warranty are invited to send money to an address that is no longer there.'],
+  ['ENGAGEMENTS', 'The windmill and the water tank are pleased to announce nothing whatsoever. They have simply stood next to each other for fifty years, which the Courier considers the same thing.'],
+  ['COMMUNITY CALENDAR', 'Monday: nothing. Tuesday: missing (see LOST). Wednesday: tea. Thursday: town meeting, one chair. Friday: fish and chips, if fish. Weekend: sunset, both days, free entry.'],
   ['SITUATIONS VACANT', 'Journalist. Must be able to type, wait, and find meaning in a tin can. Current incumbent has been doing it for a while and would like a cup of tea.'],
 ];
 
@@ -87,7 +122,44 @@ const STRIPS = [
   { title: 'Terms & Conditions', panels: [['A clerk at the Bellwether counter with a stack of forms.', '', 'Can I refuse them all?'], ['The clerk smiles and presses a big green ACCEPT ALL button.', 'Of course.', ''], ['A ladder descending into an endless archive.', 'Here’s your ladder.', '']] },
   { title: 'Community Art', panels: [['A gallery. A huge mural.', 'Every artist in town contributed to this painting.', ''], ['A visitor, keen.', '', 'Can I meet them?'], ['The guide checks her watch.', 'I’d give it a minute.', '']] },
   { title: 'Public Lake', panels: [['A sign: PUBLIC LAKE. Behind it, a fence round the whole lake.', '', ''], ['Two hikers look through the wire.', '', 'Which bit is public?'], ['The ranger, proudly.', 'The view.', '']] },
+  { title: 'Fresh Air', panels: [['A vending machine in the desert: BELLWETHER AIR, NOW 20% MORE AIR.', '', 'What was in it before?'], ['A clerk polishes the machine lovingly.', 'Mostly air.', ''], ['The customer takes a deep breath out in the open.', '', 'That one’s free, though.']] },
+  { title: 'Open Plan', panels: [['An agent stands on a bare concrete slab. No walls, no roof.', 'Open-plan living.', ''], ['The buyer turns a full circle.', '', 'Where’s the house?'], ['The agent beams.', 'That’s the plan.', '']] },
+  { title: 'Rainfall', panels: [['A farmer at the Bellwether counter, holding a soggy hat.', '', 'It rained last night!'], ['The clerk pulls out a long printed bill.', 'It did.', ''], ['The bill reads: PRECIPITATION, 4 MM, PREMIUM.', 'It’s on your account.', '']] },
+  { title: 'Loyalty Card', panels: [['At the Galah Roadhouse counter, a card with nine pie stamps out of ten.', 'One more and your tenth pie’s free.', ''], ['The customer looks round the empty kitchen.', '', 'When’s the next delivery?'], ['The cook checks a yellowed calendar.', 'Nineteen eighty-seven.', '']] },
+  { title: 'Neighbourhood Watch', panels: [['A sign: NEIGHBOURHOOD WATCH. Behind it, open desert to the horizon.', '', ''], ['A man on a deckchair, binoculars up.', '', 'Anything?'], ['His wife, knitting.', 'Still no neighbourhood.', '']] },
+  { title: 'Customer Feedback', panels: [['A Bellwether robot at a cottage door, clipboard out.', 'How would you rate the end of the world, one to five?', ''], ['The farmer thinks.', '', 'One.'], ['The robot drops the form into a shredder on its chest.', 'Thank you. Your feedback matters.', '']] },
+  { title: 'Postcode', panels: [['A postman with one letter stands at the edge of a vast crater.', '', 'Is this the right address?'], ['A dusty sign at the crater edge: WELCOME.', '', ''], ['He tucks the letter under a rock.', 'Close enough.', '']] },
   { title: 'Low Mileage', panels: [['A salesman pats an old sedan.', 'Only eleven miles on it.', ''], ['The road behind it runs steeply down a hill into a crater.', '', 'Does it run?'], ['He nods.', 'Downhill.', '']] },
+];
+
+// Signals heard on the old wireless overnight: the lore, such as it is.
+const SIGNALS = [
+  ['0214', '7.215 MHz', 'A woman’s voice counting backwards from ninety in Italian. Stopped at forty-one. Resumed at forty-one the next night.'],
+  ['0330', '4.050 MHz', 'Morse, very slow: ALL WELL AT STATION FOUR. Repeated until dawn. Nobody knows where Station Four is. All is apparently well there.'],
+  ['2310', '11.940 MHz', 'Somebody playing the piano, badly but with feeling. The same song, which nobody can name, three times.'],
+  ['0105', '6.810 MHz', 'A weather report for a place called Lamb’s Creek. Sunny, light winds. There is no Lamb’s Creek on any map in the shed.'],
+  ['0440', '9.300 MHz', 'Bellwether Holdings hold music, which has been playing for eleven years. Your call is important to them.'],
+  ['2250', '3.725 MHz', 'Two voices arguing about a footy final. One says it was a goal. The other says it was touched. The signal faded before either won.'],
+  ['0001', '5.555 MHz', 'Silence, but a very clear silence, as if someone were holding the microphone and deciding what to say.'],
+  ['0315', '8.120 MHz', 'A child reading the shipping forecast from memory. Every ship is fine. Every sea is moderate.'],
+  ['0200', '2.400 MHz', 'Numbers, in English: 4, 12, 4, 12, 9. Then: “Tell Margie the chooks are fine.”'],
+  ['2340', '10.010 MHz', 'Dogs. Several dogs, barking happily, somewhere with a lot of echo. The kelpie listened with her head on one side and did not comment.'],
+  ['0410', '7.777 MHz', 'An automated voice: “This is a test of the emergency broadcast system. This is only a test.” It has been a test for a long time.'],
+  ['0130', '6.200 MHz', 'Someone whistling, walking. Footsteps on gravel. A gate. Then the signal went, as signals do.'],
+];
+
+// On this day, in a year nobody kept.
+const ONTHISDAY = [
+  'The last tram in Adelaide reached the end of the line and, finding nobody to turn it round, kept going a little way into a park.',
+  'A tennis ball was hit so high at a country club in Bowral that it has not, on the best available evidence, come down.',
+  'The Bureau of Meteorology issued its final forecast: “Changeable.”',
+  'The last letter to be posted in Australia was mailed at Broken Hill. It said “Thinking of you”. It is still on its way.',
+  'Bellwether Holdings registered the trademark “Tomorrow”, and began charging for it the following day.',
+  'A choir in Ballarat sang the national anthem one final time and, being unsure of the second verse, as usual, hummed.',
+  'The last lawnmower in the suburbs was started on the first pull. Nobody believed it then and nobody believes it now.',
+  'A man in Darwin said “it can’t get any hotter”. It did.',
+  'The Big Lobster was last seen, facing the sea, looking thoughtful.',
+  'The final episode of the long-running radio serial was broadcast. It ended on a cliffhanger. The cliff is still there.',
 ];
 
 // The weather, written up.
@@ -122,6 +194,13 @@ function quirk(R, text) {
   return text;
 }
 
+// The moon's phase for the almanac, from a known new moon (6 January 2000) and the lunar month.
+function moonPhase(date) {
+  const k = (((date.getTime() - Date.UTC(2000, 0, 6, 18, 14)) / 86400000) % 29.530589 + 29.530589) % 29.530589;
+  const names = ['new', 'waxing crescent', 'first quarter', 'waxing gibbous', 'full', 'waning gibbous', 'last quarter', 'waning crescent'];
+  return names[Math.floor((k / 29.530589) * 8 + 0.5) % 8];
+}
+
 function strip(s, src) {
   const panel = ([scene, a, b], k) => `<div class="np-panel np-p${k}"><div class="np-scene">${esc(scene)}</div>${a ? `<div class="np-bub np-a">${esc(a)}</div>` : ''}${b ? `<div class="np-bub np-b">${esc(b)}</div>` : ''}</div>`;
   return `<figure class="np-strip"><figcaption><b>IN THE EVENT OF SURVIVAL</b> <i>${esc(s.title)}</i></figcaption><div class="np-panels">${s.panels.map(panel).join('')}</div><div class="np-credit">${esc(src)}</div></figure>`;
@@ -133,8 +212,8 @@ function edition(dayIndex, { latest, weather, farm }) {
   const dateStr = date.toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long' });
   const issue = dayIndex - 20000;
   const lead = LEADS[Math.floor(R() * LEADS.length)];
-  const smalls = pickN(R, SMALLS, 4);
-  const notices = pickN(R, NOTICES, 2);
+  const smalls = pickN(R, SMALLS, 5);
+  const notices = pickN(R, NOTICES, 3);
   const st = STRIPS[(dayIndex * 5 + 3) % STRIPS.length];
   const ad = ADS[(dayIndex + 2) % ADS.length];
   const src = (typeof window !== 'undefined' && window.__glowAssets && window.__glowAssets[ad.file]) || ad.file;
@@ -147,6 +226,12 @@ function edition(dayIndex, { latest, weather, farm }) {
       : '<article class="np-small"><h4>NEW GARDEN BEDS NOTICED</h4><p>Six raised beds have appeared near the reactor. They are empty. Your correspondent is waiting, as it does, with interest.</p></article>';
   }
   const temp = 27 + Math.floor(R() * 16);
+  const signals = pickN(R, SIGNALS, 2);
+  const otd = ONTHISDAY[Math.floor(R() * ONTHISDAY.length)];
+  const moon = moonPhase(date);
+  const fuelLine = latest && farm && typeof farm.fuelH === 'number'
+    ? (farm.fuelH <= 0 ? 'Mabel: resting, tank empty' : `Mabel: ${Math.max(1, Math.round(farm.fuelH / 24))} day${Math.round(farm.fuelH / 24) === 1 ? '' : 's'} of fuel`)
+    : 'Mabel: humming';
   const wxText = latest && weather ? WX[weather] || WX.clear : WX[['clear', 'fair', 'clear', 'overcast', 'haze'][Math.floor(R() * 5)]];
 
   return `<section class="np-ed${latest ? ' np-latest' : ''}">
@@ -161,8 +246,10 @@ function edition(dayIndex, { latest, weather, farm }) {
       ${farmItem}
       ${smalls.map(([h, b]) => `<article class="np-small"><h4>${esc(h)}</h4><p>${esc(quirk(R, b))}</p></article>`).join('')}
       <aside class="np-wx"><h4>THE WEATHER</h4><p>${esc(wxText)}</p><p class="np-wxt">Top ${temp}° · Fallout: light · Galahs: scattered</p></aside>
+      <aside class="np-signals"><h4>SIGNALS RECEIVED</h4>${signals.map(([t, f, b]) => `<p><span class="np-sig">${esc(t)}h · ${esc(f)}</span> ${esc(b)}</p>`).join('')}<p class="np-sigfoot">The Courier listens every night. If this is you, please say more.</p></aside>
       <figure class="np-ad"><img src="${src}" alt="${esc(ad.name)} advertisement" loading="lazy"><figcaption>${esc(ad.line)}</figcaption></figure>
       ${notices.map(([h, b]) => `<article class="np-notice"><h5>${esc(h)}</h5><p>${esc(b)}</p></article>`).join('')}
+      <aside class="np-almanac"><h4>ALMANAC</h4><p>Moon: ${esc(moon)}<br>${esc(fuelLine)}<br>Kettle: on</p><h5>ON THIS DAY</h5><p>${esc(otd)}</p></aside>
     </div>
     ${strip(st, 'Drawn from the Courier’s archive. Artist unknown, presumed busy.')}
   </section>`;

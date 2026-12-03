@@ -771,7 +771,7 @@ function paperUnread() {
 function openPaper() {
   closeSheet();
   const harvested = Object.values(state.crate || {}).reduce((a, n) => a + n, 0);
-  $('paperScroll').innerHTML = renderPaper({ weather: scene.weather().kind, farm: { harvested } });
+  $('paperScroll').innerHTML = renderPaper({ weather: scene.weather().kind, farm: { harvested, fuelH: state.fuel } });
   $('paperScroll').scrollTop = 0;
   $('paper').hidden = false;
   try { store.setItem(PAPER_KEY, String(editionDay())); } catch (e) { /* no storage */ }
