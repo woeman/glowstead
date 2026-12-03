@@ -10,7 +10,7 @@ const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 const dataUrl = (text) => `data:text/javascript;base64,${Buffer.from(text).toString('base64')}`;
 
 // Our own modules: point relative imports at bare names the import map knows.
-const ours = ['js/crops.js', 'js/weather.js', 'js/state.js', 'js/scene3d.js', 'js/main.js',
+const ours = ['js/crops.js', 'js/weather.js', 'js/gags.js', 'js/state.js', 'js/scene3d.js', 'js/main.js',
   ...readdirSync(new URL('../js/world/', import.meta.url)).filter((f) => f.endsWith('.js')).map((f) => `js/world/${f}`)];
 const imports = {};
 for (const f of ours) {
@@ -27,9 +27,16 @@ for (const dir of readdirSync(new URL('../vendor/addons/', import.meta.url))) {
   }
 }
 
+// Pictures and fonts, inlined so the preview needs nothing else.
+const b64 = (f) => readFileSync(new URL(`../${f}`, import.meta.url)).toString('base64');
+const assets = {};
+for (const f of readdirSync(new URL('../art/ads/', import.meta.url)).filter((x) => x.endsWith('.jpg'))) assets[`art/ads/${f}`] = `data:image/jpeg;base64,${b64(`art/ads/${f}`)}`;
+const css = read('style.css').replace(/url\((vendor\/fonts\/[^)]+\.woff2)\)/g, (_, f) => `url(data:font/woff2;base64,${b64(f)})`);
+
 let html = read('index.html')
   .replace(/<link rel="(manifest|icon|apple-touch-icon)"[^>]*>\n?/g, '')
-  .replace('<link rel="stylesheet" href="style.css">', `<meta name="claude:viewport-fit-sides" content="cover">\n<style>\n${read('style.css')}\n</style>`)
+  .replace(/<link rel="preload"[^>]*>\n?/g, '')
+  .replace('<link rel="stylesheet" href="style.css">', `<meta name="claude:viewport-fit-sides" content="cover">\n<style>\n${css}\n</style>\n<script>window.__glowAssets = ${JSON.stringify(assets)};</script>`)
   .replace(/<script type="importmap">[\s\S]*?<\/script>/, `<script type="importmap">${JSON.stringify({ imports })}</script>`)
   .replace('<script type="module" src="js/main.js"></script>', `<script type="module">import 'gs/js/main.js';</script>`);
 // The preview has no service worker to register.

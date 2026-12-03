@@ -1,5 +1,5 @@
 // Offline support: keep a copy of the game's files so it opens without a connection.
-const CACHE = 'glowstead-v0.5.0';
+const CACHE = 'glowstead-v0.6.0';
 const FILES = [
   './', 'index.html', 'style.css', 'manifest.webmanifest',
   'js/main.js', 'js/state.js', 'js/crops.js', 'js/scene3d.js',
@@ -10,7 +10,9 @@ const FILES = [
   'vendor/addons/objects/Sky.js', 'vendor/addons/utils/BufferGeometryUtils.js',
   'vendor/addons/postprocessing/EffectComposer.js', 'vendor/addons/postprocessing/RenderPass.js', 'vendor/addons/postprocessing/UnrealBloomPass.js',
   'vendor/addons/postprocessing/OutputPass.js', 'vendor/addons/postprocessing/ShaderPass.js', 'vendor/addons/postprocessing/MaskPass.js', 'vendor/addons/postprocessing/Pass.js',
-  'vendor/addons/shaders/CopyShader.js', 'vendor/addons/shaders/LuminosityHighPassShader.js', 'vendor/addons/shaders/OutputShader.js', 'js/world/post.js', 'js/world/junk.js',
+  'vendor/addons/shaders/CopyShader.js', 'vendor/addons/shaders/LuminosityHighPassShader.js', 'vendor/addons/shaders/OutputShader.js', 'js/world/post.js', 'js/world/junk.js', 'js/world/posters.js', 'js/gags.js',
+  'vendor/fonts/saira-stencil.woff2', 'vendor/fonts/share-tech-mono.woff2', 'vendor/fonts/barlow-cond-500.woff2', 'vendor/fonts/barlow-cond-700.woff2',
+  'art/ads/southern-shade.jpg', 'art/ads/cockys-pies.jpg', 'art/ads/harbour-glimpses.jpg', 'art/ads/mallee-flywire.jpg', 'art/ads/sunland-plaza.jpg',
   'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
 ];
 

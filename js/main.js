@@ -6,6 +6,7 @@ import {
   formatDuration,
 } from './state.js';
 import { createScene } from './scene3d.js';
+import { randomBulletin } from './gags.js';
 
 const $ = (id) => document.getElementById(id);
 // Some browsers (private windows, embedded previews) block storage; fall back to memory.
@@ -30,6 +31,10 @@ if (!state) {
 }
 
 const canvas = $('scene');
+// A word from the wireless while the farm is put together, then a breath so the screen can show it.
+const bootBulletin = randomBulletin();
+$('bootMsg').innerHTML = `<b>${bootBulletin.from.toUpperCase()}</b><br>${bootBulletin.text}`;
+await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 30)));
 const scene = createScene(canvas);
 let selected = -1;
 let wakeAt = 0;
@@ -66,7 +71,16 @@ canvas.addEventListener('pointerup', (e) => {
 canvas.addEventListener('pointercancel', () => { down = null; });
 
 // ---------- the main loop ----------
+let booted = false;
+const bootAt = performance.now();
 function frame(ms) {
+  if (!booted) {
+    booted = true;
+    // Leave the start-up screen long enough to read the bulletin; a tap skips it.
+    const hide = () => { $('boot').classList.add('done'); setTimeout(() => { $('boot').hidden = true; }, 700); };
+    $('boot').addEventListener('pointerdown', hide, { once: true });
+    setTimeout(hide, Math.max(600, 3200 - (performance.now() - bootAt)));
+  }
   const t = now(state);
   let hour = localHour(t);
   if (verandah) {
@@ -101,15 +115,16 @@ function updateHUD() {
   $('fuelFill').classList.toggle('low', fuelFrac < 0.2);
   const dormant = isDormant(state);
   $('fuelBtn').classList.toggle('dormant', dormant);
-  $('fuelText').textContent = dormant ? 'Out of fuel' : `${formatDuration(state.fuel)} left`;
+  $('fuelText').textContent = dormant ? 'Out of fuel' : window.innerWidth < 600 ? shortDur(state.fuel) : `${formatDuration(state.fuel)} left`;
   const d = new Date(t);
   const time = d.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' });
   const wx = scene.weather();
   const dark = d.getHours() < 6 || d.getHours() >= 20;
-  const icon = dark && (wx.kind === 'clear' || wx.kind === 'fair') ? (wx.kind === 'clear' ? '🌙' : '☁️') : wx.icon;
+  // The weather station's readout: short codes, like the old gear printed.
+  const code = { clear: dark ? 'CLR NIGHT' : 'CLEAR', fair: 'FAIR', overcast: 'OVERCAST', haze: 'DUST HAZE', storm: 'DUST STORM' }[wx.kind] || wx.name;
   $('clock').textContent = window.innerWidth < 600
-    ? `${icon} ${d.toLocaleDateString('en-AU', { weekday: 'short' })} ${time}`
-    : `${icon} ${d.toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long' })}, ${time}`;
+    ? `${d.toLocaleDateString('en-AU', { weekday: 'short' })} ${time}`
+    : `${d.toLocaleDateString('en-AU', { weekday: 'short', day: '2-digit', month: 'short' })} · ${time} · ${code}`;
   $('clock').title = wx.name;
   const ripe = state.plots.filter(isRipe).length;
   $('ripeCount').hidden = ripe === 0;
@@ -194,7 +209,7 @@ function makeTag(kind, i) {
   const b = document.createElement('button');
   b.className = 'tag';
   b.setAttribute('aria-label', kind === 'reactor' ? 'Mabel' : `Garden bed ${i + 1}`);
-  b.innerHTML = `<svg viewBox="0 0 40 40" class="ring"><circle cx="20" cy="20" r="17" class="track"/><circle cx="20" cy="20" r="17" class="fill" stroke-dasharray="${RING}" stroke-dashoffset="${RING}"/></svg><span class="dot"></span><span class="txt"></span><span class="drop" hidden>💧</span>`;
+  b.innerHTML = `<svg viewBox="0 0 40 40" class="ring"><circle cx="20" cy="20" r="17" class="track"/><circle cx="20" cy="20" r="17" class="fill" stroke-dasharray="${RING}" stroke-dashoffset="${RING}"/></svg><span class="dot"></span><span class="txt"></span><span class="drop" hidden>DRY</span>`;
   b.onclick = (e) => { e.stopPropagation(); if (kind === 'reactor') openReactor(); else openPlot(i); };
   $('tags').appendChild(b);
   tags.push({ kind, i, el: b, fill: b.querySelector('.fill'), dot: b.querySelector('.dot'), txt: b.querySelector('.txt'), drop: b.querySelector('.drop') });
@@ -484,7 +499,7 @@ function firstVisit() {
       <li>Tap a plot to plant, water and harvest.</li>
       <li>Keep Mabel fuelled. A full tank lasts 8 days.</li>
       <li>If she runs dry, the farm simply pauses until you're back. Nothing dies.</li>
-      <li>Swipe to look around.</li>
+      <li>Drag to move about, pinch to zoom, and tap Turn to swing the camera round.</li>
     </ul>
     <p class="quip">In the event of survival, please enjoy your farm.</p>
     <div class="row"><button class="btn" id="fvGo">Get started</button></div>`);
@@ -501,6 +516,7 @@ $('menuBtn').onclick = () => {
     <p class="muted">Buyers will come by in a later update. For now, it's a very satisfying pile.</p>
     <h3>Seeds</h3><p>${esc(seeds.join(', '))}</p>
     <div class="list">
+      <button class="btn ghost" id="mWireless">Tune the wireless</button>
       <button class="btn ghost" id="mVerandah">Sit on the verandah (watch a day go by)</button>
       <button class="btn ghost" id="mInstall">Add to your home screen</button>
       <button class="btn ghost" id="mExport">Save a backup file</button>
@@ -509,6 +525,7 @@ $('menuBtn').onclick = () => {
     <p class="muted">Your farm is saved on this device automatically. There are no accounts and nothing is tracked.</p>`);
   $('mClose').onclick = closeModal;
   $('mVerandah').onclick = () => { closeModal(); startVerandah(); };
+  $('mWireless').onclick = wireless;
   $('mInstall').onclick = installHelp;
   $('mExport').onclick = exportSave;
   $('mImport').onclick = () => $('importFile').click();
@@ -615,7 +632,7 @@ function openDev() { $('dev').hidden = false; updateDev(); }
 $('devClose').onclick = () => { $('dev').hidden = true; };
 
 // Tap the clock for the weather report.
-$('clock').onclick = () => { const w = scene.weather(); toast(`${w.icon} ${w.name}. ${w.quip}`); };
+$('clock').onclick = () => { const w = scene.weather(); toast(`${w.name.toUpperCase()}. ${w.quip}`); };
 
 // Test tool: step through each kind of weather, then back to the real forecast.
 const WX = [null, 'clear', 'fair', 'overcast', 'haze', 'storm'];
@@ -688,3 +705,32 @@ function start() {
 }
 
 start();
+
+// ---------- camera keys: one finger moves by default; the Turn key swaps it to turning ----------
+$('camTurn').onclick = () => {
+  const turning = scene.dragMode() !== 'turn';
+  scene.setDragMode(turning ? 'turn' : 'move');
+  $('camTurn').setAttribute('aria-pressed', String(turning));
+  haptic(6);
+  toast(turning ? 'Drag to turn the camera. Tap Turn again to move about.' : 'Drag to move about. Pinch to zoom.');
+};
+$('camHome').onclick = () => {
+  closeSheet();
+  scene.goHome();
+  haptic(6);
+};
+
+// ---------- the wireless: what's left of broadcasting ----------
+let lastBulletin = null;
+function wireless() {
+  const b = randomBulletin(lastBulletin);
+  lastBulletin = b;
+  showModal(`<button class="sheet-close" id="mClose" aria-label="Close">×</button>
+    <h2>The wireless</h2>
+    <p class="muted">Crackle. Hiss. A voice that has been cheerful since 1953.</p>
+    <p class="quip"><b>${esc(b.from.toUpperCase())}:</b> ${esc(b.text)}</p>
+    <div class="row"><button class="btn" id="wNext">Next station</button><button class="btn ghost" id="wOff">Switch off</button></div>`);
+  $('mClose').onclick = closeModal;
+  $('wOff').onclick = closeModal;
+  $('wNext').onclick = () => { haptic(5); wireless(); };
+}

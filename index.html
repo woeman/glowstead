@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
   <title>Glowstead</title>
   <meta name="description" content="A cosy farming game at the end of the world. In the event of survival.">
-  <meta name="theme-color" content="#2a1d1a">
+  <meta name="theme-color" content="#14120f">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -13,27 +13,40 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Glowstead">
+  <link rel="preload" href="vendor/fonts/saira-stencil.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <canvas id="scene" aria-label="Your farm. Drag to look around, tap a garden bed or the reactor."></canvas>
+  <div id="boot" class="boot">
+    <div class="boot-screen crt">
+      <div class="boot-head">MABEL HOMESTEAD SYSTEMS <span>MK II</span></div>
+      <div class="boot-line">WARMING VALVES<span class="boot-dots"></span></div>
+      <div id="bootMsg" class="boot-msg"></div>
+    </div>
+  </div>
+  <canvas id="scene" aria-label="Your farm. Drag to move around, pinch to zoom, tap a garden bed or the reactor."></canvas>
 
   <header class="hud-top">
     <button id="fuelBtn" class="fuel" aria-label="Reactor fuel">
-      <span class="fuel-label">Mabel</span>
+      <span class="fuel-label">Mabel</span><span class="fuel-lamp"></span>
       <span class="fuel-bar"><span id="fuelFill" class="fuel-fill"></span></span>
       <span id="fuelText" class="fuel-text">8 days</span>
     </button>
-    <button id="clock" class="clock" aria-label="Weather and time"></button>
-    <button id="menuBtn" class="round" aria-label="Menu">☰</button>
+    <button id="clock" class="clock crt" aria-label="Weather and time"></button>
+    <button id="menuBtn" class="round" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
   </header>
 
-  <nav class="hud-bottom">
-    <button id="actRefuel" class="act"><span class="ico">⛽</span><span>Refuel</span></button>
-    <button id="actWater" class="act"><span class="ico">💧</span><span>Water</span></button>
-    <button id="actHarvest" class="act"><span class="ico">🧺</span><span>Harvest</span><b id="ripeCount" class="badge" hidden>0</b></button>
-    <button id="actPlant" class="act"><span class="ico">🌱</span><span>Plant</span></button>
+  <nav class="hud-bottom panel">
+    <button id="actRefuel" class="act"><svg class="ico" viewBox="0 0 24 24"><path d="M6 3h7l3 3v15H6z"/><path d="M9 3v3h4"/><path d="M16 9l3 2v7a1.5 1.5 0 0 1-3 0v-3"/><path d="M9 11l4 4M13 11l-4 4"/></svg><span>Refuel</span></button>
+    <button id="actWater" class="act"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3c3.5 4.6 6 8 6 11a6 6 0 0 1-12 0c0-3 2.5-6.4 6-11z"/><path d="M9.5 15a2.6 2.6 0 0 0 2.5 2.5"/></svg><span>Water</span></button>
+    <button id="actHarvest" class="act"><svg class="ico" viewBox="0 0 24 24"><path d="M3 11h18l-2 9H5z"/><path d="M7 11l3-6M17 11l-3-6"/><path d="M9 14v3M12 14v3M15 14v3"/></svg><span>Harvest</span><b id="ripeCount" class="badge" hidden>0</b></button>
+    <button id="actPlant" class="act"><svg class="ico" viewBox="0 0 24 24"><path d="M12 21v-9"/><path d="M12 12c0-4 3-6 7-6 0 4-3 6-7 6z"/><path d="M12 14c0-3-2.5-5-6-5 0 3 2.5 5 6 5z"/><path d="M7 21h10"/></svg><span>Plant</span></button>
   </nav>
+
+  <div class="cam-ctrl">
+    <button id="camTurn" class="key" aria-pressed="false" aria-label="Turn the camera"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 9"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-13.7 5.6L4 15"/><path d="M4 20v-5h5"/></svg><span>Turn</span></button>
+    <button id="camHome" class="key" aria-label="Back to the starting view"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg><span>Home</span></button>
+  </div>
 
   <div id="installTip" class="banner" hidden>
     <p><b>Keep your farm safe.</b> Add Glowstead to your home screen so your phone doesn't tidy your save away.</p>
@@ -63,7 +76,7 @@
     </div>
   </aside>
 
-  <button id="version" class="version" aria-label="Version">v0.5</button>
+  <button id="version" class="version" aria-label="Version">v0.6</button>
   <input id="importFile" type="file" accept=".json,application/json" hidden>
 
   <script type="importmap">

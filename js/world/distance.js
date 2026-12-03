@@ -192,8 +192,108 @@ export function createDistance(scene, T) {
   trees.castShadow = true;
   scene.add(trees);
 
+
+  // ---- The old power station's cooling tower, far off and overgrown (after Will's photos) ----
+  // Vines pour down from a crown of golden crops on the rim; at night the arches round its foot
+  // glow where a settlement has moved in. Steam still drifts from the top on a still day.
+  const TW = { x: -150, z: -290, h: 44 };
+  const towerTex = canvasTex(1024, 512, (g, w, h) => {
+    g.fillStyle = '#9a9286';
+    g.fillRect(0, 0, w, h);
+    // Panels of poured concrete, darker rain streaks running down.
+    for (let y = 0; y < h; y += 28) { g.fillStyle = `rgba(60,50,40,${0.05 + Math.random() * 0.06})`; g.fillRect(0, y, w, 2); }
+    for (let i = 0; i < 260; i++) {
+      const x = Math.random() * w;
+      const y = Math.random() * h * 0.6;
+      const len = 40 + Math.random() * 260;
+      const gr = g.createLinearGradient(0, y, 0, y + len);
+      gr.addColorStop(0, 'rgba(50,40,32,0.35)');
+      gr.addColorStop(1, 'rgba(50,40,32,0)');
+      g.fillStyle = gr;
+      g.fillRect(x, y, 1 + Math.random() * 5, len);
+    }
+    // Vines spilling over the rim in long ragged curtains.
+    for (let i = 0; i < 70; i++) {
+      const x = Math.random() * w;
+      const len = 40 + Math.pow(Math.random(), 1.6) * 300;
+      const wd = 6 + Math.random() * 26;
+      for (let k = 0; k < len; k += 4) {
+        const f = k / len;
+        g.fillStyle = `rgba(${60 + Math.random() * 40},${100 + Math.random() * 50},${40 + Math.random() * 20},${0.85 - f * 0.5})`;
+        g.beginPath();
+        g.arc(x + Math.sin(k * 0.05 + i) * 4 + (Math.random() - 0.5) * wd, k, 2 + Math.random() * 4 * (1 - f * 0.6), 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+    // Golden crop line along the rim.
+    for (let x = 0; x < w; x += 2) { g.fillStyle = `rgba(${210 + Math.random() * 40},${170 + Math.random() * 40},60,1)`; g.fillRect(x, 0, 2, 6 + Math.random() * 8); }
+    // Dark arches round the base.
+    g.fillStyle = '#2a2420';
+    for (let i = 0; i < 24; i++) {
+      const x = (i + 0.5) * (w / 24);
+      g.beginPath();
+      g.moveTo(x - 14, h);
+      g.lineTo(x - 14, h - 34);
+      g.quadraticCurveTo(x, h - 58, x + 14, h - 34);
+      g.lineTo(x + 14, h);
+      g.fill();
+    }
+  });
+  // The glow map: lamp-lit arches, and a few windows dotted up a stair.
+  const towerGlow = canvasTex(1024, 512, (g, w, h) => {
+    g.fillStyle = '#000';
+    g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 24; i++) {
+      if (Math.random() < 0.25) continue;
+      const x = (i + 0.5) * (w / 24);
+      const gr = g.createRadialGradient(x, h - 14, 2, x, h - 14, 22);
+      gr.addColorStop(0, 'rgba(255,190,110,1)');
+      gr.addColorStop(1, 'rgba(255,140,60,0)');
+      g.fillStyle = gr;
+      g.fillRect(x - 24, h - 50, 48, 50);
+    }
+    for (let i = 0; i < 30; i++) { g.fillStyle = 'rgba(255,200,120,0.9)'; g.fillRect(Math.random() * w, h * 0.3 + Math.random() * h * 0.55, 2, 3); }
+  });
+  const prof = [];
+  for (let i = 0; i <= 24; i++) {
+    const f = i / 24;
+    const y = f * TW.h;
+    const r = 10 * Math.sqrt(1 + Math.pow((y - TW.h * 0.76) / 23, 2));
+    prof.push(new THREE.Vector2(r, y));
+  }
+  const towerMat = new THREE.MeshStandardMaterial({ map: towerTex, emissiveMap: towerGlow, emissive: '#ffb070', emissiveIntensity: 0, roughness: 0.95, side: THREE.DoubleSide });
+  // Fog it as if it were a little nearer than it is, so its stains and vines still show on a clear
+  // day, but a dust storm still swallows it.
+  towerMat.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', 'float fogF = smoothstep(fogNear, fogFar, vFogDepth * 0.6); gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, fogF);');
+  };
+  const tower = new THREE.Mesh(new THREE.LatheGeometry(prof, 48), towerMat);
+  tower.position.set(TW.x, heightAt(TW.x, TW.z) - 1, TW.z);
+  scene.add(tower);
+  // The crown of crops on the rim.
+  const crown = new THREE.Mesh(new THREE.TorusGeometry(prof[24].x - 0.4, 1.1, 6, 48), new THREE.MeshStandardMaterial({ color: '#c8a040', roughness: 0.9, emissive: '#5a4010', emissiveIntensity: 0.15 }));
+  crown.rotation.x = Math.PI / 2;
+  crown.position.set(TW.x, tower.position.y + TW.h + 0.4, TW.z);
+  crown.scale.set(1, 1, 0.6);
+  scene.add(crown);
+  // A slow plume of steam from the top.
+  const steamMat = new THREE.SpriteMaterial({ map: T.cloud, color: '#f4ece4', transparent: true, opacity: 0.35, depthWrite: false });
+  const plume = [];
+  for (let i = 0; i < 6; i++) {
+    const sp = new THREE.Sprite(steamMat.clone());
+    sp.scale.set(15 + i * 5, 8 + i * 2.5, 1);
+    scene.add(sp);
+    plume.push(sp);
+  }
+
   const cTmp = new THREE.Color();
-  function update({ horizon, night, sun }) {
+  function update({ horizon, night, sun, t = 0, dust = 0 }) {
+    towerMat.emissiveIntensity = night * 1.6;
+    for (let i = 0; i < plume.length; i++) {
+      const k = ((t * 0.01 + i / plume.length) % 1);
+      plume[i].position.set(TW.x + k * 18, tower.position.y + TW.h + 3 + k * 16, TW.z + k * 4);
+      plume[i].material.opacity = Math.sin(k * Math.PI) * (0.4 - night * 0.25) * (1 - dust * 0.7);
+    }
     // Aerial perspective: each layer of hills takes on more of the sky's colour.
     for (const l of layers) {
       cTmp.copy(l.base).multiplyScalar(0.55 + 0.45 * (1 - night)).lerp(sun, 0.12 * (1 - night));

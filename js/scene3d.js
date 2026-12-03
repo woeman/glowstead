@@ -3,6 +3,7 @@
 // createScene(canvas) -> { resize, render, pick, controls }.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { MOUSE, TOUCH } from 'three';
 import { FUEL_MAX_H } from './state.js';
 import { makeTextures } from './world/textures.js';
 import { createSky } from './world/sky.js';
@@ -16,6 +17,8 @@ import { createDistance } from './world/distance.js';
 import { weatherAt } from './weather.js';
 import { createPost } from './world/post.js';
 import { createJunk } from './world/junk.js';
+import { createPosters } from './world/posters.js';
+import { heightAt } from './world/ground.js';
 
 const BED_X = [-0.5, 2.0, 4.5];
 const BED_Z = [-1.0, 1.0];
@@ -31,6 +34,7 @@ const LAYOUT = {
   mill: { x: 4.5, z: -12.5 },
   pole: { x: 17, z: 3 },
   billboard: { x: -14, z: -14, ry: 0.35 },
+  hoarding: { x: -6.5, z: -15.5, ry: 0.26 },
   sign: { x: -4.9, z: 1.9 },
   shed: { x: -14, z: -4 },
   ruins: [{ x: -32, z: -36, ry: 0.3 }, { x: 26, z: -28, ry: -0.5 }],
@@ -90,13 +94,37 @@ export function createScene(canvas) {
   controls.target.copy(TARGET);
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
-  controls.enablePan = false;
+  // Moving about: one finger (or the left mouse button) slides the camera across the farm,
+  // two fingers pinch to zoom and twist to turn. The turn button swaps one finger to turning.
+  controls.enablePan = true;
+  controls.screenSpacePanning = false;
+  controls.panSpeed = 1.1;
   controls.minPolarAngle = 0.7;
   controls.maxPolarAngle = 1.42;
-  controls.minAzimuthAngle = -1.0;
-  controls.maxAzimuthAngle = 1.0;
+  controls.minAzimuthAngle = -1.7;
+  controls.maxAzimuthAngle = 1.7;
   controls.rotateSpeed = 0.6;
-  controls.zoomSpeed = 0.8;
+  controls.zoomSpeed = 0.9;
+  controls.zoomToCursor = true;
+  let dragMode = 'move';
+  function setDragMode(m) {
+    dragMode = m;
+    const one = m === 'turn' ? TOUCH.ROTATE : TOUCH.PAN;
+    controls.touches = { ONE: one, TWO: TOUCH.DOLLY_ROTATE };
+    controls.mouseButtons = { LEFT: m === 'turn' ? MOUSE.ROTATE : MOUSE.PAN, MIDDLE: MOUSE.DOLLY, RIGHT: m === 'turn' ? MOUSE.PAN : MOUSE.ROTATE };
+  }
+  setDragMode('move');
+  // Keep the camera over the homestead: the point it looks at can't wander past the fence line.
+  const BOUND = { x0: -18, x1: 20, z0: -18, z1: 12 };
+  const clampV = new THREE.Vector3();
+  function clampTarget() {
+    clampV.copy(controls.target);
+    controls.target.x = THREE.MathUtils.clamp(controls.target.x, BOUND.x0, BOUND.x1);
+    controls.target.z = THREE.MathUtils.clamp(controls.target.z, BOUND.z0, BOUND.z1);
+    controls.target.y = THREE.MathUtils.clamp(controls.target.y, 0.3, 3);
+    clampV.sub(controls.target);
+    if (clampV.lengthSq() > 0) camera.position.sub(clampV);
+  }
 
   const T = makeTextures(renderer.capabilities.getMaxAnisotropy());
   const R = rng(99);
@@ -130,6 +158,7 @@ export function createScene(canvas) {
   scene.children.filter((c) => c.isGroup && !before.has(c)).forEach(bakeGroup);
   const people = createCharacters(scene, LAYOUT);
   const junk = createJunk(scene, T);
+  const posters = createPosters(scene, LAYOUT, heightAt);
   bakeContactShadows(scene);
   bakeStatic(scene);
   const hitTargets = [...beds.hits, mabel.hit];
@@ -195,8 +224,8 @@ export function createScene(canvas) {
     const dir = new THREE.Vector3(portrait ? -0.05 : LENS.dx, Math.sin(el), Math.cos(el)).normalize();
     home.pos.copy(home.target).addScaledVector(dir, dist);
     home.portrait = portrait;
-    controls.maxDistance = dist * 1.5;
-    homeMinDist = Math.min(7, dist * 0.55);
+    controls.maxDistance = dist * 1.6;
+    homeMinDist = 3.5;
     if (!focused) {
       controls.minDistance = homeMinDist;
       controls.target.copy(home.target);
@@ -272,6 +301,7 @@ export function createScene(canvas) {
   let homeMinDist = 7;
   let focused = null;
   let glide = null;
+  let back = null;
   const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
   function glideTo(toT, toP, dur = 0.9) {
     glide = { fT: controls.target.clone(), fP: camera.position.clone(), toT, toP, start: performance.now(), dur: dur * 1000 };
@@ -280,6 +310,7 @@ export function createScene(canvas) {
     let at;
     if (kind === 'reactor') at = new THREE.Vector3(LAYOUT.mabel.x, 1.2, LAYOUT.mabel.z);
     else at = new THREE.Vector3(LAYOUT.beds[i].x, 0.45, LAYOUT.beds[i].z);
+    if (!focused) back = { t: controls.target.clone(), p: camera.position.clone() };
     focused = { kind, i };
     controls.minDistance = 2.5;
     // Keep looking from roughly the same side, but come in closer and a little higher.
@@ -293,6 +324,16 @@ export function createScene(canvas) {
   function unfocus() {
     if (!focused) return;
     focused = null;
+    controls.minDistance = homeMinDist;
+    // Go back to wherever the player was looking before, not all the way home.
+    if (back) glideTo(back.t, back.p, 1.0);
+    else glideTo(home.target.clone(), home.pos.clone(), 1.0);
+    back = null;
+  }
+  // The recentre button: glide back to the starting view.
+  function goHome() {
+    focused = null;
+    back = null;
     controls.minDistance = homeMinDist;
     glideTo(home.target.clone(), home.pos.clone(), 1.0);
   }
@@ -367,7 +408,7 @@ export function createScene(canvas) {
     scene.fog.far = 420 - w.haze * 300 - w.dust * 60;
     groundCol.copy(L.hemiG);
     sky.update({ dir, night, sunCol: L.sun, time: t, camera, groundCol, weather: w, dustCol });
-    distance.update({ horizon: scene.fog.color, night, sun: L.sun });
+    distance.update({ horizon: scene.fog.color, night, sun: L.sun, t, dust: w.dust });
     ground.update(t, wind);
 
     const wake = info.wakeAt ? Math.max(0, 1 - (t - info.wakeAt) / 2.5) : 0;
@@ -435,6 +476,7 @@ export function createScene(canvas) {
     stepGlide();
     stepBursts(t);
     controls.update();
+    if (!glide) clampTarget();
     post.render(t, { night, dust: w.dust });
   }
 
@@ -442,6 +484,7 @@ export function createScene(canvas) {
   // For the private test tools: lets a test script move the camera.
   if (/[?&]dev\b/.test(location.search)) window.__glowCam = { camera, controls, renderer, scene, setWeather: (k) => { forcedWeather = k || null; } };
   return {
+    setDragMode, dragMode: () => dragMode, goHome,
     resize, render, pick, controls,
     weather: () => lastWeather,
     post,
