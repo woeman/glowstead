@@ -53,6 +53,10 @@ function stadiumShape(len, r) {
   return s;
 }
 
+// The window layout, shared between the painted band and its night-glow map.
+const WIN = [];
+let doorMat = null;
+
 export function createDiner(scene, T, at) {
   const g = new THREE.Group();
   g.position.set(at.x, heightAt(at.x, at.z), at.z);
@@ -80,18 +84,76 @@ export function createDiner(scene, T, at) {
     for (let x = 0; x < w; x += 8) { c.fillStyle = 'rgba(255,255,255,0.35)'; c.fillRect(x, h - 0.3 * h, 2, 0.3 * h); c.fillStyle = 'rgba(0,0,0,0.18)'; c.fillRect(x + 5, h - 0.3 * h, 2, 0.3 * h); }
     band(0.3, 0.37, '#c43a32');
     band(0.37, 0.39, '#e8ecec');
-    // Window ribbon: dark glass, chrome mullions, red booth backs and little lamps.
-    band(0.39, 0.74, '#1c2428');
-    for (let x = 0; x < w; x += 64) {
-      c.fillStyle = '#7a2a28';
-      c.fillRect(x + 8, h - 0.56 * h, 46, 0.16 * h);
-      c.fillStyle = '#e8d8a8';
-      c.fillRect(x + 22, h - 0.51 * h, 18, 0.04 * h);
-      c.fillStyle = '#d8dcdc';
-      c.fillRect(x, h - 0.74 * h, 4, 0.35 * h);
-      c.fillStyle = 'rgba(255,200,120,0.9)';
-      c.beginPath(); c.arc(x + 32, h - 0.68 * h, 4, 0, Math.PI * 2); c.fill();
+    // Window ribbon: one big pane per metre. Inside, red vinyl booths, chrome-edged tables,
+    // a pendant lamp, and venetian blinds let down to different heights. A sticker here and
+    // there, one cracked pane, and dust caught along the bottom of the glass.
+    band(0.39, 0.74, '#1a2024');
+    const gTop = h - 0.74 * h;
+    const gH = 0.35 * h;
+    const R = (() => { let q = 77; return () => ((q = (q * 16807) % 2147483647) / 2147483647); })();
+    WIN.length = 0;
+    for (let k = 0; k < 4; k++) {
+      const x = k * 256;
+      const blind = [0.18, 0.45, 0.1, 0.3][k];
+      WIN.push({ x, blind });
+      // Back wall of the diner: warm cream tiles with a chequered dado.
+      c.fillStyle = '#3a3026';
+      c.fillRect(x + 8, gTop, 240, gH);
+      for (let q = 0; q < 240; q += 12) { c.fillStyle = (q / 12) % 2 ? '#2a2420' : '#4a4036'; c.fillRect(x + 8 + q, gTop + gH * 0.5, 12, 8); }
+      // Two booths back to back, red vinyl with tuck lines and a chrome edge.
+      for (const bx of [x + 22, x + 136]) {
+        c.fillStyle = '#8a2a26';
+        c.fillRect(bx, gTop + gH * 0.56, 98, gH * 0.44);
+        c.fillStyle = 'rgba(0,0,0,0.25)';
+        for (let t = 1; t < 5; t++) c.fillRect(bx + t * 19.6, gTop + gH * 0.58, 2, gH * 0.4);
+        c.fillStyle = '#c8ccd0';
+        c.fillRect(bx, gTop + gH * 0.55, 98, 3);
+      }
+      // A table between them: chrome rim, pale laminate top, sauce bottle.
+      c.fillStyle = '#d8d0bc';
+      c.fillRect(x + 104, gTop + gH * 0.72, 48, 6);
+      c.fillStyle = '#b8bcc0';
+      c.fillRect(x + 104, gTop + gH * 0.72 + 6, 48, 2);
+      c.fillStyle = '#b02a20';
+      c.fillRect(x + 118, gTop + gH * 0.64, 5, gH * 0.08);
+      // Pendant lamp.
+      c.fillStyle = '#222';
+      c.fillRect(x + 127, gTop, 1, gH * 0.22);
+      c.fillStyle = '#e8c070';
+      c.beginPath(); c.arc(x + 128, gTop + gH * 0.24, 9, Math.PI, 0); c.fill();
+      // Venetian blinds let down from the top.
+      for (let y = 0; y < gH * blind; y += 4) { c.fillStyle = y % 8 ? '#d8ccb0' : '#b0a488'; c.fillRect(x + 8, gTop + y, 240, 3); }
+      c.fillStyle = '#c8ccd0';
+      c.fillRect(x + 8, gTop + gH * blind, 240, 2);
+      // Chrome mullion.
+      c.fillStyle = '#dfe3e3';
+      c.fillRect(x, gTop, 8, gH);
+      c.fillStyle = 'rgba(0,0,0,0.3)';
+      c.fillRect(x + 6, gTop, 2, gH);
     }
+    // Stickers: our own, sun-faded.
+    const sticker = (x, y, wd, ht, bg, fg, text, size) => {
+      c.fillStyle = bg; c.fillRect(x, y, wd, ht);
+      c.fillStyle = fg; c.font = `bold ${size}px Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText(text, x + wd / 2, y + ht / 2 + 1);
+    };
+    sticker(40, gTop + gH * 0.62, 56, 16, 'rgba(220, 200, 150, 0.9)', '#8a2a20', 'OPEN', 13);
+    sticker(300, gTop + gH * 0.6, 70, 18, 'rgba(60, 120, 140, 0.85)', '#f0e8d0', 'COLD DRINKS', 9);
+    sticker(860, gTop + gH * 0.62, 64, 18, 'rgba(230, 120, 140, 0.8)', '#fff', 'PIES HOT', 10);
+    // A cracked pane.
+    c.strokeStyle = 'rgba(230, 240, 245, 0.55)'; c.lineWidth = 1;
+    const cx0 = 600;
+    const cy0 = gTop + gH * 0.35;
+    for (let k = 0; k < 7; k++) {
+      c.beginPath(); c.moveTo(cx0, cy0);
+      let px = cx0; let py = cy0; const a = (k / 7) * Math.PI * 2;
+      for (let q = 0; q < 4; q++) { px += Math.cos(a + (R() - 0.5)) * (8 + R() * 14); py += Math.sin(a + (R() - 0.5)) * (6 + R() * 8); c.lineTo(px, py); }
+      c.stroke();
+    }
+    // Red dust caught along the bottom of the glass.
+    const dg = c.createLinearGradient(0, gTop + gH, 0, gTop + gH * 0.75);
+    dg.addColorStop(0, 'rgba(180, 100, 60, 0.6)'); dg.addColorStop(1, 'rgba(180, 100, 60, 0)');
+    c.fillStyle = dg; c.fillRect(0, gTop + gH * 0.75, w, gH * 0.25);
     // Sky reflection streak across the glass.
     const gr = c.createLinearGradient(0, h - 0.74 * h, 0, h - 0.39 * h);
     gr.addColorStop(0, 'rgba(200,220,230,0.35)'); gr.addColorStop(0.5, 'rgba(200,220,230,0.05)'); gr.addColorStop(1, 'rgba(200,220,230,0.15)');
@@ -109,9 +171,19 @@ export function createDiner(scene, T, at) {
   const wallGlow = canvasTex(1024, 256, (c, w, h) => {
     c.fillStyle = '#000';
     c.fillRect(0, 0, w, h);
-    c.fillStyle = '#7a4a20';
-    c.fillRect(0, h - 0.74 * h, w, 0.35 * h);
-    for (let x = 0; x < w; x += 64) { c.fillStyle = '#ffd090'; c.beginPath(); c.arc(x + 32, h - 0.68 * h, 6, 0, Math.PI * 2); c.fill(); }
+    const gTop = h - 0.74 * h;
+    const gH = 0.35 * h;
+    // Warm light inside each pane, dimmer behind the blinds, bright at the pendant lamps.
+    for (const { x, blind } of WIN) {
+      c.fillStyle = '#3a2410';
+      c.fillRect(x + 8, gTop, 240, gH);
+      c.fillStyle = '#1a1008';
+      c.fillRect(x + 8, gTop, 240, gH * blind);
+      const lg = c.createRadialGradient(x + 128, gTop + gH * 0.26, 0, x + 128, gTop + gH * 0.26, 60);
+      lg.addColorStop(0, '#ffd8a0'); lg.addColorStop(0.3, 'rgba(200, 140, 80, 0.5)'); lg.addColorStop(1, 'rgba(255, 200, 140, 0)');
+      c.fillStyle = lg;
+      c.fillRect(x + 8, gTop, 240, gH);
+    }
   });
   wallGlow.wrapS = THREE.RepeatWrapping;
   const { geo: wallGeo, perimeter } = stadiumWall(LEN, RAD, H);
@@ -190,12 +262,50 @@ export function createDiner(scene, T, at) {
 
   // Front door: a chrome-framed porthole door under a little rounded hood.
   add(new THREE.BoxGeometry(1.2, 2.3, 0.1), chrome, 1.2, 1.45, RAD + 0.02);
-  add(new THREE.BoxGeometry(1.0, 2.1, 0.1), new THREE.MeshStandardMaterial({ color: '#1c2428', roughness: 0.1, emissive: '#7a4a20', emissiveIntensity: 0 }), 1.2, 1.45, RAD + 0.05);
+  // The door itself: a glass door in a chrome frame, the diner glimpsed inside, a push bar,
+  // a hand-lettered hours card and a little bell.
+  const doorTex = canvasTex(128, 256, (c, w, h) => {
+    c.fillStyle = '#c8ccd0'; c.fillRect(0, 0, w, h);
+    const gl = c.createLinearGradient(0, 14, 30, h - 30);
+    gl.addColorStop(0, '#6a7a86'); gl.addColorStop(0.35, '#2a2a28'); gl.addColorStop(1, '#3a2c22');
+    c.fillStyle = gl; c.fillRect(12, 14, w - 24, h - 44);
+    // Counter and stools inside.
+    c.fillStyle = '#8a2a26'; c.fillRect(12, 150, w - 24, 26);
+    c.fillStyle = '#d8d0bc'; c.fillRect(12, 146, w - 24, 5);
+    c.fillStyle = '#c8ccd0'; for (const x of [30, 64, 98]) c.fillRect(x - 1, 176, 3, 30);
+    // Push bar.
+    c.fillStyle = '#eef0f0'; c.fillRect(14, 128, w - 28, 7);
+    c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(14, 135, w - 28, 2);
+    // Hours card, slightly crooked.
+    c.save(); c.translate(64, 70); c.rotate(-0.06);
+    c.fillStyle = '#efe6cc'; c.fillRect(-30, -20, 60, 40);
+    c.fillStyle = '#8a2a20'; c.font = 'bold 11px Arial, sans-serif'; c.textAlign = 'center';
+    c.fillText('OPEN', 0, -6); c.font = '8px Arial, sans-serif'; c.fillStyle = '#333';
+    c.fillText('ALL HOURS', 0, 6); c.fillText('ALL DAYS', 0, 15);
+    c.restore();
+    // Glint and dust.
+    c.strokeStyle = 'rgba(255,255,255,0.18)'; c.lineWidth = 8;
+    c.beginPath(); c.moveTo(20, 120); c.lineTo(100, 20); c.stroke();
+    const dg = c.createLinearGradient(0, h - 30, 0, h - 90);
+    dg.addColorStop(0, 'rgba(180,100,60,0.6)'); dg.addColorStop(1, 'rgba(180,100,60,0)');
+    c.fillStyle = dg; c.fillRect(12, h - 90, w - 24, 60);
+    c.fillStyle = '#b8bcbc'; c.fillRect(0, h - 30, w, 30);
+    c.fillStyle = 'rgba(170,90,50,0.5)'; c.fillRect(0, h - 12, w, 12);
+  });
+  const doorGlow = canvasTex(128, 256, (c, w, h) => {
+    c.fillStyle = '#000'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#3a2410'; c.fillRect(12, 14, w - 24, h - 44);
+  });
+  doorMat = new THREE.MeshStandardMaterial({ map: doorTex, roughness: 0.2, metalness: 0.2, emissiveMap: doorGlow, emissive: '#ffb070', emissiveIntensity: 0 });
+  add(new THREE.BoxGeometry(1.0, 2.1, 0.1), doorMat, 1.2, 1.45, RAD + 0.05);
   const hood = add(new THREE.CylinderGeometry(0.9, 0.9, 1.6, 20, 1, false, -Math.PI / 2, Math.PI), red, 1.2, 2.75, RAD + 0.05);
   hood.rotation.z = Math.PI / 2;
   hood.scale.set(0.3, 1, 0.6);
   // Steps.
   add(new THREE.BoxGeometry(1.6, 0.15, 0.5), concrete, 1.2, 0.08, RAD + 0.45);
+  // A cracked concrete apron along the front, half buried in red sand at the edges.
+  const apron = add(new THREE.BoxGeometry(LEN + 4.4, 0.06, 3.2), concrete, 0, 0.02, RAD + 1.6, g, false);
+  apron.receiveShadow = true;
 
   // ---- The pylon sign: a tall mast, a galah-pink boomerang board, a starburst on top ----
   const pylon = new THREE.Group();
@@ -315,7 +425,8 @@ export function createDiner(scene, T, at) {
     add(new THREE.CylinderGeometry(0.2, 0.2, 0.08, 12), red, -2.4 + Math.cos(a) * 0.85, 0.5, RAD + 1.8 + Math.sin(a) * 0.85);
     add(new THREE.CylinderGeometry(0.03, 0.05, 0.48, 6), chrome, -2.4 + Math.cos(a) * 0.85, 0.24, RAD + 1.8 + Math.sin(a) * 0.85);
   }
-  add(new THREE.BoxGeometry(0.7, 0.45, 0.45), new THREE.MeshStandardMaterial({ color: '#2a6ab0', roughness: 0.6 }), -0.6, 0.53, RAD + 0.7);
+  add(new THREE.BoxGeometry(0.7, 0.4, 0.45), new THREE.MeshStandardMaterial({ color: '#2a6ab0', roughness: 0.6 }), -0.6, 0.5, RAD + 0.7);
+  add(new THREE.BoxGeometry(0.74, 0.08, 0.49), new THREE.MeshStandardMaterial({ color: '#e8e4d8', roughness: 0.7 }), -0.6, 0.74, RAD + 0.7);
 
   contactShadow(g, 0, 0.3, LEN / 2 + 3, RAD + 2.5, 0.5);
   contactShadow(g, LEN / 2 + 3.8, RAD + 1.4, 2.6, 1.8, 0.4);
@@ -335,6 +446,7 @@ export function createDiner(scene, T, at) {
     boardMat.emissiveIntensity = 0.3 + n * 2.2 + dust * 0.4;
     starMat.emissiveIntensity = 0.4 + n * 2.5;
     wallMat.emissiveIntensity = n * 1.1;
+    doorMat.emissiveIntensity = n * 0.9;
     glow.intensity = n * 6;
   }
 

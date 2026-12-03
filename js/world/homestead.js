@@ -233,7 +233,31 @@ export function createHomestead(scene, T, at) {
     g.fillRect(0, 0, w, h);
     const panes = [[10, 10], [66, 10], [10, 52], [66, 52], [10, 102], [66, 102], [10, 144], [66, 144]];
     panes.forEach(([x, y], k) => {
-      g.fillStyle = '#20242a';
+      // Old glass: the sky reflected at the top fading into the dark room behind.
+      const sky = g.createLinearGradient(x, y, x + 18, y + 38);
+      sky.addColorStop(0, '#6a7a88');
+      sky.addColorStop(0.45, '#2a3038');
+      sky.addColorStop(1, '#16181c');
+      g.fillStyle = sky;
+      g.fillRect(x, y, 52, 38);
+      // Lace curtains drawn back to each side of the window.
+      const left = x < 40;
+      g.fillStyle = 'rgba(230, 222, 200, 0.34)';
+      const cx = left ? x : x + 52 - 15;
+      g.fillRect(cx, y, 15, 38);
+      g.fillStyle = 'rgba(255, 250, 235, 0.22)';
+      for (let d = 0; d < 6; d++) g.fillRect(cx + 1 + d * 2.4, y + ((d * 7) % 5), 1, 38);
+      // A diagonal glint across the glass.
+      g.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+      g.lineWidth = 5;
+      g.beginPath(); g.moveTo(x + 8, y + 38); g.lineTo(x + 30, y); g.stroke();
+      g.lineWidth = 2;
+      g.beginPath(); g.moveTo(x + 20, y + 38); g.lineTo(x + 40, y + 6); g.stroke();
+      // Dust caught in the corners of each pane.
+      const dust = g.createRadialGradient(x + 52, y + 38, 0, x + 52, y + 38, 26);
+      dust.addColorStop(0, 'rgba(170, 120, 80, 0.45)');
+      dust.addColorStop(1, 'rgba(170, 120, 80, 0)');
+      g.fillStyle = dust;
       g.fillRect(x, y, 52, 38);
       if (boarded && k === 5) {
         g.fillStyle = '#8a6a48';
@@ -242,6 +266,15 @@ export function createHomestead(scene, T, at) {
     });
     g.fillStyle = '#d0c6b0';
     g.fillRect(0, 92, w, 8);
+    // Flaking paint on the frame, and a little rust from the sash weights.
+    const r = rng(boarded ? 5 : 6);
+    for (let k = 0; k < 40; k++) {
+      g.fillStyle = r() < 0.6 ? 'rgba(120, 100, 76, 0.5)' : 'rgba(150, 80, 40, 0.35)';
+      const fx = r() < 0.5 ? r() * 10 : w - r() * 10;
+      g.fillRect(fx, r() * h, 1 + r() * 3, 1 + r() * 4);
+    }
+    g.fillStyle = 'rgba(90, 70, 50, 0.4)';
+    g.fillRect(0, h - 6, w, 6);
   });
   const sashGlow = canvasTex(128, 192, (g, w, h) => {
     g.fillStyle = '#000';
@@ -263,7 +296,19 @@ export function createHomestead(scene, T, at) {
   const doorMat = new THREE.MeshStandardMaterial({ map: doorTex, roughness: 0.7 });
   const winMat = new THREE.MeshStandardMaterial({ map: sashTex(false), emissiveMap: sashGlow, emissive: '#ffb860', emissiveIntensity: 0, roughness: 0.25, metalness: 0.1 });
   const winMat2 = new THREE.MeshStandardMaterial({ map: sashTex(true), emissiveMap: sashGlow, emissive: '#ffb860', emissiveIntensity: 0, roughness: 0.25, metalness: 0.1 });
-  const fanMat = new THREE.MeshStandardMaterial({ color: '#20242a', emissive: '#ffb860', emissiveIntensity: 0, roughness: 0.1 });
+  // Plain old glass for the fanlight and sidelights: sky at the top, a glint, the dark hall behind.
+  const glassTex = canvasTex(64, 128, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, w * 0.4, h);
+    gr.addColorStop(0, '#8090a0');
+    gr.addColorStop(0.4, '#30363e');
+    gr.addColorStop(1, '#181a1e');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+    g.lineWidth = 6;
+    g.beginPath(); g.moveTo(4, h * 0.8); g.lineTo(w - 4, h * 0.2); g.stroke();
+  });
+  const fanMat = new THREE.MeshStandardMaterial({ map: glassTex, color: '#ffffff', emissive: '#ffb860', emissiveIntensity: 0, roughness: 0.1 });
   const darkMetal = new THREE.MeshStandardMaterial({ color: '#3a3836', roughness: 0.6, metalness: 0.7 });
   const rustSheet = new THREE.MeshStandardMaterial({ map: T.iron.map, color: '#a8583a', roughness: 0.8, metalness: 0.35, side: THREE.DoubleSide });
   const solarTex = canvasTex(256, 384, (g, w, h) => {
@@ -397,8 +442,52 @@ export function createHomestead(scene, T, at) {
     g.fillStyle = gr; g.fillRect(0, 0, w, h);
   }, { srgb: false });
   corr.wrapS = corr.wrapT = THREE.RepeatWrapping;
-  // Galvanised iron gone soft grey and streaky with age.
-  const roofMat = new THREE.MeshStandardMaterial({ map: T.iron.map, bumpMap: corr, bumpScale: 6, roughness: 0.6, metalness: 0.55, side: THREE.DoubleSide, color: '#c4c6c0' });
+  // Galvanised iron gone soft grey and streaky with age: sheets of slightly different tone, nail
+  // rows along the battens, rust bleeding down from each nail, and lichen low on the slope.
+  const roofTex = canvasTex(512, 256, (g, w, h) => {
+    const r = rng(404);
+    g.fillStyle = '#9a9c98';
+    g.fillRect(0, 0, w, h);
+    const SHEET = w / 4;
+    for (let k = 0; k < 4; k++) {
+      const v = 140 + Math.floor(r() * 30);
+      g.fillStyle = `rgb(${v}, ${v + 2}, ${v - 2})`;
+      g.fillRect(k * SHEET, 0, SHEET, h);
+      // A brighter lap line where sheets overlap.
+      g.fillStyle = 'rgba(230, 232, 226, 0.35)';
+      g.fillRect(k * SHEET, 0, 3, h);
+      g.fillStyle = 'rgba(40, 40, 40, 0.3)';
+      g.fillRect(k * SHEET + 3, 0, 2, h);
+    }
+    // Soft mottling from years of sun.
+    for (let k = 0; k < 120; k++) {
+      g.fillStyle = r() < 0.5 ? 'rgba(255, 255, 250, 0.06)' : 'rgba(60, 50, 40, 0.07)';
+      g.beginPath(); g.ellipse(r() * w, r() * h, 10 + r() * 40, 6 + r() * 20, 0, 0, Math.PI * 2); g.fill();
+    }
+    // Nail rows on the battens with rust runs going down the slope.
+    for (const row of [0.12, 0.42, 0.72]) {
+      const y = row * h;
+      for (let x = 6; x < w; x += 12 + r() * 6) {
+        g.fillStyle = 'rgba(60, 40, 30, 0.8)';
+        g.fillRect(x, y, 2, 2);
+        if (r() < 0.45) {
+          const len = 10 + r() * 60;
+          const run = g.createLinearGradient(0, y, 0, y + len);
+          run.addColorStop(0, 'rgba(150, 70, 30, 0.55)');
+          run.addColorStop(1, 'rgba(150, 70, 30, 0)');
+          g.fillStyle = run;
+          g.fillRect(x - 1, y, 3 + r() * 3, len);
+        }
+      }
+    }
+    // Lichen and red dust settled along the bottom edge (the eaves are at the bottom of the canvas).
+    for (let k = 0; k < 90; k++) {
+      const y = h - Math.pow(r(), 2) * h * 0.4;
+      g.fillStyle = r() < 0.4 ? 'rgba(170, 160, 90, 0.25)' : 'rgba(170, 90, 50, 0.18)';
+      g.beginPath(); g.arc(r() * w, y, 2 + r() * 7, 0, Math.PI * 2); g.fill();
+    }
+  }, { repeat: [1 / (6.6 * 3), 1 / 1.25] });
+  const roofMat = new THREE.MeshStandardMaterial({ map: roofTex, bumpMap: corr, bumpScale: 6, roughness: 0.6, metalness: 0.55, side: THREE.DoubleSide, color: '#c4c6c0' });
   mesh(roofGeo, roofMat, house);
   const capMat = new THREE.MeshStandardMaterial({ color: '#8a908c', roughness: 0.55, metalness: 0.6 });
   const capLine = (a, b, r = 0.07) => {
@@ -446,7 +535,38 @@ export function createHomestead(scene, T, at) {
 
   // ---------------- The verandah ----------------
   // Flagstone floor edged with a timber kerb.
-  mesh(uvScale(new THREE.BoxGeometry(W + 0.2, 0.12, VD), 5, 1.2), slate, house, 0, FLOOR - 0.06, D / 2 + VD / 2);
+  // Verandah boards: hardwood, silvered by the sun, running out from the wall, with gaps and nail heads.
+  const boardTex = canvasTex(512, 128, (g, w, h) => {
+    const r = rng(812);
+    const N = 14;
+    const bw = w / N;
+    for (let k = 0; k < N; k++) {
+      const v = 120 + Math.floor(r() * 40);
+      g.fillStyle = `rgb(${v + 18}, ${v + 4}, ${v - 14})`;
+      g.fillRect(k * bw, 0, bw, h);
+      for (let q = 0; q < 14; q++) {
+        g.fillStyle = r() < 0.5 ? 'rgba(80, 60, 40, 0.18)' : 'rgba(230, 215, 190, 0.1)';
+        g.fillRect(k * bw + r() * bw, 0, 1, h);
+      }
+      // Butt joints where one board ends and the next begins.
+      const j = r() * h;
+      g.fillStyle = 'rgba(30, 22, 14, 0.6)';
+      g.fillRect(k * bw, j, bw, 1.5);
+      g.fillStyle = 'rgba(40, 30, 20, 0.9)';
+      g.fillRect(k * bw + bw * 0.3, j - 4, 2, 2);
+      g.fillRect(k * bw + bw * 0.7, j + 3, 2, 2);
+      g.fillStyle = 'rgba(25, 18, 12, 0.85)';
+      g.fillRect(k * bw, 0, 2, h);
+    }
+    // Red dust blown in along the front edge (the bottom of the picture).
+    const dust = g.createLinearGradient(0, h, 0, h * 0.5);
+    dust.addColorStop(0, 'rgba(180, 100, 60, 0.4)');
+    dust.addColorStop(1, 'rgba(180, 100, 60, 0)');
+    g.fillStyle = dust;
+    g.fillRect(0, 0, w, h);
+  });
+  const boardMat = new THREE.MeshStandardMaterial({ map: boardTex, roughness: 0.9 });
+  mesh(uvScale(new THREE.BoxGeometry(W + 0.2, 0.12, VD), 5, 1), boardMat, house, 0, FLOOR - 0.06, D / 2 + VD / 2);
   mesh(new THREE.BoxGeometry(W + 0.3, 0.2, 0.16), timber, house, 0, FLOOR - 0.12, FZ);
   // Slim cast-iron posts with a moulded base and capital, lace brackets either side.
   const postH = 2.8;

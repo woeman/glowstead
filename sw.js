@@ -1,5 +1,5 @@
 // Offline support: keep a copy of the game's files so it opens without a connection.
-const CACHE = 'glowstead-v0.7.1';
+const CACHE = 'glowstead-v0.7.2';
 const FILES = [
   './', 'index.html', 'style.css', 'manifest.webmanifest',
   'js/main.js', 'js/state.js', 'js/crops.js', 'js/scene3d.js',
