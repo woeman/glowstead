@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <canvas id="scene" aria-label="Your farm. Tap a plot or the reactor."></canvas>
+  <canvas id="scene" aria-label="Your farm. Drag to look around, tap a garden bed or the reactor."></canvas>
 
   <header class="hud-top">
     <button id="fuelBtn" class="fuel" aria-label="Reactor fuel">
@@ -59,9 +59,12 @@
     </div>
   </aside>
 
-  <button id="version" class="version" aria-label="Version">v0.1</button>
+  <button id="version" class="version" aria-label="Version">v0.2</button>
   <input id="importFile" type="file" accept=".json,application/json" hidden>
 
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.module.min.js", "three/addons/": "./vendor/addons/" } }
+  </script>
   <script type="module" src="js/main.js"></script>
 </body>
 </html>

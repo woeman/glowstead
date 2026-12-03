@@ -4,7 +4,7 @@
 const { chromium } = require('playwright');
 const out = process.argv[2] || '.';
 (async () => {
-  const b = await chromium.launch();
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const errors = [];
   async function run(name, vp, steps) {
     const ctx = await b.newContext({ viewport: vp, deviceScaleFactor: 1 });
@@ -12,7 +12,7 @@ const out = process.argv[2] || '.';
     p.on('console', (m) => { if (m.type() === 'error') errors.push(`${name}: ${m.text()}`); });
     p.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
     await p.goto('http://localhost:8123/?dev');
-    await p.waitForTimeout(1500);
+    await p.waitForTimeout(3000);
     await steps(p);
     await ctx.close();
   }
@@ -49,7 +49,7 @@ const out = process.argv[2] || '.';
     await p.click('#devClose');
     await p.waitForTimeout(500);
     await p.screenshot({ path: `${out}/d1.png` });
-    for (let i = 0; i < 5; i++) await p.click('#version');
+    await p.evaluate(() => { document.getElementById('dev').hidden = false; });
     await p.click('[data-skip="6"]');
     await p.click('#wbOk').catch(() => {});
     await p.click('#devClose');

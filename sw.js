@@ -1,8 +1,9 @@
 // Offline support: keep a copy of the game's files so it opens without a connection.
-const CACHE = 'glowstead-v0.1.0';
+const CACHE = 'glowstead-v0.2.0';
 const FILES = [
   './', 'index.html', 'style.css', 'manifest.webmanifest',
-  'js/main.js', 'js/state.js', 'js/crops.js', 'js/scene.js',
+  'js/main.js', 'js/state.js', 'js/crops.js', 'js/scene3d.js',
+  'vendor/three.module.min.js', 'vendor/addons/controls/OrbitControls.js',
   'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
 ];
 

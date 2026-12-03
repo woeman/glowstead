@@ -5,7 +5,7 @@ import {
   isRipe, isDormant, hoursLeft, loadLocal, saveLocal, clearLocal, serialise, parseSave,
   formatDuration,
 } from './state.js';
-import { createScene, hitTest, W, H, SKY_TOP } from './scene.js';
+import { createScene } from './scene3d.js';
 
 const $ = (id) => document.getElementById(id);
 // Some browsers (private windows, embedded previews) block storage; fall back to memory.
@@ -30,9 +30,7 @@ if (!state) {
 }
 
 const canvas = $('scene');
-const ctx = canvas.getContext('2d');
-const scene = createScene();
-const view = { scale: 1, camX: 0, camY: 0, vw: 0, vh: 0, dpr: 1 };
+const scene = createScene(canvas);
 let selected = -1;
 let wakeAt = 0;
 let verandah = null; // { start, fromHour }
@@ -43,79 +41,29 @@ function save() {
   saveLocal(store, state);
 }
 
-// ---------- layout and camera ----------
+// ---------- layout ----------
 function resize() {
-  view.dpr = Math.min(2, window.devicePixelRatio || 1);
-  view.vw = window.innerWidth;
-  view.vh = window.innerHeight;
-  canvas.width = Math.round(view.vw * view.dpr);
-  canvas.height = Math.round(view.vh * view.dpr);
-  // Fill the screen with the scene, so there are never empty edges.
-  // Fill the screen with the scene, so there are never empty edges.
-  // Tall phone screens zoom out a little and show extra sky, so the reactor and field fit side by side.
-  const portrait = view.vw / view.vh < 0.9;
-  view.scale = portrait
-    ? Math.max(view.vw / 540, view.vh / (H - SKY_TOP))
-    : Math.max(view.vh / (H * 0.82), view.vw / W);
-  if (!resize.done) {
-    // Start looking at the reactor and the field.
-    view.camX = 835 - view.vw / view.scale / 2;
-    if (portrait) view.camX = 572;
-    view.camY = H - view.vh / view.scale - (portrait ? 10 : 40);
-    resize.done = true;
-  }
-  clampCam();
+  scene.resize(window.innerWidth, window.innerHeight);
 }
 
-function clampCam() {
-  const visW = view.vw / view.scale;
-  const visH = view.vh / view.scale;
-  view.camX = Math.max(0, Math.min(W - visW, view.camX));
-  view.camY = Math.max(SKY_TOP, Math.min(H - visH, view.camY));
-}
-
-function toWorld(px, py) {
-  return [view.camX + px / view.scale, view.camY + py / view.scale];
-}
-
-// ---------- input: drag to pan, tap to act ----------
-let drag = null;
+// ---------- input: drag to look around (handled by the 3D camera), tap to act ----------
+let down = null;
 canvas.addEventListener('pointerdown', (e) => {
   if (verandah) { stopVerandah(); return; }
-  drag = { x: e.clientX, y: e.clientY, cx: view.camX, cy: view.camY, moved: false };
-  canvas.setPointerCapture(e.pointerId);
-});
-canvas.addEventListener('pointermove', (e) => {
-  if (!drag) return;
-  const dx = e.clientX - drag.x;
-  const dy = e.clientY - drag.y;
-  if (Math.abs(dx) + Math.abs(dy) > 8) {
-    drag.moved = true;
-    canvas.classList.add('dragging');
-  }
-  if (drag.moved) {
-    view.camX = drag.cx - dx / view.scale;
-    view.camY = drag.cy - dy / view.scale;
-    clampCam();
-  }
+  down = { x: e.clientX, y: e.clientY, at: performance.now() };
 });
 canvas.addEventListener('pointerup', (e) => {
-  if (!drag) return;
-  const wasDrag = drag.moved;
-  drag = null;
-  canvas.classList.remove('dragging');
-  if (wasDrag) return;
-  const [wx, wy] = toWorld(e.clientX, e.clientY);
-  const hit = hitTest(wx, wy);
+  if (!down) return;
+  const moved = Math.abs(e.clientX - down.x) + Math.abs(e.clientY - down.y);
+  const quick = performance.now() - down.at < 600;
+  down = null;
+  if (moved > 10 || !quick) return;
+  const hit = scene.pick(e.clientX, e.clientY);
   if (!hit) { closeSheet(); return; }
   if (hit.kind === 'reactor') openReactor();
   else openPlot(hit.index);
 });
-canvas.addEventListener('pointercancel', () => { drag = null; canvas.classList.remove('dragging'); });
-window.addEventListener('wheel', (e) => {
-  view.camX += (e.deltaX || e.deltaY) / view.scale;
-  clampCam();
-}, { passive: true });
+canvas.addEventListener('pointercancel', () => { down = null; });
 
 // ---------- the main loop ----------
 function frame(ms) {
@@ -126,8 +74,7 @@ function frame(ms) {
     if (k >= 1) stopVerandah();
     else hour = (verandah.fromHour + k * 24) % 24;
   }
-  ctx.setTransform(view.dpr * view.scale, 0, 0, view.dpr * view.scale, -view.camX * view.dpr * view.scale, -view.camY * view.dpr * view.scale);
-  scene.draw(ctx, view, { time: ms, hour, state, now: t, selected, wakeAt: wakeAt ? wakeAt : 0 });
+  scene.render({ time: ms, hour, state, now: t, selected, wakeAt });
   requestAnimationFrame(frame);
 }
 
@@ -155,7 +102,7 @@ function updateHUD() {
   $('fuelText').textContent = dormant ? 'Asleep' : `${formatDuration(state.fuel)} left`;
   const d = new Date(t);
   const time = d.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' });
-  $('clock').textContent = view.vw < 600
+  $('clock').textContent = window.innerWidth < 600
     ? `${d.toLocaleDateString('en-AU', { weekday: 'short' })} ${time}`
     : `${d.toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long' })}, ${time}`;
   const ripe = state.plots.filter(isRipe).length;

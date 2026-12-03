@@ -15,8 +15,8 @@ Glowstead is a cosy farming game set in the Australian inland long after the end
 - **Tone:** cosy, with the occasional dry joke. Satire wherever it fits: signs, billboards, pamphlets, item text, settler stories.
 - **Spelling:** Australian English in everything a player reads (colour, fertilise, paddock, tea time).
 - **Mascot:** the reactor, a small homely unit with two gauge dials that read as sleepy eyes. Working nickname "Mabel" (Will may rename it).
-- **View:** one wide painted scene the player pans and taps. Not a walkable top-down map. The scene gets wider as the land heals.
-- **Look:** painterly, not pixel art. Atmosphere drawn in code (light, glow, dust, spores, weather). Light follows the player's real time of day.
+- **View (changed 2026-12-04):** a true real-time 3D farm. The player drags to swing the camera around and pinches to zoom, then taps a garden bed or Mabel. Not a walkable top-down map. The farm grows outward as the land heals.
+- **Look (changed 2026-12-04):** realistic, film-quality stylised 3D (Will asked for "way more realistic", 2.5D/3D). Live sunlight, shadows, fog, glow, dust and spores. Light follows the player's real time of day. Placeholder models are built in code; proper 3D models and textures come later. Concept art from Gemini/ChatGPT (prompts in project files under art/).
 - **Time:** real time. The farm simulates what happened while the player was away. Never punish absence, never sell shortcuts, no nagging.
   - Starting fuel tank: 8 days (192 h). Upgrades later to 14 days.
   - Fuel runs out: farm goes dormant. Growth pauses exactly where it was. Nothing dies or rots.
@@ -24,7 +24,8 @@ Glowstead is a cosy farming game set in the Australian inland long after the end
   - Watering is a bonus, not a chore: +50% growth speed for 24 h.
   - Seasons (stage 2): 2 real weeks each, so an 8-week year: spring, summer, autumn, fallout season.
 - **Balance target (stage 3):** by week 8 a daily player farms about 44 plots, a weekly player about 16.
-- **Tech:** plain HTML, CSS and JavaScript (ES modules), canvas 2D, no game library. Installable PWA. No build step.
+- **Tech:** plain HTML, CSS and JavaScript (ES modules) with Three.js 0.170 (vendored in `vendor/`, loaded by an import map). Installable PWA. No build step.
+- **Phone first:** Will wants it mainly for phones. Design and test at 390 px portrait first; keep it lean (pixel ratio capped at 2, one shadow-casting light, no post-processing).
 - **Saving:** localStorage, saved after every action. Export and import a save file. No accounts, no analytics. Ask the browser for persistent storage, and nudge players to install to the home screen, because Safari can wipe website storage after about 7 days without a visit.
 - **Time-travel tool:** private test panel. Open it with `?dev` in the address or by tapping the version label five times.
 - **Hosting:** private GitHub repo while building. Will makes it public when he wants a free GitHub Pages link. Ask before publishing.
@@ -42,8 +43,10 @@ Glowstead is a cosy farming game set in the Australian inland long after the end
 - `index.html`, `style.css`: page and HUD.
 - `js/state.js`: save data, the time simulation, and player actions. Pure logic, tested by `tests/sim.test.mjs` (`node tests/sim.test.mjs`).
 - `js/crops.js`: crop definitions.
-- `js/scene.js`: painterly scene drawn on canvas.
+- `js/scene3d.js`: the 3D farm (models, lighting, time of day, picking).
 - `js/ui.js`: HUD, panels and messages.
 - `js/main.js`: start-up, input and the main loop.
 - `sw.js`, `manifest.webmanifest`, `icons/`: install and offline support.
+- `vendor/`: Three.js and OrbitControls (MIT licence).
+- `tools/bundle.mjs`: builds a single-file preview with everything inlined.
 - Run locally: `python3 -m http.server 8000` in this folder, then open http://localhost:8000.
