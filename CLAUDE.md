@@ -32,7 +32,7 @@ Glowstead is a cosy farming game set in the Australian inland long after the end
 - **Phone first:** Will wants it mainly for phones. Design and test at 390 px portrait first; keep it lean (pixel ratio capped at 2, one shadow-casting light, no post-processing).
 - **Saving:** localStorage, saved after every action. Export and import a save file. No accounts, no analytics. Ask the browser for persistent storage, and nudge players to install to the home screen, because Safari can wipe website storage after about 7 days without a visit.
 - **Time-travel tool:** private test panel. Open it with `?dev` in the address or by tapping the version label five times.
-- **Hosting:** private GitHub repo while building. Will makes it public when he wants a free GitHub Pages link. Ask before publishing.
+- **Hosting (changed 2026-12-04):** public repo github.com/woeman/glowstead, played at https://woeman.github.io/glowstead/ (GitHub Pages from main, root). Pushing to main updates the live game, so test before pushing.
 
 ## Build order (stop and show Will after each)
 1. Playable slice: one field, reactor and fuel gauge, planting to harvest, real-time saving with the dormant state, time-travel tool. ← done first
