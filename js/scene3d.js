@@ -167,13 +167,13 @@ export function createScene(canvas) {
     const halfH = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     const halfW = halfH * camera.aspect;
     // Fit Mabel and the beds across the screen: about 11 m wide.
-    const dist = Math.max(portrait ? 9 : 11, (portrait ? 4.8 : 8.5) / halfW);
-    controls.target.set(TARGET.x, portrait ? 1.0 : TARGET.y, portrait ? TARGET.z - 0.6 : TARGET.z);
+    const dist = Math.max(portrait ? 9 : 11, (portrait ? 5.3 : 8.5) / halfW);
+    controls.target.set(portrait ? 0.4 : TARGET.x, portrait ? 1.0 : TARGET.y, portrait ? TARGET.z - 0.6 : TARGET.z);
     controls.minDistance = Math.min(7, dist * 0.55);
     controls.maxDistance = dist * 1.5;
     if (!framed) {
       const el = portrait ? 0.5 : 0.3;
-      const dir = new THREE.Vector3(0.12, Math.sin(el), Math.cos(el)).normalize();
+      const dir = new THREE.Vector3(portrait ? -0.05 : 0.12, Math.sin(el), Math.cos(el)).normalize();
       camera.position.copy(controls.target).addScaledVector(dir, dist);
       framed = true;
     }
