@@ -16,7 +16,7 @@ export function isClear(x, z, layout) {
   const s = Math.sin(house.ry || 0);
   const lx = dx * c - dz * s;
   const lz = dx * s + dz * c;
-  if (lx > -3.3 && lx < 5.2 && lz > -3.6 && lz < 6.2) return false;
+  if (lx > -6.9 && lx < 6.9 && lz > -4 && lz < 7.7) return false;
   if (Math.hypot(x - tank.x, z - tank.z) < 1.6) return false;
   return true;
 }
@@ -27,13 +27,25 @@ export function healedAt(x, z) {
   return 1 - Math.min(1, Math.max(0, (d - 0.72 - fbm(x * 0.25, z * 0.25) * 0.18) / 0.32));
 }
 
+// Sand dunes out past the farm: long wind-combed ridges with soft crests, growing taller with distance.
+export function duneAt(x, z) {
+  const d = Math.hypot(x - 1, z);
+  let k = Math.min(1, Math.max(0, (d - 45) / 45));
+  if (k <= 0) return 0;
+  k = k * k * (3 - 2 * k);
+  const u = x * 0.8 + z * 0.6 + fbm(x * 0.02, z * 0.02, 2) * 30;
+  const ridge = Math.pow(1 - Math.abs(Math.sin(u * 0.085)), 2.2);
+  const size = 2.5 + (fbm(x * 0.012 + 4, z * 0.012, 2) * 0.5 + 0.5) * 5;
+  return k * ridge * size;
+}
+
 export function heightAt(x, z) {
   const d = Math.hypot((x - 1) / 15, z / 8);
   const flat = Math.min(1, Math.max(0, (d - 0.9) / 1.5));
   let y = fbm(x * 0.045, z * 0.045, 4) * 1.6 * flat + fbm(x * 0.4, z * 0.4, 2) * 0.05;
   const creek = Math.abs(z - 10 - Math.sin(x * 0.12) * 2.5);
   if (creek < 1.8) y -= (1.8 - creek) * 0.32;
-  return y;
+  return y + duneAt(x, z);
 }
 
 // One clump of grass blades as geometry, coloured from base to tip.
@@ -125,6 +137,7 @@ export function createGround(scene, T, layout) {
   const greenDeep = new THREE.Color('#5e7a36');
   const dryGrass = new THREE.Color('#b09a5e');
   const sand = new THREE.Color('#e2c9a2');
+  const duneCol = new THREE.Color('#e08a4e');
   const c = new THREE.Color();
   const c2 = new THREE.Color();
   for (let i = 0; i < p.count; i++) {
@@ -141,6 +154,9 @@ export function createGround(scene, T, layout) {
     }
     const creek = Math.abs(z - 10 - Math.sin(x * 0.12) * 2.5);
     if (creek < 2) c.lerp(sand, ((2 - creek) / 2) * 0.85);
+    // Dune crests catch the light: paler, more orange sand.
+    const dune = duneAt(x, z);
+    if (dune > 0) c.lerp(duneCol, Math.min(0.75, dune / 6));
     // Fade distant ground towards a hazy dusty tone.
     const far = Math.min(1, Math.hypot(x, z) / 160);
     c.lerp(ochre, far * 0.25);

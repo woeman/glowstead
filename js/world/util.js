@@ -1,5 +1,6 @@
 // Small shared helpers for building the 3D world.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // A repeatable random number generator, so the farm looks the same every visit.
 export function rng(seed) {
@@ -109,14 +110,68 @@ export function contactShadow(parent, x, z, rx, rz, strength = 0.55, ry = 0) {
       g.fillRect(0, 0, w, w);
     }, { srgb: false });
   }
-  const m = new THREE.Mesh(
-    new THREE.PlaneGeometry(rx * 2, rz * 2),
-    new THREE.MeshBasicMaterial({ map: aoTex, transparent: true, opacity: strength, depthWrite: false, color: '#1a0e08' }),
-  );
+  if (!aoMat) aoMat = new THREE.MeshBasicMaterial({ map: aoTex, transparent: true, depthWrite: false, color: '#1a0e08', vertexColors: true });
+  const geo = new THREE.PlaneGeometry(rx * 2, rz * 2);
+  const n = geo.attributes.position.count;
+  const col = new Float32Array(n * 4);
+  for (let i = 0; i < n; i++) col.set([1, 1, 1, strength], i * 4);
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 4));
+  const m = new THREE.Mesh(geo, aoMat);
   m.rotation.x = -Math.PI / 2;
   m.rotation.z = ry;
   m.position.set(x, 0.015, z);
   m.renderOrder = 1;
   parent.add(m);
+  m.userData.ao = true;
+  aoAll.push(m);
   return m;
+}
+let aoMat = null;
+const aoAll = [];
+
+// All the contact shadows share one material, so once the world is built they become one mesh (one draw call).
+export function bakeContactShadows(scene) {
+  if (!aoAll.length) return;
+  scene.updateMatrixWorld(true);
+  const geos = aoAll.map((m) => {
+    const g = m.geometry.clone().applyMatrix4(m.matrixWorld);
+    m.parent.remove(m);
+    return g;
+  });
+  aoAll.length = 0;
+  const merged = new THREE.Mesh(mergeGeometries(geos), aoMat);
+  merged.renderOrder = 1;
+  scene.add(merged);
+}
+
+// Merge loose static meshes that share a material into one mesh each, to save draw calls.
+// Only touches plain meshes sitting directly in the scene (fence posts, tyres, drums, mesas and so on).
+export function bakeStatic(scene) {
+  scene.updateMatrixWorld(true);
+  const buckets = new Map();
+  for (const o of scene.children) {
+    if (!o.isMesh || o.isInstancedMesh || !o.visible || o.material.isShaderMaterial || Array.isArray(o.material)) continue;
+    const key = `${o.material.uuid}|${o.castShadow}|${o.receiveShadow}|${o.renderOrder}`;
+    if (!buckets.has(key)) buckets.set(key, []);
+    buckets.get(key).push(o);
+  }
+  for (const list of buckets.values()) {
+    if (list.length < 2) continue;
+    const names = Object.keys(list[0].geometry.attributes).filter((n) => list.every((o) => o.geometry.attributes[n]));
+    if (!names.includes('position') || !names.includes('normal')) continue;
+    const geos = list.map((o) => {
+      const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+      for (const n of Object.keys(g.attributes)) if (!names.includes(n)) g.deleteAttribute(n);
+      g.morphAttributes = {};
+      return g.applyMatrix4(o.matrixWorld);
+    });
+    const geo = mergeGeometries(geos);
+    if (!geo) continue;
+    const m = new THREE.Mesh(geo, list[0].material);
+    m.castShadow = list[0].castShadow;
+    m.receiveShadow = list[0].receiveShadow;
+    m.renderOrder = list[0].renderOrder;
+    for (const o of list) scene.remove(o);
+    scene.add(m);
+  }
 }

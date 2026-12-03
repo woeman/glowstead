@@ -1,4 +1,5 @@
 // Run with: node tests/sim.test.mjs
+import { WEATHER, spellKind, weatherAt } from '../js/weather.js';
 import assert from 'node:assert/strict';
 import {
   newState, simulate, plant, water, harvest, refuel, isRipe, isDormant,
@@ -142,6 +143,23 @@ test('old saves gain room for traits and plant size', () => {
   assert.equal(back.plots[1].crop, 'sparkbeet');
   assert.equal(back.plots[1].size, 1);
   assert.deepEqual(back.plots[0].traits, {});
+});
+
+test('weather: a sensible mix, storms never back to back, blends smoothly', () => {
+  const counts = {};
+  for (let i = 0; i < 4000; i++) {
+    const k = spellKind(i);
+    counts[k] = (counts[k] || 0) + 1;
+    if (k === 'storm') assert.notEqual(spellKind(i - 1), 'storm');
+  }
+  for (const k of Object.keys(WEATHER)) assert.ok(counts[k] > 4000 * WEATHER[k].chance * 0.5, `${k}: ${counts[k]}`);
+  // One minute apart, nothing jumps.
+  for (let m = 0; m < 60 * 24 * 7; m += 7) {
+    const a = weatherAt(T0 + m * 60000);
+    const b = weatherAt(T0 + (m + 1) * 60000);
+    assert.ok(Math.abs(a.haze - b.haze) < 0.05 && Math.abs(a.cover - b.cover) < 0.05);
+  }
+  assert.equal(weatherAt(T0, 'storm').dust, 1);
 });
 
 console.log(`\n${passed} tests passed`);

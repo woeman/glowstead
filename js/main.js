@@ -102,9 +102,13 @@ function updateHUD() {
   $('fuelText').textContent = dormant ? 'Out of fuel' : `${formatDuration(state.fuel)} left`;
   const d = new Date(t);
   const time = d.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' });
+  const wx = scene.weather();
+  const dark = d.getHours() < 6 || d.getHours() >= 20;
+  const icon = dark && (wx.kind === 'clear' || wx.kind === 'fair') ? (wx.kind === 'clear' ? '🌙' : '☁️') : wx.icon;
   $('clock').textContent = window.innerWidth < 600
-    ? `${d.toLocaleDateString('en-AU', { weekday: 'short' })} ${time}`
-    : `${d.toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long' })}, ${time}`;
+    ? `${icon} ${d.toLocaleDateString('en-AU', { weekday: 'short' })} ${time}`
+    : `${icon} ${d.toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long' })}, ${time}`;
+  $('clock').title = wx.name;
   const ripe = state.plots.filter(isRipe).length;
   $('ripeCount').hidden = ripe === 0;
   $('ripeCount').textContent = ripe;
@@ -479,6 +483,19 @@ $('version').onclick = () => {
 };
 function openDev() { $('dev').hidden = false; updateDev(); }
 $('devClose').onclick = () => { $('dev').hidden = true; };
+
+// Tap the clock for the weather report.
+$('clock').onclick = () => { const w = scene.weather(); toast(`${w.icon} ${w.name}. ${w.quip}`); };
+
+// Test tool: step through each kind of weather, then back to the real forecast.
+const WX = [null, 'clear', 'fair', 'overcast', 'haze', 'storm'];
+let wxAt = 0;
+$('devWeather').onclick = () => {
+  wxAt = (wxAt + 1) % WX.length;
+  scene.setWeather(WX[wxAt]);
+  $('devWeather').textContent = `Weather: ${WX[wxAt] || 'real'}`;
+  updateHUD();
+};
 function updateDev() {
   const t = now(state);
   const off = state.devOffset || 0;
@@ -499,7 +516,7 @@ document.querySelectorAll('[data-skip]').forEach((b) => {
     save();
   };
 });
-$('devEmpty').onclick = () => { simulate(state, now(state)); state.fuel = 0.01; save(); toast('Tank nearly empty. She will nod off in a moment.'); };
+$('devEmpty').onclick = () => { simulate(state, now(state)); state.fuel = 0.01; save(); toast('Tank nearly empty. She’ll run dry in a moment.'); };
 $('devReset').onclick = () => {
   clearLocal(store);
   state = newState(Date.now());

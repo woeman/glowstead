@@ -24,7 +24,7 @@
       <span class="fuel-bar"><span id="fuelFill" class="fuel-fill"></span></span>
       <span id="fuelText" class="fuel-text">8 days</span>
     </button>
-    <div id="clock" class="clock"></div>
+    <button id="clock" class="clock" aria-label="Weather and time"></button>
     <button id="menuBtn" class="round" aria-label="Menu">☰</button>
   </header>
 
@@ -55,11 +55,12 @@
       <button data-skip="168">+1 week</button>
       <button data-skip="504">+3 weeks</button>
       <button id="devEmpty">Empty tank</button>
+      <button id="devWeather">Weather: real</button>
       <button id="devReset" class="danger">Reset farm</button>
     </div>
   </aside>
 
-  <button id="version" class="version" aria-label="Version">v0.3</button>
+  <button id="version" class="version" aria-label="Version">v0.4</button>
   <input id="importFile" type="file" accept=".json,application/json" hidden>
 
   <script type="importmap">

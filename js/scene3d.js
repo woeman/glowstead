@@ -11,7 +11,9 @@ import { createMabel } from './world/mabel.js';
 import { createBeds } from './world/beds.js';
 import { createBuildings } from './world/buildings.js';
 import { createCharacters } from './world/characters.js';
-import { rng } from './world/util.js';
+import { rng, bakeContactShadows, bakeStatic } from './world/util.js';
+import { createDistance } from './world/distance.js';
+import { weatherAt } from './weather.js';
 
 const BED_X = [-0.5, 2.0, 4.5];
 const BED_Z = [-1.0, 1.0];
@@ -22,15 +24,15 @@ const LAYOUT = {
   beds: BED_Z.flatMap((z) => BED_X.map((x) => ({ x, z }))),
   mabel: { x: -3.3, z: 0.3, cableTo: [{ x: -1.55, z: -1.0 }, { x: -1.55, z: 1.0 }] },
   fence: { x0: -2.3, x1: 6.5, z0: -2.4, z1: 2.6 },
-  house: { x: 11.5, z: -5.5, ry: -0.42 },
+  house: { x: 12.5, z: -10.5, ry: -0.42 },
   tank: { x: 5.6, z: -6.8 },
-  mill: { x: 8.2, z: -11.0 },
-  pole: { x: 15.5, z: 1.5 },
-  billboard: { x: -10, z: -13, ry: 0.35 },
+  mill: { x: 4.5, z: -12.5 },
+  pole: { x: 17, z: 3 },
+  billboard: { x: -14, z: -14, ry: 0.35 },
   sign: { x: -4.9, z: 1.9 },
   shed: { x: -14, z: -4 },
   ruins: [{ x: -32, z: -36, ry: 0.3 }, { x: 26, z: -28, ry: -0.5 }],
-  tyres: [[7.4, 1.4, true, true], [8.1, 2.1, true, false], [8.3, 1.1, false, false], [-5.0, -1.3, true, true], [7.0, -3.6, true, true], [-1.2, 3.4, true, true]],
+  tyres: [[7.4, 1.4, true, true], [8.1, 2.1, true, false], [8.3, 1.1, false, false], [-5.0, -1.3, true, true], [4.0, -4.0, true, true], [-1.2, 3.4, true, true]],
   drums: [[8.9, -1.4, 0], [9.5, -1.0, 1], [4.4, -5.6, 2], [-5.3, -0.4, 3], [6.6, -7.6, 0]],
   crates: [[7.8, -2.6, 0.3], [-4.7, -2.2, 0.8]],
   clothesline: { x: 1.8, z: -5.6, ry: 0.1 },
@@ -114,11 +116,16 @@ export function createScene(canvas) {
 
   // ---- The world ----
   const sky = createSky(scene, renderer, T);
+  const distance = createDistance(scene, T);
+  let forcedWeather = null;
+  let lastWeather = weatherAt(Date.now());
   const ground = createGround(scene, T, LAYOUT);
   const mabel = createMabel(scene, T, LAYOUT.mabel);
   const beds = createBeds(scene, T, LAYOUT.beds);
   const buildings = createBuildings(scene, T, LAYOUT);
   const people = createCharacters(scene, LAYOUT);
+  bakeContactShadows(scene);
+  bakeStatic(scene);
   const hitTargets = [...beds.hits, mabel.hit];
 
   // ---- Spores, moths and dust ----
@@ -143,6 +150,9 @@ export function createScene(canvas) {
   const sporesP = makePoints(25, { x: 1.5, z: 0, w: 20, d: 10, h: 2.6 }, '#ff8ad0', 0.18);
   const moths = makePoints(14, { x: 1.5, z: 0.3, w: 10, d: 5, h: 1.6 }, '#fff0b0', 0.3);
   const dust = makePoints(160, { x: 1, z: 0, w: 40, d: 26, h: 4 }, '#ffe6c0', 0.07);
+  // Storm dust: streaks of red grit blowing through, only when the wind brings dust.
+  const grit = makePoints(700, { x: 2, z: 0, w: 60, d: 40, h: 7 }, '#d88a5a', 0.16);
+  grit.mat.blending = THREE.NormalBlending;
 
   // Steam from Mabel's chimney while she runs.
   const puffs = [];
@@ -156,6 +166,7 @@ export function createScene(canvas) {
   let vw = 1;
   let vh = 1;
   let framed = false;
+  const LENS = { p: 0.3, d: 0.24, pe: 0.38, de: 0.22, dx: 0.12, ...(window.__lens || {}) };
   function resize(w, h) {
     vw = w;
     vh = h;
@@ -164,6 +175,10 @@ export function createScene(canvas) {
     const portrait = w / h < 0.9;
     camera.fov = portrait ? 50 : 40;
     camera.updateProjectionMatrix();
+    // Lens shift: slide the picture down so the farm sits low and the sky gets the top of the screen,
+    // without tipping the camera (which would make everything lean).
+    camera.projectionMatrix.elements[9] = portrait ? LENS.p : LENS.d;
+    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     const halfH = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     const halfW = halfH * camera.aspect;
     // Fit Mabel and the beds across the screen: about 11 m wide.
@@ -172,8 +187,8 @@ export function createScene(canvas) {
     controls.minDistance = Math.min(7, dist * 0.55);
     controls.maxDistance = dist * 1.5;
     if (!framed) {
-      const el = portrait ? 0.5 : 0.3;
-      const dir = new THREE.Vector3(portrait ? -0.05 : 0.12, Math.sin(el), Math.cos(el)).normalize();
+      const el = portrait ? LENS.pe : LENS.de;
+      const dir = new THREE.Vector3(portrait ? -0.05 : LENS.dx, Math.sin(el), Math.cos(el)).normalize();
       camera.position.copy(controls.target).addScaledVector(dir, dist);
       framed = true;
     }
@@ -193,6 +208,7 @@ export function createScene(canvas) {
   // ---------- per frame ----------
   const dir = new THREE.Vector3();
   const groundCol = new THREE.Color();
+  const dustCol = new THREE.Color();
   const puffOff = new THREE.Vector3();
   let lastPuff = 0;
   let dormantFilter = null;
@@ -203,7 +219,9 @@ export function createScene(canvas) {
     const fuelFrac = Math.max(0, Math.min(1, state.fuel / FUEL_MAX_H));
     lightAt(info.hour, L);
     const night = L.night;
-    const wind = 0.8 + 0.35 * Math.sin(t * 0.13) + 0.15 * Math.sin(t * 0.47);
+    const w = weatherAt(info.now, forcedWeather);
+    lastWeather = w;
+    const wind = (0.8 + 0.35 * Math.sin(t * 0.13) + 0.15 * Math.sin(t * 0.47)) * w.wind;
 
     // Sun by day, moonlight by night (from the same side, so shadows stay sensible).
     const h = info.hour;
@@ -217,15 +235,19 @@ export function createScene(canvas) {
     if (!sunUp) lightDir.set(0.4, 0.75, 0.3).normalize();
     sun.position.copy(SHADOW_CENTRE).addScaledVector(lightDir, 70);
     sun.color.copy(L.sun);
-    sun.intensity = L.sunI;
-    hemi.color.copy(L.hemiS);
+    sun.intensity = L.sunI * (1 - w.sunDim);
+    // Cloud and dust soften shadows: less direct sun, more sky light.
+    hemi.color.copy(L.hemiS).lerp(cA.set('#b8b4ac'), w.cloudDark * 0.5 * (1 - night));
     hemi.groundColor.copy(L.hemiG);
-    hemi.intensity = L.hemiI;
-    scene.fog.color.copy(L.fog);
+    hemi.intensity = L.hemiI * (1 + w.sunDim * 0.45);
+    dustCol.copy(cA.set('#c8703e')).lerp(L.fog, 0.35).multiplyScalar(1 - night * 0.75);
+    scene.fog.color.copy(L.fog).lerp(cB.set('#b8b2ac').multiplyScalar(1 - night * 0.8), w.cloudDark * 0.35).lerp(dustCol, w.dust * 0.8);
     if (dormant) scene.fog.color.lerp(cA.set('#b89a7a'), 0.4);
-    scene.fog.near = dormant ? 22 : 40;
+    scene.fog.near = dormant ? 22 : 30 - w.haze * 18;
+    scene.fog.far = 420 - w.haze * 300 - w.dust * 60;
     groundCol.copy(L.hemiG);
-    sky.update({ dir, night, sunCol: L.sun, time: t, camera, groundCol });
+    sky.update({ dir, night, sunCol: L.sun, time: t, camera, groundCol, weather: w, dustCol });
+    distance.update({ horizon: scene.fog.color, night, sun: L.sun });
     ground.update(t, wind);
 
     const wake = info.wakeAt ? Math.max(0, 1 - (t - info.wakeAt) / 2.5) : 0;
@@ -250,11 +272,17 @@ export function createScene(canvas) {
     }
 
     // Spores, moths and dust drift.
-    for (const P of [sporesG, sporesP, moths, dust]) {
+    const gritOn = w.dust > 0.3;
+    grit.pts.visible = gritOn;
+    for (const P of gritOn ? [sporesG, sporesP, moths, dust, grit] : [sporesG, sporesP, moths, dust]) {
       const n = P.seed.length;
       for (let i = 0; i < n; i++) {
         const s = P.seed[i];
-        if (P === dust) {
+        if (P === grit) {
+          P.pos[i * 3] = P.area.x - P.area.w / 2 + ((P.base[i * 3] - P.area.x + P.area.w / 2 + t * (3 + (s % 1) * 4) * wind) % P.area.w);
+          P.pos[i * 3 + 1] = P.base[i * 3 + 1] * (0.4 + 0.6 * ((s * 7) % 1)) + Math.sin(t * 2 + s) * 0.3;
+          P.pos[i * 3 + 2] = P.base[i * 3 + 2] + Math.sin(t * 0.8 + s) * 0.6;
+        } else if (P === dust) {
           P.pos[i * 3] = P.area.x - P.area.w / 2 + ((P.base[i * 3] - P.area.x + P.area.w / 2 + t * (0.4 + (s % 1) * 0.8) * wind) % P.area.w);
           P.pos[i * 3 + 1] = P.base[i * 3 + 1] + Math.sin(t * 0.7 + s) * 0.15;
         } else if (P === moths) {
@@ -273,7 +301,8 @@ export function createScene(canvas) {
     sporesG.mat.opacity = (dormant ? 0.15 : 1) * (0.12 + 0.88 * night);
     sporesP.mat.opacity = sporesG.mat.opacity * 0.9;
     moths.mat.opacity = (dormant ? 0.1 : 1) * Math.max(0, night - 0.2) * 1.2;
-    dust.mat.opacity = (1 - night) * 0.3 + (dormant ? 0.4 : 0);
+    dust.mat.opacity = (1 - night) * 0.3 + (dormant ? 0.4 : 0) + w.dust * 0.3;
+    grit.mat.opacity = Math.min(1, (w.dust - 0.3) * 1.2) * (0.55 - night * 0.3);
 
     // Dormant: drain the colour from the whole scene.
     const filter = dormant ? 'saturate(0.45) sepia(0.18) brightness(0.92)' : 'none';
@@ -288,6 +317,10 @@ export function createScene(canvas) {
 
   canvas.style.transition = 'filter 1.5s ease';
   // For the private test tools: lets a test script move the camera.
-  if (/[?&]dev\b/.test(location.search)) window.__glowCam = { camera, controls, renderer, scene };
-  return { resize, render, pick, controls };
+  if (/[?&]dev\b/.test(location.search)) window.__glowCam = { camera, controls, renderer, scene, setWeather: (k) => { forcedWeather = k || null; } };
+  return {
+    resize, render, pick, controls,
+    weather: () => lastWeather,
+    setWeather: (kind) => { forcedWeather = kind || null; },
+  };
 }

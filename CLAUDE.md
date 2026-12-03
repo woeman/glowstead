@@ -18,6 +18,9 @@ Glowstead is a cosy farming game set in the Australian inland long after the end
 - **Characters (added 2026-12-03):** the farmer, a cheerful weathered woman in her fifties (olive wide-brim hat with brass goggles, cream shirt with rolled sleeves, olive canvas apron with seed packets, patched teal jeans, work boots), and her red kelpie. Will wanted a human, playful but not unrealistic.
 - **View (changed 2026-12-04):** a true real-time 3D farm. The player drags to swing the camera around and pinches to zoom, then taps a garden bed or Mabel. Not a walkable top-down map. The farm grows outward as the land heals.
 - **Look (changed 2026-12-04):** realistic, film-quality stylised 3D (Will asked for "way more realistic", 2.5D/3D). Live sunlight, shadows, fog, glow, dust and spores. Light follows the player's real time of day. Placeholder models are built in code; proper 3D models and textures come later. Concept art from Gemini/ChatGPT (prompts in project files under art/). Style anchors Will approved are in project files under art/reference/: chatgpt-style-anchor-farmer-mabel.png is the main one, plus the farmer sheet, crop growth sheet, house and dust-storm pictures. New art prompts aim for photoreal (camera, lens, natural light), not cartoon.
+- **Weather (added 2026-12-04):** six-hour spells of real time, the same for every player at the same moment, blending over 1.5 h: clear, fair (scattered cloud), overcast, dust haze, red dust storm (never two storms in a row). Weather is mood only for now; it doesn't change growth. Tap the clock for a weather quip. Logic in `js/weather.js`.
+- **Homestead (changed 2026-12-04):** Will wanted it "more impressive": a high-set Queenslander-style homestead with a hipped iron roof, a front gable bay window, a curved bullnose verandah on three sides, iron lace, lattice skirting, brick chimneys and French doors. Cream boards, teal trim.
+- **Sky and distance (2026-12-04):** Will wants the sky "really, really pretty" and lots of depth: painted clouds, a deep blue midday gradient, sunset colours, the Milky Way, three layers of ranges fading into haze, dunes, a road with telegraph poles running to the horizon. The camera uses a lens shift so the sky gets the top of the screen.
 - **Time:** real time. The farm simulates what happened while the player was away. Never punish absence, never sell shortcuts, no nagging.
   - Starting fuel tank: 8 days (192 h). Upgrades later to 14 days.
   - Fuel runs out: farm goes dormant. Growth pauses exactly where it was. Nothing dies or rots.
@@ -46,12 +49,13 @@ Glowstead is a cosy farming game set in the Australian inland long after the end
 - `js/state.js`: save data, the time simulation, and player actions. Pure logic, tested by `tests/sim.test.mjs` (`node tests/sim.test.mjs`).
 - `js/crops.js`: crop definitions.
 - `js/scene3d.js`: puts the 3D farm together: layout, time-of-day light, camera framing, spores and steam, picking.
-- `js/world/`: the pieces. `textures.js` (all textures painted in code), `sky.js`, `ground.js` (terrain, grass, rocks, bushes, gums, mesas), `mabel.js`, `beds.js` (beds and crop models), `buildings.js` (house, tank, windmill, fence, billboard, clutter), `characters.js` (farmer and kelpie), `util.js`.
+- `js/world/`: the pieces. `textures.js` (all textures painted in code), `sky.js`, `ground.js` (terrain, grass, rocks, bushes, gums, mesas), `mabel.js`, `beds.js` (beds and crop models), `homestead.js` (the house), `buildings.js` (tank, windmill, fence, billboard, clutter), `distance.js` (ranges, dunes' far plain, road, telegraph poles, dead trees), `characters.js` (farmer and kelpie), `util.js`.
 - `js/main.js`: start-up, HUD, panels, input and the main loop.
 - `sw.js`, `manifest.webmanifest`, `icons/`: install and offline support.
 - `vendor/`: Three.js, OrbitControls, Sky and BufferGeometryUtils (MIT licence).
 - `tools/bundle.mjs`: builds a single-file preview with every module inlined as data: URLs in the import map.
 - `tests/screens.cjs`: Playwright playthrough at phone and desktop sizes (software rendering is slow; the desktop part can take several minutes).
 - `?dev` also exposes `window.__glowCam` (camera, controls, renderer, scene) for test scripts.
-- Speed budget: keep the scene around 500k triangles including the shadow pass, about 250 draw calls.
+- Speed budget: keep the scene around 600k triangles including the shadow pass, about 350 draw calls (v0.4 sits at 354). Loose static meshes and contact shadows are merged at start-up (`bakeStatic`, `bakeContactShadows` in util.js), so make new static parts plain meshes in the scene or share materials.
+- `?dev` test panel has a weather button that cycles each kind; `__glowCam.setWeather(kind)` does the same from test scripts.
 - Run locally: `python3 -m http.server 8000` in this folder, then open http://localhost:8000.

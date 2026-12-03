@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { rng, canvasTex, corrugatedSheet, contactShadow } from './util.js';
 import { heightAt } from './ground.js';
+import { createHomestead } from './homestead.js';
 
 // Scale a geometry's UVs so a texture keeps its real-world size.
 function uvScale(geo, sx, sy) {
@@ -74,194 +75,8 @@ export function createBuildings(scene, T, L) {
     return p;
   }
 
-  // ---------------- The farmhouse ----------------
-  // Gable end faces the front, a verandah across it, a rusty lean-to down one side, on stumps.
-  const house = new THREE.Group();
-  house.position.set(L.house.x, heightAt(L.house.x, L.house.z), L.house.z);
-  house.rotation.y = L.house.ry;
-  scene.add(house);
-  const W = 5.2;
-  const D = 6.0;
-  const FLOOR = 0.55;
-  const WALL_H = 2.5;
-  const TOP = FLOOR + WALL_H;
-  const pitch = 0.52;
-  const ridgeY = TOP + (W / 2) * Math.tan(pitch) + 0.06;
-  contactShadow(house, 0, 0.8, W * 0.8, D * 0.85, 0.55);
-
-  // Stumps and bearers.
-  for (let ix = 0; ix < 4; ix++) for (let iz = 0; iz < 4; iz++) {
-    mesh(new THREE.BoxGeometry(0.14, FLOOR, 0.14), darkTimber, house, -W / 2 + 0.2 + ix * ((W - 0.4) / 3), FLOOR / 2, -D / 2 + 0.2 + iz * ((D - 0.4) / 3));
-  }
-  mesh(new THREE.BoxGeometry(W + 0.1, 0.14, D + 0.1), darkTimber, house, 0, FLOOR - 0.07, 0);
-
-  // Walls, each a weatherboard slab with the texture at true size.
-  const wall = (w, h, x, y, z, ry) => {
-    const m = mesh(uvScale(new THREE.BoxGeometry(w, h, 0.1), w / 2.4, h / 2.4), board, house, x, y, z);
-    m.rotation.y = ry;
-    return m;
-  };
-  wall(W, WALL_H, 0, FLOOR + WALL_H / 2, D / 2, 0);
-  wall(W, WALL_H, 0, FLOOR + WALL_H / 2, -D / 2, 0);
-  wall(D, WALL_H, W / 2, FLOOR + WALL_H / 2, 0, Math.PI / 2);
-  wall(D, WALL_H, -W / 2, FLOOR + WALL_H / 2, 0, Math.PI / 2);
-  // Gable triangles, front and back.
-  const tri = new THREE.Shape();
-  tri.moveTo(-W / 2 - 0.05, 0);
-  tri.lineTo(0, ridgeY - TOP);
-  tri.lineTo(W / 2 + 0.05, 0);
-  const triGeo = new THREE.ShapeGeometry(tri);
-  uvScale(triGeo, 1 / 2.4, 1 / 2.4);
-  for (const z of [D / 2 + 0.05, -D / 2 - 0.05]) {
-    const gm = mesh(triGeo, board, house, 0, TOP, z);
-    if (z < 0) gm.rotation.y = Math.PI;
-  }
-  // A louvred vent up in the front gable.
-  const louvre = new THREE.Group();
-  louvre.position.set(0, TOP + 0.6, D / 2 + 0.08);
-  house.add(louvre);
-  mesh(new THREE.BoxGeometry(0.62, 0.72, 0.05), trim, louvre);
-  for (let k = 0; k < 6; k++) {
-    const s = mesh(new THREE.BoxGeometry(0.5, 0.025, 0.1), trim, louvre, 0, -0.26 + k * 0.105, 0.04, false);
-    s.rotation.x = 0.6;
-  }
-  // Corner boards and barge boards in the teal trim.
-  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) mesh(new THREE.BoxGeometry(0.12, WALL_H, 0.12), trim, house, x * (W / 2 + 0.02), FLOOR + WALL_H / 2, z * (D / 2 + 0.02));
-  for (const s of [-1, 1]) {
-    const len = (W / 2 + 0.4) / Math.cos(pitch);
-    const bb = mesh(new THREE.BoxGeometry(len, 0.16, 0.05), trim, house, s * (W / 4 + 0.2), (ridgeY + TOP) / 2 - 0.1, D / 2 + 0.27);
-    bb.rotation.z = -s * pitch;
-  }
-
-  // The roof: real corrugated sheets, a ridge cap and gutters.
-  const roof = new THREE.Group();
-  roof.rotation.y = Math.PI / 2;
-  house.add(roof);
-  const over = 0.4;
-  const slope = (W / 2 + over) / Math.cos(pitch);
-  const sheetGeo = uvScale(corrugatedSheet(D + 0.5, slope, { pitch: 0.076, depth: 0.02 }), (D + 0.5) / 2, slope / 2);
-  for (const s of [1, -1]) {
-    const m = mesh(sheetGeo, ironMat, roof, 0, ridgeY - Math.sin(pitch) * slope / 2, s * Math.cos(pitch) * slope / 2);
-    m.rotation.x = -Math.PI / 2 + s * pitch;
-    // Gutter along the eave.
-    const gut = mesh(new THREE.CylinderGeometry(0.07, 0.07, D + 0.5, 10, 1, true, 0, Math.PI), darkMetal, roof, 0, ridgeY - Math.sin(pitch) * slope - 0.04, s * (Math.cos(pitch) * slope + 0.03));
-    gut.rotation.set(0, 0, Math.PI / 2);
-  }
-  const cap = mesh(new THREE.CylinderGeometry(0.1, 0.1, D + 0.5, 8, 1, true, 0, Math.PI), ironMat, roof, 0, ridgeY + 0.02, 0);
-  cap.rotation.z = Math.PI / 2;
-  // A few rusty sheets laid over the top, and solar panels on the sunny side.
-  for (const [zx, w] of [[-1.2, 1.1], [1.8, 0.8]]) {
-    const patch = mesh(uvScale(corrugatedSheet(w, 1.4, { pitch: 0.076, depth: 0.02 }), w / 2, 0.7), rustIron, roof, zx, ridgeY - Math.sin(pitch) * 1.4, Math.cos(pitch) * 1.4 + 0.03);
-    patch.rotation.x = -Math.PI / 2 + pitch;
-  }
-  // Panels sit on the side facing the camera at the start (+x in house space is -z in roof space).
-  [[-0.6, 1.1], [0.5, 1.1], [1.6, 1.1]].forEach(([zx, d]) => {
-    const along = d + 0.3;
-    solarPanel(roof, zx, ridgeY - Math.sin(pitch) * along + 0.1, -Math.cos(pitch) * along - 0.02, -pitch, 0);
-  });
-  // A stove flue with a cap.
-  mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.3, 12), darkMetal, house, -1.2, ridgeY - 0.2, -1.6);
-  mesh(new THREE.ConeGeometry(0.16, 0.12, 12), darkMetal, house, -1.2, ridgeY + 0.52, -1.6);
-
-  // The verandah across the front: deck, posts, a skillion roof, steps.
-  const VD = 2.0;
-  mesh(uvScale(new THREE.BoxGeometry(W + 0.6, 0.08, VD), 3, 1), timber, house, 0, FLOOR, D / 2 + VD / 2);
-  for (let k = 0; k < 4; k++) mesh(new THREE.BoxGeometry(0.12, FLOOR, 0.12), darkTimber, house, -W / 2 + k * (W / 3), FLOOR / 2, D / 2 + VD - 0.1);
-  const vPosts = 4;
-  for (let k = 0; k < vPosts; k++) {
-    const x = -W / 2 - 0.2 + k * ((W + 0.4) / (vPosts - 1));
-    mesh(new THREE.BoxGeometry(0.11, 2.15, 0.11), trim, house, x, FLOOR + 1.08, D / 2 + VD - 0.1);
-    // Little brackets at the top of each post.
-    for (const s of [-1, 1]) {
-      const br = mesh(new THREE.BoxGeometry(0.3, 0.05, 0.05), trim, house, x + s * 0.12, FLOOR + 2.0, D / 2 + VD - 0.1, false);
-      br.rotation.z = s * 0.7;
-    }
-  }
-  mesh(new THREE.BoxGeometry(W + 0.5, 0.14, 0.12), trim, house, 0, FLOOR + 2.2, D / 2 + VD - 0.1);
-  // Rail between posts, leaving a gap for the steps.
-  for (const s of [-1, 1]) mesh(new THREE.BoxGeometry(W / 2 - 0.6, 0.06, 0.06), trim, house, s * (W / 4 + 0.35), FLOOR + 0.8, D / 2 + VD - 0.1, false);
-  const vRise = TOP - 0.15 - (FLOOR + 2.25);
-  const vSlope = Math.hypot(VD + 0.3, vRise);
-  const vPitch = Math.atan2(vRise, VD + 0.3);
-  const vRoof = new THREE.Group();
-  vRoof.rotation.y = Math.PI / 2;
-  vRoof.position.z = 0;
-  house.add(vRoof);
-  const vSheet = mesh(uvScale(corrugatedSheet(W + 0.7, vSlope, { pitch: 0.076, depth: 0.018 }), (W + 0.7) / 2, vSlope / 2), rustIron, vRoof, 0, TOP - 0.15 - vRise / 2, 0);
-  vSheet.rotation.x = -Math.PI / 2 + vPitch;
-  // In roof space +z is house -x, so move it out along house +z instead.
-  vRoof.rotation.y = 0;
-  vSheet.rotation.set(-Math.PI / 2 + vPitch, 0, 0);
-  vSheet.geometry = uvScale(corrugatedSheet(W + 0.7, vSlope, { pitch: 0.076, depth: 0.018 }), (W + 0.7) / 2, vSlope / 2);
-  vSheet.position.set(0, TOP - 0.15 - vRise / 2, D / 2 + (VD + 0.3) / 2);
-  for (let k = 0; k < 3; k++) mesh(new THREE.BoxGeometry(0.16, 0.04, 0.4 + k * 0.4), timber, house, 0, 0.12 + k * 0.17, D / 2 + VD + 0.5 - k * 0.2).scale.set(6, 1, 1);
-
-  // Front door with a screen door, and windows that glow at night.
-  mesh(new THREE.BoxGeometry(0.95, 2.05, 0.06), new THREE.MeshStandardMaterial({ color: '#6a4632', roughness: 0.8, map: T.oldWood.map }), house, 0.4, FLOOR + 1.03, D / 2 + 0.06);
-  const doorGlow = mesh(new THREE.PlaneGeometry(0.8, 1.9), winMat, house, 0.4, FLOOR + 1.03, D / 2 + 0.095, false);
-  doorGlow.scale.set(0.35, 0.3, 1);
-  doorGlow.position.y = FLOOR + 1.6;
-  for (const [w, h, x, y] of [[1.05, 0.08, 0.4, FLOOR + 2.08], [0.08, 2.1, -0.08, FLOOR + 1.04], [0.08, 2.1, 0.88, FLOOR + 1.04]]) mesh(new THREE.BoxGeometry(w, h, 0.08), trim, house, x, y, D / 2 + 0.1);
-  function windowAt(x, y, z, ry, w = 0.85, h = 1.0) {
-    const g = new THREE.Group();
-    g.position.set(x, y, z);
-    g.rotation.y = ry;
-    house.add(g);
-    mesh(new THREE.PlaneGeometry(w, h), winMat, g, 0, 0, 0.0, false);
-    for (const [ww, hh, xx, yy] of [[w + 0.16, 0.08, 0, h / 2 + 0.04], [w + 0.22, 0.07, 0, -h / 2 - 0.04], [0.08, h, w / 2 + 0.04, 0], [0.08, h, -w / 2 - 0.04, 0], [w, 0.035, 0, 0], [0.035, h, 0, 0]]) {
-      mesh(new THREE.BoxGeometry(ww, hh, 0.07), trim, g, xx, yy, 0.03, false);
-    }
-    // A sill.
-    mesh(new THREE.BoxGeometry(w + 0.3, 0.05, 0.16), trim, g, 0, -h / 2 - 0.09, 0.06, false);
-    return g;
-  }
-  windowAt(-1.5, FLOOR + 1.45, D / 2 + 0.06, 0);
-  windowAt(1.75, FLOOR + 1.45, D / 2 + 0.06, 0, 0.7, 0.9);
-  windowAt(W / 2 + 0.06, FLOOR + 1.45, 1.2, Math.PI / 2);
-  windowAt(W / 2 + 0.06, FLOOR + 1.45, -1.4, Math.PI / 2);
-  windowAt(-W / 2 - 0.06, FLOOR + 1.45, 0, -Math.PI / 2);
-
-  // Verandah furniture: two old chairs, an upturned crate, a hanging lamp.
-  const chair = (x, z, ry) => {
-    const c = new THREE.Group();
-    c.position.set(x, FLOOR + 0.04, z);
-    c.rotation.y = ry;
-    house.add(c);
-    mesh(new THREE.BoxGeometry(0.46, 0.05, 0.44), darkTimber, c, 0, 0.45, 0);
-    for (const [lx, lz, lh] of [[-0.2, -0.19, 1.0], [0.2, -0.19, 1.0], [-0.2, 0.19, 0.45], [0.2, 0.19, 0.45]]) mesh(new THREE.BoxGeometry(0.04, lh, 0.04), darkTimber, c, lx, lh / 2, lz, false);
-    for (const y of [0.7, 0.88]) mesh(new THREE.BoxGeometry(0.44, 0.06, 0.03), darkTimber, c, 0, y, -0.19, false);
-  };
-  chair(-1.7, D / 2 + 0.9, 0.3);
-  chair(1.9, D / 2 + 0.8, -0.4);
-  mesh(new THREE.BoxGeometry(0.45, 0.35, 0.35), timber, house, -2.3, FLOOR + 0.2, D / 2 + 0.5);
-  const lamp = mesh(new THREE.SphereGeometry(0.08, 12, 8), new THREE.MeshStandardMaterial({ color: '#ffd8a0', emissive: '#ffb860', emissiveIntensity: 0 }), house, -0.6, FLOOR + 2.0, D / 2 + 0.9, false);
-
-  // The rusty lean-to down the right side.
-  const lean = new THREE.Group();
-  lean.position.set(W / 2 + 1.1, 0, -0.6);
-  house.add(lean);
-  const LW = 2.1;
-  const LD = 3.6;
-  for (const [w, h, x, z, ry] of [[LD, 2.0, LW / 2, 0, Math.PI / 2], [LW, 2.0, 0, LD / 2, 0], [LW, 2.0, 0, -LD / 2, 0]]) {
-    const geo = uvScale(corrugatedSheet(w, h, { pitch: 0.076, depth: 0.016 }), w / 2, h / 2);
-    // Ridges run up and down on walls.
-    const m = mesh(geo, rustIron, lean, x, 1.05, z);
-    m.rotation.y = ry + Math.PI / 2 * 0;
-    m.rotation.y = ry;
-  }
-  const lRise = 0.55;
-  const lSlope = Math.hypot(LW + 0.3, lRise);
-  const lRoof = mesh(uvScale(corrugatedSheet(LD + 0.3, lSlope, { pitch: 0.076, depth: 0.018 }), (LD + 0.3) / 2, lSlope / 2), ironMat, lean, 0.1, 2.05 + lRise / 2, 0);
-  lRoof.rotation.set(-Math.PI / 2 + Math.atan2(lRise, LW + 0.3), Math.PI / 2, 0, 'YXZ');
-  const lDoor = mesh(new THREE.PlaneGeometry(0.8, 1.7), new THREE.MeshStandardMaterial({ color: '#1a1410', roughness: 1 }), lean, 0.2, 0.9, LD / 2 + 0.03, false);
-  lDoor.rotation.y = 0;
-
-  // Rainwater pipe and a drum under the gutter.
-  mesh(new THREE.CylinderGeometry(0.04, 0.04, TOP - 0.1, 8), darkMetal, house, -W / 2 - 0.38, (TOP - 0.1) / 2 + 0.05, D / 2 - 0.3);
-
-  const houseLight = new THREE.PointLight('#ffc070', 0, 10, 1.8);
-  houseLight.position.set(0, FLOOR + 1.6, D / 2 + 1.2);
-  house.add(houseLight);
+  // ---------------- The homestead (its own file) ----------------
+  const homestead = createHomestead(scene, T, L.house);
 
   // ---------------- Rainwater tank on a timber stand ----------------
   const tank = new THREE.Group();
@@ -372,7 +187,7 @@ export function createBuildings(scene, T, L) {
   scene.add(pole);
   mesh(new THREE.CylinderGeometry(0.09, 0.12, 6, 8), darkTimber, pole, 0, 3, 0);
   mesh(new THREE.BoxGeometry(1.2, 0.08, 0.08), darkTimber, pole, 0, 5.6, 0);
-  const houseTop = new THREE.Vector3(0, TOP + 0.2, D / 2 - 0.2).applyMatrix4(house.matrixWorld.compose(house.position, house.quaternion, house.scale));
+  const houseTop = homestead.wireTo;
   for (const dx of [-0.5, 0.5]) {
     const a = new THREE.Vector3(L.pole.x + dx, pole.position.y + 5.65, L.pole.z);
     const b = houseTop.clone().add(new THREE.Vector3(dx * 0.3, 0, 0));
@@ -564,9 +379,7 @@ export function createBuildings(scene, T, L) {
 
   function update(t, { night, wind }) {
     const n = Math.max(0, night - 0.3);
-    winMat.emissiveIntensity = n * 3;
-    lamp.material.emissiveIntensity = n * 6;
-    houseLight.intensity = n * 7;
+    homestead.update(t, { night });
     fan.rotation.z = -t * 0.9 * wind;
     clothes.forEach((c, k) => {
       c.rotation.x = 0.15 * wind + Math.sin(t * 1.6 + k) * 0.12 * wind;
