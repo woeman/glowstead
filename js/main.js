@@ -75,6 +75,7 @@ function frame(ms) {
     else hour = (verandah.fromHour + k * 24) % 24;
   }
   scene.render({ time: ms, hour, state, now: t, selected, wakeAt });
+  placeTags();
   requestAnimationFrame(frame);
 }
 
@@ -93,6 +94,7 @@ setInterval(() => { if (!document.hidden) save(); }, 30000);
 
 // ---------- HUD ----------
 function updateHUD() {
+  updateTagText();
   const t = now(state);
   const fuelFrac = state.fuel / FUEL_MAX_H;
   $('fuelFill').style.width = `${Math.max(0, fuelFrac * 100)}%`;
@@ -137,9 +139,11 @@ function esc(s) {
 // ---------- bottom sheet: a plot or the reactor ----------
 let sheetFor = null;
 function closeSheet() {
+  const was = sheetFor;
   $('sheet').hidden = true;
   sheetFor = null;
   selected = -1;
+  if (was) scene.unfocus();
 }
 
 function showSheet(html) {
@@ -151,15 +155,106 @@ function showSheet(html) {
 }
 
 function openPlot(i) {
+  haptic(8);
   selected = i;
   sheetFor = { kind: 'plot', i };
+  scene.focusOn('plot', i);
   refreshSheet(true);
 }
 
 function openReactor() {
+  haptic(8);
   selected = -1;
   sheetFor = { kind: 'reactor' };
+  scene.focusOn('reactor');
   refreshSheet(true);
+}
+
+// ---------- feel: a buzz under the thumb, and words that float up from where things happened ----------
+function haptic(pattern) {
+  try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) { /* not on this device */ }
+}
+function floatText(kind, i, text, colour) {
+  const at = scene.project(kind, i);
+  if (!at.on) return;
+  const el = document.createElement('div');
+  el.className = 'float';
+  el.textContent = text;
+  el.style.left = `${at.x}px`;
+  el.style.top = `${at.y}px`;
+  if (colour) el.style.setProperty('--glow', colour);
+  $('floats').appendChild(el);
+  setTimeout(() => el.remove(), 1800);
+}
+
+// ---------- tags that float over each bed and over Mabel, showing how things are going ----------
+const RING = 2 * Math.PI * 17;
+const tags = [];
+function makeTag(kind, i) {
+  const b = document.createElement('button');
+  b.className = 'tag';
+  b.setAttribute('aria-label', kind === 'reactor' ? 'Mabel' : `Garden bed ${i + 1}`);
+  b.innerHTML = `<svg viewBox="0 0 40 40" class="ring"><circle cx="20" cy="20" r="17" class="track"/><circle cx="20" cy="20" r="17" class="fill" stroke-dasharray="${RING}" stroke-dashoffset="${RING}"/></svg><span class="dot"></span><span class="txt"></span><span class="drop" hidden>💧</span>`;
+  b.onclick = (e) => { e.stopPropagation(); if (kind === 'reactor') openReactor(); else openPlot(i); };
+  $('tags').appendChild(b);
+  tags.push({ kind, i, el: b, fill: b.querySelector('.fill'), dot: b.querySelector('.dot'), txt: b.querySelector('.txt'), drop: b.querySelector('.drop') });
+}
+state.plots.forEach((p, i) => makeTag('plot', i));
+makeTag('reactor', 0);
+
+function shortDur(h) {
+  if (h < 1) return `${Math.max(1, Math.round(h * 60))}m`;
+  if (h < 24) return `${Math.round(h)}h`;
+  const d = Math.floor(h / 24);
+  const r = Math.round(h - d * 24);
+  return r ? `${d}d ${r}h` : `${d}d`;
+}
+
+function updateTagText() {
+  const t = now(state);
+  const dormant = isDormant(state);
+  for (const tg of tags) {
+    let pct = 0;
+    let txt = '';
+    let cls = '';
+    let col = '#c8b48a';
+    let dry = false;
+    if (tg.kind === 'reactor') {
+      pct = Math.max(0, state.fuel / FUEL_MAX_H);
+      txt = dormant ? 'Out' : shortDur(state.fuel);
+      cls = dormant ? 'warn' : pct < 0.2 ? 'low' : 'fuel';
+      col = '#ffa64a';
+    } else {
+      const p = state.plots[tg.i];
+      if (!p.crop) { txt = 'Plant'; cls = 'empty'; } else {
+        const c = CROPS[p.crop];
+        col = c.glow;
+        pct = Math.min(1, p.growth / c.growH);
+        if (isRipe(p)) { txt = 'Ripe'; cls = 'ripe'; } else if (dormant) { txt = 'Paused'; cls = 'paused'; } else {
+          txt = shortDur(hoursLeft(p, t));
+          dry = !(p.wetUntil > t);
+        }
+      }
+    }
+    tg.el.className = `tag ${cls}`;
+    tg.el.style.setProperty('--glow', col);
+    tg.fill.setAttribute('stroke-dashoffset', String(RING * (1 - pct)));
+    tg.txt.textContent = txt;
+    tg.drop.hidden = !dry;
+  }
+}
+
+function placeTags() {
+  const hide = !!verandah;
+  for (const tg of tags) {
+    const at = scene.project(tg.kind, tg.i);
+    const focusedHere = sheetFor && ((sheetFor.kind === 'plot' && tg.kind === 'plot' && sheetFor.i === tg.i) || (sheetFor.kind === 'reactor' && tg.kind === 'reactor'));
+    const show = at.on && !hide && (!sheetFor || focusedHere);
+    tg.el.style.opacity = show ? '1' : '0';
+    tg.el.style.pointerEvents = show ? 'auto' : 'none';
+    const sc = Math.max(0.72, Math.min(1.15, 10 / at.d));
+    tg.el.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, -100%) scale(${sc.toFixed(3)})`;
+  }
 }
 
 function seedButtons(onPick) {
@@ -200,6 +295,9 @@ function refreshSheet(force) {
     lastSheetKey = key;
     const sb = seedButtons((id) => {
       if (plant(state, now(state), i, id)) {
+        haptic(10);
+        scene.burst('harvest', i, '#d8b070');
+        floatText('plot', i, `Planted ${CROPS[id].name}`, CROPS[id].glow);
         persistOnce();
         save();
         toast(`Planted ${CROPS[id].name}.`);
@@ -230,7 +328,18 @@ function refreshSheet(force) {
     <p class="quip">${esc(c.blurb)}</p>
     <div class="row">${ripe ? '<button class="btn" id="sheetHarvest">Harvest</button>' : `<button class="btn" id="sheetWater" ${wet ? 'disabled' : ''}>Water</button>`}</div>`);
   if (ripe) $('sheetHarvest').onclick = () => { doHarvestOne(i); };
-  else if (!wet) $('sheetWater').onclick = () => { water(state, now(state), i); save(); toast('Watered. Lovely.'); refreshSheet(true); updateHUD(); };
+  else if (!wet) {
+    $('sheetWater').onclick = () => {
+      water(state, now(state), i);
+      haptic(15);
+      scene.burst('water', i, '#8ad0ff');
+      floatText('plot', i, '+50% growth', '#8ad0ff');
+      save();
+      toast('Watered. Lovely.');
+      refreshSheet(true);
+      updateHUD();
+    };
+  }
 }
 
 // ---------- actions ----------
@@ -251,6 +360,9 @@ function doRefuel() {
 function doHarvestOne(i) {
   const got = harvest(state, now(state), i);
   if (got) {
+    haptic([12, 40, 18]);
+    scene.burst('harvest', i, CROPS[got.crop].glow);
+    floatText('plot', i, `+${got.amount} ${CROPS[got.crop].name}`, CROPS[got.crop].glow);
     save();
     toast(`${got.amount} ${CROPS[got.crop].name} into the crate, plus ${got.seeds} seeds.`);
     refreshSheet(true);
@@ -271,10 +383,16 @@ $('actHarvest').onclick = () => {
   let seeds = 0;
   state.plots.forEach((p, i) => {
     const got = harvest(state, t, i);
-    if (got) { tally[got.crop] = (tally[got.crop] || 0) + got.amount; seeds += got.seeds; }
+    if (got) {
+      tally[got.crop] = (tally[got.crop] || 0) + got.amount;
+      seeds += got.seeds;
+      scene.burst('harvest', i, CROPS[got.crop].glow);
+      setTimeout(() => floatText('plot', i, `+${got.amount}`, CROPS[got.crop].glow), i * 90);
+    }
   });
   const parts = Object.entries(tally).map(([id, n]) => `${n} ${CROPS[id].name}`);
   if (!parts.length) return;
+  haptic([12, 40, 18]);
   save();
   toast(`Harvested ${parts.join(', ')}. Plus ${seeds} seeds.`);
   updateHUD();
@@ -285,8 +403,15 @@ $('actHarvest').onclick = () => {
 $('actWater').onclick = () => {
   const t = now(state);
   let n = 0;
-  state.plots.forEach((p, i) => { if (!(p.wetUntil > t) && water(state, t, i)) n++; });
+  state.plots.forEach((p, i) => {
+    if (!(p.wetUntil > t) && water(state, t, i)) {
+      n++;
+      scene.burst('water', i, '#8ad0ff');
+      setTimeout(() => floatText('plot', i, '+50% growth', '#8ad0ff'), i * 90);
+    }
+  });
   if (!n) return;
+  haptic(15);
   save();
   toast(`Watered ${n} plot${n > 1 ? 's' : ''}. They'll grow faster for a day.`);
   updateHUD();
@@ -302,8 +427,12 @@ $('actPlant').onclick = () => {
     const t = now(state);
     let n = 0;
     for (const i of state.plots.map((p, k) => (p.crop ? -1 : k)).filter((k) => k >= 0)) {
-      if (plant(state, t, i, id)) n++;
+      if (plant(state, t, i, id)) {
+        n++;
+        scene.burst('harvest', i, '#d8b070');
+      }
     }
+    haptic(10);
     persistOnce();
     save();
     closeSheet();

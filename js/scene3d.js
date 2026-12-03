@@ -186,16 +186,129 @@ export function createScene(canvas) {
     const halfW = halfH * camera.aspect;
     // Fit Mabel and the beds across the screen: about 11 m wide.
     const dist = Math.max(portrait ? 9 : 11, (portrait ? 5.3 : 8.5) / halfW);
-    controls.target.set(portrait ? 0.4 : TARGET.x, portrait ? 1.0 : TARGET.y, portrait ? TARGET.z - 0.6 : TARGET.z);
-    controls.minDistance = Math.min(7, dist * 0.55);
+    home.target.set(portrait ? 0.4 : TARGET.x, portrait ? 1.0 : TARGET.y, portrait ? TARGET.z - 0.6 : TARGET.z);
+    const el = portrait ? LENS.pe : LENS.de;
+    const dir = new THREE.Vector3(portrait ? -0.05 : LENS.dx, Math.sin(el), Math.cos(el)).normalize();
+    home.pos.copy(home.target).addScaledVector(dir, dist);
+    home.portrait = portrait;
     controls.maxDistance = dist * 1.5;
-    if (!framed) {
-      const el = portrait ? LENS.pe : LENS.de;
-      const dir = new THREE.Vector3(portrait ? -0.05 : LENS.dx, Math.sin(el), Math.cos(el)).normalize();
-      camera.position.copy(controls.target).addScaledVector(dir, dist);
-      framed = true;
+    homeMinDist = Math.min(7, dist * 0.55);
+    if (!focused) {
+      controls.minDistance = homeMinDist;
+      controls.target.copy(home.target);
+      if (!framed) {
+        camera.position.copy(home.pos);
+        framed = true;
+      }
     }
     controls.update();
+  }
+
+  // ---------- little bursts: sparks when you harvest, droplets when you water ----------
+  const bursts = [];
+  const burstGeo = new THREE.BufferGeometry();
+  const BURST_N = 260;
+  const bPos = new Float32Array(BURST_N * 3);
+  const bCol = new Float32Array(BURST_N * 3);
+  const bVel = new Float32Array(BURST_N * 3);
+  const bLife = new Float32Array(BURST_N);
+  burstGeo.setAttribute('position', new THREE.BufferAttribute(bPos, 3));
+  burstGeo.setAttribute('color', new THREE.BufferAttribute(bCol, 3));
+  const burstMat = new THREE.PointsMaterial({ map: T.glow, size: 0.22, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  const burstPts = new THREE.Points(burstGeo, burstMat);
+  burstPts.frustumCulled = false;
+  scene.add(burstPts);
+  let bNext = 0;
+  let lastBurstT = 0;
+  function burst(kind, i, colour) {
+    const b = LAYOUT.beds[i];
+    const c = new THREE.Color(colour);
+    const n = kind === 'water' ? 70 : 90;
+    for (let k = 0; k < n; k++) {
+      const j = bNext;
+      bNext = (bNext + 1) % BURST_N;
+      bPos[j * 3] = b.x + (R() - 0.5) * 1.8;
+      bPos[j * 3 + 1] = kind === 'water' ? 2.2 + R() * 0.5 : 0.5 + R() * 0.3;
+      bPos[j * 3 + 2] = b.z + (R() - 0.5) * 1.2;
+      bVel[j * 3] = (R() - 0.5) * (kind === 'water' ? 0.3 : 1.6);
+      bVel[j * 3 + 1] = kind === 'water' ? -2.5 - R() * 1.5 : 1.8 + R() * 2.4;
+      bVel[j * 3 + 2] = (R() - 0.5) * (kind === 'water' ? 0.3 : 1.6);
+      bLife[j] = kind === 'water' ? 0.8 : 1.4 + R() * 0.6;
+      const tint = c.clone().offsetHSL(0, 0, (R() - 0.5) * 0.2);
+      bCol[j * 3] = tint.r;
+      bCol[j * 3 + 1] = tint.g;
+      bCol[j * 3 + 2] = tint.b;
+    }
+    bursts.push(1);
+  }
+  function stepBursts(t) {
+    const dt = Math.min(0.05, t - lastBurstT || 0.016);
+    lastBurstT = t;
+    if (!bursts.length) return;
+    let alive = 0;
+    for (let j = 0; j < BURST_N; j++) {
+      if (bLife[j] <= 0) { bPos[j * 3 + 1] = -50; continue; }
+      alive++;
+      bLife[j] -= dt;
+      bVel[j * 3 + 1] -= 3.2 * dt;
+      for (let a = 0; a < 3; a++) bPos[j * 3 + a] += bVel[j * 3 + a] * dt;
+      if (bPos[j * 3 + 1] < 0.3) { bPos[j * 3 + 1] = 0.3; bVel[j * 3 + 1] *= -0.3; }
+      const f = Math.min(1, bLife[j] * 2);
+      bCol[j * 3] *= 0.985 + 0.015 * f;
+      bCol[j * 3 + 1] *= 0.985 + 0.015 * f;
+      bCol[j * 3 + 2] *= 0.985 + 0.015 * f;
+    }
+    burstGeo.attributes.position.needsUpdate = true;
+    burstGeo.attributes.color.needsUpdate = true;
+    if (!alive) bursts.length = 0;
+  }
+
+  // ---------- camera moves: glide in to a bed or Mabel when tapped, and back out again ----------
+  const home = { target: new THREE.Vector3(), pos: new THREE.Vector3(), portrait: true };
+  let homeMinDist = 7;
+  let focused = null;
+  let glide = null;
+  const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+  function glideTo(toT, toP, dur = 0.9) {
+    glide = { fT: controls.target.clone(), fP: camera.position.clone(), toT, toP, start: performance.now(), dur: dur * 1000 };
+  }
+  function focusOn(kind, i) {
+    let at;
+    if (kind === 'reactor') at = new THREE.Vector3(LAYOUT.mabel.x, 1.2, LAYOUT.mabel.z);
+    else at = new THREE.Vector3(LAYOUT.beds[i].x, 0.45, LAYOUT.beds[i].z);
+    focused = { kind, i };
+    controls.minDistance = 2.5;
+    // Keep looking from roughly the same side, but come in closer and a little higher.
+    const dir = camera.position.clone().sub(controls.target).setY(0).normalize();
+    const close = home.portrait ? (kind === 'reactor' ? 7 : 6.2) : (kind === 'reactor' ? 6 : 5);
+    const toP = at.clone().addScaledVector(dir, close * 0.82).add(new THREE.Vector3(0, close * 0.55, 0));
+    // On phones the sheet covers the bottom of the screen, so aim a bit below the bed to lift it up.
+    const toT = at.clone().add(new THREE.Vector3(0, home.portrait ? -1.1 : -0.3, 0));
+    glideTo(toT, toP);
+  }
+  function unfocus() {
+    if (!focused) return;
+    focused = null;
+    controls.minDistance = homeMinDist;
+    glideTo(home.target.clone(), home.pos.clone(), 1.0);
+  }
+  function stepGlide() {
+    if (!glide) return;
+    const k = Math.min(1, (performance.now() - glide.start) / glide.dur);
+    const e = ease(k);
+    controls.target.lerpVectors(glide.fT, glide.toT, e);
+    camera.position.lerpVectors(glide.fP, glide.toP, e);
+    if (k >= 1) glide = null;
+  }
+
+  // ---------- screen positions, for the labels that float over each bed ----------
+  const projV = new THREE.Vector3();
+  function project(kind, i) {
+    if (kind === 'reactor') projV.set(LAYOUT.mabel.x, 3.1, LAYOUT.mabel.z);
+    else projV.set(LAYOUT.beds[i].x, 1.25, LAYOUT.beds[i].z);
+    const d = camera.position.distanceTo(projV);
+    projV.project(camera);
+    return { x: (projV.x * 0.5 + 0.5) * vw, y: (-projV.y * 0.5 + 0.5) * vh, on: projV.z < 1 && Math.abs(projV.x) < 1.1 && Math.abs(projV.y) < 1.1, d };
   }
 
   // ---------- picking ----------
@@ -314,6 +427,8 @@ export function createScene(canvas) {
       dormantFilter = filter;
     }
 
+    stepGlide();
+    stepBursts(t);
     controls.update();
     post.render(t, { night, dust: w.dust });
   }
@@ -325,6 +440,10 @@ export function createScene(canvas) {
     resize, render, pick, controls,
     weather: () => lastWeather,
     post,
+    focusOn,
+    unfocus,
+    project,
+    burst,
     setWeather: (kind) => { forcedWeather = kind || null; },
   };
 }
