@@ -5,7 +5,9 @@ import { contactShadow } from './util.js';
 
 const R_BODY = 0.82;
 const BASE = 0.14; // top of the concrete pad
-const WALL = 1.55; // height of the straight wall
+const WALL = 1.95;
+const TIER = 0.66; // the lower, slightly fatter ring of plates
+const TIER_OUT = 0.045; // height of the straight wall
 const FRONT = 0.3; // the side that faces the camera at the start
 
 // A point on Mabel's wall, at angle a (0 faces +z) and height y.
@@ -27,7 +29,7 @@ export function createMabel(scene, T, at) {
   // ---- Materials ----
   const steel = new THREE.MeshStandardMaterial({
     map: T.steel.map, bumpMap: T.steel.bump, bumpScale: 1.6, roughnessMap: T.steelRough,
-    color: '#a08c7c', roughness: 0.8, metalness: 0.5,
+    color: '#c4c6c0', roughness: 0.82, metalness: 0.28,
   });
   const darkSteel = new THREE.MeshStandardMaterial({ color: '#3a3c3a', roughness: 0.55, metalness: 0.75, roughnessMap: T.steelRough });
   const rusty = new THREE.MeshStandardMaterial({ color: '#7d5440', roughness: 0.85, metalness: 0.45, roughnessMap: T.steelRough });
@@ -41,15 +43,33 @@ export function createMabel(scene, T, at) {
   const needleMat = new THREE.MeshStandardMaterial({ color: '#b2281e', roughness: 0.5 });
 
   // ---- Concrete pad, a little cracked ----
-  const pad = add(new THREE.Mesh(new THREE.CylinderGeometry(1.28, 1.36, BASE, 40), concrete), g, false);
+  // A square slab, chipped at the corners, with a crack across it.
+  const padGeo = new THREE.BoxGeometry(2.9, BASE, 2.6, 12, 1, 12);
+  const pp = padGeo.attributes.position;
+  for (let i = 0; i < pp.count; i++) {
+    const x = pp.getX(i);
+    const z = pp.getZ(i);
+    const corner = Math.max(0, Math.abs(x) / 1.45 + Math.abs(z) / 1.3 - 1.75);
+    pp.setX(i, x * (1 - corner * 0.12));
+    pp.setZ(i, z * (1 - corner * 0.12));
+    if (pp.getY(i) > 0) pp.setY(i, BASE / 2 - corner * 0.06 - Math.max(0, 0.02 - Math.abs(x * 0.4 + z - 0.3) * 0.08));
+  }
+  padGeo.computeVertexNormals();
+  const pad = add(new THREE.Mesh(padGeo, concrete), g, false);
   pad.position.y = BASE / 2;
-  contactShadow(g, 0, 0, 1.9, 1.9, 0.5);
+  pad.rotation.y = FRONT - 0.2;
+  contactShadow(g, 0, 0, 2.1, 2.0, 0.5, FRONT - 0.2);
 
   // ---- The body: a straight wall, a lip, then a shallow dome ----
   const prof = [];
-  prof.push(new THREE.Vector2(R_BODY + 0.05, 0));
-  prof.push(new THREE.Vector2(R_BODY + 0.05, 0.08));
-  for (let i = 0; i <= 12; i++) prof.push(new THREE.Vector2(R_BODY, 0.08 + (i / 12) * (WALL - 0.08)));
+  prof.push(new THREE.Vector2(R_BODY + TIER_OUT + 0.04, 0));
+  prof.push(new THREE.Vector2(R_BODY + TIER_OUT + 0.04, 0.06));
+  for (let i = 0; i <= 5; i++) prof.push(new THREE.Vector2(R_BODY + TIER_OUT, 0.06 + (i / 5) * (TIER - 0.06)));
+  // The step where the upper ring of plates sits inside the lower one.
+  prof.push(new THREE.Vector2(R_BODY + TIER_OUT + 0.025, TIER + 0.005));
+  prof.push(new THREE.Vector2(R_BODY + TIER_OUT + 0.025, TIER + 0.04));
+  prof.push(new THREE.Vector2(R_BODY, TIER + 0.045));
+  for (let i = 1; i <= 12; i++) prof.push(new THREE.Vector2(R_BODY, TIER + 0.045 + (i / 12) * (WALL - TIER - 0.045)));
   prof.push(new THREE.Vector2(R_BODY + 0.03, WALL + 0.01));
   prof.push(new THREE.Vector2(R_BODY + 0.03, WALL + 0.05));
   for (let i = 1; i <= 8; i++) {
@@ -64,17 +84,27 @@ export function createMabel(scene, T, at) {
   const rivetGeo = new THREE.SphereGeometry(0.014, 6, 4, 0, Math.PI * 2, 0, Math.PI / 2);
   rivetGeo.rotateX(Math.PI / 2);
   const rivetSpots = [];
-  for (const y of [BASE + 0.5, BASE + 1.0, BASE + WALL - 0.02]) {
-    const band = add(new THREE.Mesh(new THREE.TorusGeometry(R_BODY + 0.006, 0.016, 6, 72), darkSteel), g, false);
+  for (const [y, out] of [[BASE + TIER + 0.02, TIER_OUT + 0.03], [BASE + 1.32, 0], [BASE + WALL - 0.02, 0]]) {
+    const band = add(new THREE.Mesh(new THREE.TorusGeometry(R_BODY + out + 0.006, 0.018, 6, 72), darkSteel), g, false);
     band.rotation.x = Math.PI / 2;
     band.position.y = y;
-    for (let k = 0; k < 56; k++) rivetSpots.push([(k / 56) * Math.PI * 2, y + 0.04]);
+    for (let k = 0; k < 64; k++) rivetSpots.push([(k / 64) * Math.PI * 2, y + 0.045, out]);
+    for (let k = 0; k < 64; k++) rivetSpots.push([(k / 64) * Math.PI * 2 + 0.05, y - 0.045, out]);
   }
-  for (let k = 0; k < 14; k++) for (const y of [0.25, 0.75, 1.25]) rivetSpots.push([(k / 14) * Math.PI * 2 + 0.11, BASE + y]);
+  for (let k = 0; k < 64; k++) rivetSpots.push([(k / 64) * Math.PI * 2, BASE + 0.1, TIER_OUT]);
+  // Vertical seams where the plates were joined, a line of rivets down each one.
+  const seams = [FRONT + 0.78, FRONT + 2.3, FRONT + 3.7, FRONT + 5.1];
+  for (const a of seams) {
+    for (let y = 0.16; y < TIER - 0.05; y += 0.075) rivetSpots.push([a + 0.35, BASE + y, TIER_OUT]);
+    for (let y = TIER + 0.12; y < WALL - 0.06; y += 0.075) rivetSpots.push([a, BASE + y, 0]);
+    const strap = add(new THREE.Mesh(new THREE.BoxGeometry(0.05, WALL - TIER - 0.08, 0.012), steel), g, false);
+    strap.position.copy(onWall(a, BASE + (WALL + TIER) / 2, 0.004));
+    strap.rotation.y = a;
+  }
   const rivets = new THREE.InstancedMesh(rivetGeo, darkSteel, rivetSpots.length);
   const m4 = new THREE.Matrix4();
-  rivetSpots.forEach(([a, y], i) => {
-    const p = onWall(a, y, 0.005);
+  rivetSpots.forEach(([a, y, out], i) => {
+    const p = onWall(a, y, 0.005 + (out || 0));
     m4.makeRotationY(a).setPosition(p);
     rivets.setMatrixAt(i, m4);
   });
@@ -84,7 +114,7 @@ export function createMabel(scene, T, at) {
   for (let k = 0; k < 4; k++) {
     const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
     const foot = add(new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, 0.22), darkSteel));
-    foot.position.copy(onWall(a, BASE + 0.05, 0.08));
+    foot.position.copy(onWall(a, BASE + 0.05, 0.08 + TIER_OUT));
     foot.rotation.y = a;
   }
 
@@ -111,7 +141,8 @@ export function createMabel(scene, T, at) {
 
   // ---- The vent: a housing with louvres and a warm glow behind ----
   const vent = new THREE.Group();
-  vent.position.copy(onWall(FRONT + 0.3, BASE + 0.34, -0.02));
+  vent.position.copy(onWall(FRONT + 0.3, BASE + 0.36, TIER_OUT - 0.03));
+  vent.scale.set(1.15, 1.25, 1);
   vent.rotation.y = FRONT + 0.3;
   g.add(vent);
   add(new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.42, 0.1), darkSteel), vent).position.z = 0.03;
@@ -136,7 +167,7 @@ export function createMabel(scene, T, at) {
   const needles = [];
   const gaugeA = FRONT - 0.45;
   const plate = add(new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.3, 0.03), darkSteel));
-  plate.position.copy(onWall(gaugeA, BASE + 0.36, 0.0));
+  plate.position.copy(onWall(gaugeA, BASE + 0.4, TIER_OUT));
   plate.rotation.y = gaugeA;
   [-0.16, 0.16].forEach((dx) => {
     const gg = new THREE.Group();
@@ -166,23 +197,74 @@ export function createMabel(scene, T, at) {
     gg.add(bezel);
   });
 
-  // ---- Red valve wheel on a stub pipe ----
-  const valveA = FRONT - 1.25;
-  const stub = add(new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.22, 12), rusty));
-  stub.position.copy(onWall(valveA, BASE + 0.66, 0.1));
-  stub.rotation.set(Math.PI / 2, 0, 0);
-  stub.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), valveA);
-  const wheel = new THREE.Group();
-  wheel.position.copy(onWall(valveA, BASE + 0.66, 0.22));
-  wheel.rotation.y = valveA;
-  g.add(wheel);
-  add(new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.018, 8, 28), redPaint), wheel);
-  for (let k = 0; k < 3; k++) {
-    const spoke = add(new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.018, 0.016), redPaint), wheel, false);
-    spoke.rotation.z = (k / 3) * Math.PI;
+  // ---- Two big flanged pipes elbowing out of the side and down into the ground, a red valve wheel on the lower ----
+  const valveA = FRONT - 1.35;
+  const side = new THREE.Group();
+  side.position.copy(onWall(valveA, 0, 0));
+  side.rotation.y = valveA;
+  g.add(side);
+  const flange = (r, x, y, z, axis) => {
+    const f = add(new THREE.Mesh(new THREE.CylinderGeometry(r + 0.045, r + 0.045, 0.045, 18), rusty), side, false);
+    f.position.set(x, y, z);
+    if (axis === 'z') f.rotation.x = Math.PI / 2;
+    for (let k = 0; k < 6; k++) {
+      const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.06, 6), darkSteel);
+      const ang = (k / 6) * Math.PI * 2;
+      if (axis === 'z') bolt.position.set(x + Math.cos(ang) * (r + 0.028), y + Math.sin(ang) * (r + 0.028), z), bolt.rotation.x = Math.PI / 2;
+      else bolt.position.set(x + Math.cos(ang) * (r + 0.028), y, z + Math.sin(ang) * (r + 0.028));
+      side.add(bolt);
+    }
+  };
+  let valveAt = null;
+  for (const [y, r, reach] of [[BASE + 1.45, 0.075, 0.55], [BASE + 0.86, 0.085, 0.85]]) {
+    // Out from the wall, a tight elbow, then straight down into the dirt.
+    const bend = 0.16;
+    const path = new THREE.CurvePath();
+    path.add(new THREE.LineCurve3(new THREE.Vector3(0, y, -0.02), new THREE.Vector3(0, y, reach - bend)));
+    path.add(new THREE.QuadraticBezierCurve3(new THREE.Vector3(0, y, reach - bend), new THREE.Vector3(0, y, reach), new THREE.Vector3(0, y - bend, reach)));
+    path.add(new THREE.LineCurve3(new THREE.Vector3(0, y - bend, reach), new THREE.Vector3(0, -0.25, reach)));
+    add(new THREE.Mesh(new THREE.TubeGeometry(path, 40, r, 14), steel), side);
+    flange(r, 0, y, 0.04, 'z');
+    flange(r, 0, y, reach * 0.5, 'z');
+    flange(r, 0, 0.08, reach, 'y');
+    if (r > 0.08) valveAt = new THREE.Vector3(0.0, y, reach * 0.5);
   }
-  const hub = add(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.05, 10), darkSteel), wheel, false);
+  // Join the two downpipes where they meet the ground with a little concrete footing.
+  add(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.12, 0.42), concrete), side, false).position.set(0, 0.06, 0.85);
+  add(new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.1, 0.36), concrete), side, false).position.set(0, 0.05, 0.55);
+  const wheel = new THREE.Group();
+  wheel.position.copy(valveAt).add(new THREE.Vector3(-0.17, 0, 0));
+  wheel.rotation.y = -Math.PI / 2;
+  side.add(wheel);
+  const stem = add(new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.16, 8), darkSteel), side, false);
+  stem.position.copy(valveAt).add(new THREE.Vector3(-0.09, 0, 0));
+  stem.rotation.z = Math.PI / 2;
+  add(new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.02, 8, 28), redPaint), wheel);
+  for (let k = 0; k < 4; k++) {
+    const spoke = add(new THREE.Mesh(new THREE.BoxGeometry(0.29, 0.02, 0.016), redPaint), wheel, false);
+    spoke.rotation.z = (k / 4) * Math.PI;
+  }
+  const hub = add(new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.05, 10), darkSteel), wheel, false);
   hub.rotation.x = Math.PI / 2;
+
+  // ---- A yellow warning plate, screwed on and a bit bent ----
+  const signTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 160;
+    const x = c.getContext('2d');
+    x.fillStyle = '#d8b832'; x.fillRect(0, 0, 256, 160);
+    x.strokeStyle = '#2a2416'; x.lineWidth = 8; x.strokeRect(10, 10, 236, 140);
+    x.fillStyle = '#2a2416'; x.font = 'bold 50px Arial, sans-serif'; x.textAlign = 'center';
+    x.fillText('CAUTION:', 128, 72); x.fillText('MAY HUM', 128, 128);
+    x.globalAlpha = 0.35; x.fillStyle = '#7a4a20';
+    for (let i = 0; i < 40; i++) x.fillRect(Math.random() * 256, Math.random() * 160, 2 + Math.random() * 8, 2 + Math.random() * 10);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  })();
+  const caution = add(new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.26), new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.6, metalness: 0.3 })), g, false);
+  caution.position.copy(onWall(FRONT + 1.05, BASE + 1.15, 0.012));
+  caution.rotation.y = FRONT + 1.05;
 
   // ---- Pipes running out and down into the ground ----
   const pipeA = FRONT + 1.95;
@@ -204,7 +286,7 @@ export function createMabel(scene, T, at) {
   // ---- Chimney with a rain cap ----
   const chimX = -0.32;
   const chimZ = -0.22;
-  const roofY = BASE + WALL + 0.32;
+  const roofY = BASE + WALL + 0.3;
   const flue = add(new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.8, 16), darkSteel));
   flue.position.set(chimX, roofY + 0.36, chimZ);
   const collar = add(new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.08, 16), rusty), g, false);
@@ -220,16 +302,28 @@ export function createMabel(scene, T, at) {
   const chimneyTop = new THREE.Vector3(at.x + chimX, roofY + 0.95, at.z + chimZ);
 
   // A hatch on the dome, with a handle.
-  const hatch = add(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.05, 24), darkSteel));
-  hatch.position.set(0.25, BASE + WALL + 0.38, 0.2);
-  hatch.rotation.set(0.25, 0, -0.22);
+  // A big bolted manway on the dome: a short neck, a flange ring of bolts and a domed lid.
+  const hatch = new THREE.Group();
+  hatch.position.set(0.22, BASE + WALL + 0.3, 0.18);
+  hatch.rotation.set(0.2, 0, -0.18);
+  g.add(hatch);
+  add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.32, 0.2, 28), steel), hatch).position.y = 0.05;
+  add(new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.05, 28), darkSteel), hatch).position.y = 0.17;
+  const lid = add(new THREE.Mesh(new THREE.SphereGeometry(0.34, 24, 8, 0, Math.PI * 2, 0, 0.45), steel), hatch);
+  lid.position.y = 0.19 - 0.34 * Math.cos(0.45);
+  for (let k = 0; k < 12; k++) {
+    const ang = (k / 12) * Math.PI * 2;
+    const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.05, 6), darkSteel);
+    bolt.position.set(Math.cos(ang) * 0.32, 0.2, Math.sin(ang) * 0.32);
+    hatch.add(bolt);
+  }
   const handle = add(new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.012, 6, 16, Math.PI), brass), hatch, false);
-  handle.position.y = 0.03;
+  handle.position.y = 0.2;
 
   // A cable to each row of beds, half buried in the dirt.
   const cableMat = new THREE.MeshStandardMaterial({ color: '#1c1a18', roughness: 0.6 });
   for (const target of at.cableTo || []) {
-    const s = onWall(FRONT + 1.6, BASE + 0.2, 0.02);
+    const s = onWall(FRONT + 1.6, BASE + 0.2, TIER_OUT + 0.02);
     const pts = [s, onWall(FRONT + 1.6, 0.06, 0.25), new THREE.Vector3((target.x - at.x) * 0.5, 0.02, (target.z - at.z) * 0.5 + 0.2), new THREE.Vector3(target.x - at.x, 0.12, target.z - at.z)];
     const tube = add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.025, 6), cableMat));
     tube.castShadow = true;
@@ -240,8 +334,8 @@ export function createMabel(scene, T, at) {
   light.position.copy(onWall(FRONT + 0.3, BASE + 0.4, 0.9)).add(g.position);
   scene.add(light);
 
-  const hit = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, 2.6, 12), new THREE.MeshBasicMaterial({ visible: false }));
-  hit.position.set(at.x, 1.2, at.z);
+  const hit = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, 3.2, 12), new THREE.MeshBasicMaterial({ visible: false }));
+  hit.position.set(at.x, 1.5, at.z);
   hit.userData = { kind: 'reactor' };
   scene.add(hit);
 
