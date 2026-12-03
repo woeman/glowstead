@@ -8,7 +8,18 @@ import {
 import { createScene, hitTest, W, H, SKY_TOP } from './scene.js';
 
 const $ = (id) => document.getElementById(id);
-const store = window.localStorage;
+// Some browsers (private windows, embedded previews) block storage; fall back to memory.
+const store = (() => {
+  try {
+    const ls = window.localStorage;
+    ls.setItem('glowstead-test', '1');
+    ls.removeItem('glowstead-test');
+    return ls;
+  } catch (e) {
+    const mem = {};
+    return { getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: (k) => { delete mem[k]; } };
+  }
+})();
 
 // ---------- state ----------
 let state = loadLocal(store);

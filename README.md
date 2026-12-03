@@ -14,3 +14,6 @@ Add `?dev` to the address (http://localhost:8000/?dev) to open the time-travel t
 ## Tests
 - `node tests/sim.test.mjs` checks the farm's clock, fuel, growth and saving.
 - `node tests/screens.cjs <folder>` plays through at phone and desktop sizes and saves screenshots (needs the game served on port 8123 and Playwright).
+
+## Single-file preview
+`node tools/bundle.mjs glowstead-preview.html` builds one HTML file you can double-click to play, no server needed. (Installing to the home screen and offline mode need the full folder served.)
