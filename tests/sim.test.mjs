@@ -133,4 +133,15 @@ test('a weekly player never stalls: visit, refuel, harvest, replant for 8 weeks'
   assert.ok(s.harvests >= 40, `harvested ${s.harvests} times`);
 });
 
+test('old saves gain room for traits and plant size', () => {
+  const s = newState(T0);
+  plant(s, T0, 1, 'sparkbeet');
+  const old = JSON.parse(serialise(s));
+  old.plots = old.plots.map(({ crop, growth, wetUntil }) => ({ crop, growth, wetUntil }));
+  const back = parseSave(JSON.stringify(old));
+  assert.equal(back.plots[1].crop, 'sparkbeet');
+  assert.equal(back.plots[1].size, 1);
+  assert.deepEqual(back.plots[0].traits, {});
+});
+
 console.log(`\n${passed} tests passed`);

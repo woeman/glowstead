@@ -27,7 +27,7 @@ export const CROPS = {
     yield: 6,
     seedsBack: 2,
     leaf: '#3f6e3c',
-    fruit: '#e0892a',
+    fruit: '#cf6a1c',
     glow: '#b6ff6a',
     blurb: 'Takes most of the week. Lights the paddock like a pub car park.',
   },

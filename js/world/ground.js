@@ -1,0 +1,407 @@
+// The land: red dirt plains, the healed green paddock, rocks, grass that moves in the wind,
+// spinifex and saltbush, dead gums and far-off mesas.
+import * as THREE from 'three';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { rng, fbm, contactShadow } from './util.js';
+
+// Areas to keep clear of plants (the field, Mabel, the house, the tank).
+export function isClear(x, z, layout) {
+  const { fence, mabel, house, tank } = layout;
+  if (x > fence.x0 - 0.35 && x < fence.x1 + 0.35 && z > fence.z0 - 0.35 && z < fence.z1 + 0.35) return false;
+  if (Math.hypot(x - mabel.x, z - mabel.z) < 1.9) return false;
+  // The house is turned, so test in its own frame. Its front (with the verandah) faces +z.
+  const dx = x - house.x;
+  const dz = z - house.z;
+  const c = Math.cos(house.ry || 0);
+  const s = Math.sin(house.ry || 0);
+  const lx = dx * c - dz * s;
+  const lz = dx * s + dz * c;
+  if (lx > -3.3 && lx < 5.2 && lz > -3.6 && lz < 6.2) return false;
+  if (Math.hypot(x - tank.x, z - tank.z) < 1.6) return false;
+  return true;
+}
+
+// How healed the land is here, 0 (dead) to 1 (lush), with a ragged edge.
+export function healedAt(x, z) {
+  const d = Math.hypot((x - 1.5) / 11.5, (z + 0.2) / 7);
+  return 1 - Math.min(1, Math.max(0, (d - 0.72 - fbm(x * 0.25, z * 0.25) * 0.18) / 0.32));
+}
+
+export function heightAt(x, z) {
+  const d = Math.hypot((x - 1) / 15, z / 8);
+  const flat = Math.min(1, Math.max(0, (d - 0.9) / 1.5));
+  let y = fbm(x * 0.045, z * 0.045, 4) * 1.6 * flat + fbm(x * 0.4, z * 0.4, 2) * 0.05;
+  const creek = Math.abs(z - 10 - Math.sin(x * 0.12) * 2.5);
+  if (creek < 1.8) y -= (1.8 - creek) * 0.32;
+  return y;
+}
+
+// One clump of grass blades as geometry, coloured from base to tip.
+function clumpGeometry(R, blades, hMin, hMax, base, tip, spread = 0.06, width = 0.014) {
+  const pos = [];
+  const col = [];
+  const idx = [];
+  const cBase = new THREE.Color(base);
+  const cTip = new THREE.Color(tip);
+  const c = new THREE.Color();
+  for (let b = 0; b < blades; b++) {
+    const a = R() * Math.PI * 2;
+    const r = R() * spread;
+    const x0 = Math.cos(a) * r;
+    const z0 = Math.sin(a) * r;
+    const h = hMin + R() * (hMax - hMin);
+    const lean = 0.25 + R() * 0.55;
+    const dirA = a + (R() - 0.5) * 0.8;
+    const dx = Math.cos(dirA);
+    const dz = Math.sin(dirA);
+    const px = -dz;
+    const pz = dx;
+    const start = pos.length / 3;
+    const SEG = 3;
+    for (let s = 0; s <= SEG; s++) {
+      const t = s / SEG;
+      const w = width * (1 - t * 0.95);
+      const bend = lean * t * t * h;
+      const cx = x0 + dx * bend;
+      const cz = z0 + dz * bend;
+      const cy = h * t * (1 - lean * 0.25 * t);
+      pos.push(cx - px * w, cy, cz - pz * w, cx + px * w, cy, cz + pz * w);
+      c.copy(cBase).lerp(cTip, Math.pow(t, 0.8));
+      col.push(c.r, c.g, c.b, c.r, c.g, c.b);
+    }
+    for (let s = 0; s < SEG; s++) {
+      const i = start + s * 2;
+      idx.push(i, i + 1, i + 2, i + 1, i + 3, i + 2);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  // Point normals up so blades light softly like real grass rather than flat cards.
+  const n = g.attributes.normal;
+  for (let i = 0; i < n.count; i++) n.setXYZ(i, n.getX(i) * 0.3, 0.95, n.getZ(i) * 0.3);
+  return g;
+}
+
+// Grass sways with a gentle wind, done on the graphics card so it's cheap.
+function windMaterial(params, windU) {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.85, metalness: 0, ...params });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = windU.uTime;
+    sh.uniforms.uWind = windU.uWind;
+    sh.vertexShader = 'uniform float uTime; uniform float uWind;\n' + sh.vertexShader.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+        vec3 ip = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
+      #else
+        vec3 ip = vec3(0.0);
+      #endif
+      float hh = max(position.y, 0.0);
+      float gust = sin(uTime * 0.6 + ip.x * 0.08) * 0.5 + 0.5;
+      float sway = sin(uTime * 2.1 + ip.x * 0.9 + ip.z * 0.6) * (0.35 + gust * 0.65) * uWind;
+      transformed.x += sway * hh * hh * 2.2;
+      transformed.z += cos(uTime * 1.7 + ip.z * 0.8) * 0.4 * uWind * hh * hh * 1.4;`,
+    );
+  };
+  return m;
+}
+
+export function createGround(scene, T, layout) {
+  const R = rng(1234);
+  const windU = { uTime: { value: 0 }, uWind: { value: 1 } };
+
+  // ---- The ground itself ----
+  const geo = new THREE.PlaneGeometry(320, 320, 170, 170);
+  geo.rotateX(-Math.PI / 2);
+  const p = geo.attributes.position;
+  const cols = [];
+  const red = new THREE.Color('#c98a62');
+  const redDeep = new THREE.Color('#a8603e');
+  const ochre = new THREE.Color('#d6a676');
+  const green = new THREE.Color('#7f9a4a');
+  const greenDeep = new THREE.Color('#5e7a36');
+  const dryGrass = new THREE.Color('#b09a5e');
+  const sand = new THREE.Color('#e2c9a2');
+  const c = new THREE.Color();
+  const c2 = new THREE.Color();
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i);
+    const z = p.getZ(i);
+    p.setY(i, heightAt(x, z));
+    const n1 = fbm(x * 0.06, z * 0.06, 4) * 0.5 + 0.5;
+    const n2 = fbm(x * 0.35 + 9, z * 0.35, 3) * 0.5 + 0.5;
+    c.copy(red).lerp(redDeep, n1 * 0.7).lerp(ochre, Math.max(0, n2 - 0.55) * 1.2);
+    const heal = healedAt(x, z);
+    if (heal > 0) {
+      c2.copy(green).lerp(greenDeep, n2).lerp(dryGrass, Math.max(0, 0.6 - heal) * 0.9);
+      c.lerp(c2, Math.min(1, heal * 1.3));
+    }
+    const creek = Math.abs(z - 10 - Math.sin(x * 0.12) * 2.5);
+    if (creek < 2) c.lerp(sand, ((2 - creek) / 2) * 0.85);
+    // Fade distant ground towards a hazy dusty tone.
+    const far = Math.min(1, Math.hypot(x, z) / 160);
+    c.lerp(ochre, far * 0.25);
+    cols.push(c.r, c.g, c.b);
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+  geo.computeVertexNormals();
+  const groundMat = new THREE.MeshStandardMaterial({ map: T.dirt.map, bumpMap: T.dirt.bump, bumpScale: 1.2, vertexColors: true, roughness: 0.96, metalness: 0 });
+  const ground = new THREE.Mesh(geo, groundMat);
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  // ---- Rocks: lumpy, half buried, darker on the shaded side ----
+  const rockGeos = [];
+  for (let k = 0; k < 4; k++) {
+    const g = new THREE.IcosahedronGeometry(1, 2);
+    const rp = g.attributes.position;
+    const s = k * 10;
+    for (let i = 0; i < rp.count; i++) {
+      const v = new THREE.Vector3().fromBufferAttribute(rp, i);
+      const d = 1 + fbm(v.x * 1.6 + s, v.y * 1.6 + v.z * 1.3, 3) * 0.45;
+      v.multiplyScalar(d);
+      v.y *= 0.62;
+      rp.setXYZ(i, v.x, v.y, v.z);
+    }
+    g.computeVertexNormals();
+    rockGeos.push(g);
+  }
+  const rockMat = new THREE.MeshStandardMaterial({ map: T.concrete.map, bumpMap: T.concrete.bump, bumpScale: 2, color: '#b88a70', roughness: 0.9 });
+  const m4 = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const e = new THREE.Euler();
+  const v = new THREE.Vector3();
+  const s3 = new THREE.Vector3();
+  rockGeos.forEach((g, k) => {
+    const N = 70;
+    const rocks = new THREE.InstancedMesh(g, rockMat, N);
+    for (let i = 0; i < N; i++) {
+      let x;
+      let z;
+      let tries = 0;
+      do {
+        const a = R() * Math.PI * 2;
+        const d = 4 + Math.pow(R(), 0.7) * 50;
+        x = 1 + Math.cos(a) * d * 1.4;
+        z = Math.sin(a) * d - 5;
+        tries++;
+      } while (!isClear(x, z, layout) && tries < 20);
+      const big = R() < 0.08;
+      const sc = big ? 0.5 + R() * 0.7 : 0.05 + R() * R() * 0.3;
+      e.set(R() * 0.4, R() * 6, R() * 0.4);
+      m4.compose(v.set(x, heightAt(x, z) - sc * 0.25, z), q.setFromEuler(e), s3.set(sc * (0.8 + R() * 0.5), sc, sc * (0.8 + R() * 0.5)));
+      rocks.setMatrixAt(i, m4);
+      rocks.setColorAt(i, c.set('#b88a70').offsetHSL((R() - 0.5) * 0.04, (R() - 0.5) * 0.2, (R() - 0.5) * 0.2));
+    }
+    rocks.castShadow = true;
+    rocks.receiveShadow = true;
+    scene.add(rocks);
+  });
+  // River stones along the dry creek.
+  const stoneMat = new THREE.MeshStandardMaterial({ map: T.concrete.map, color: '#d8ccbc', roughness: 0.7 });
+  const stones = new THREE.InstancedMesh(rockGeos[1], stoneMat, 160);
+  for (let i = 0; i < 160; i++) {
+    const x = -40 + R() * 80;
+    const z = 10 + Math.sin(x * 0.12) * 2.5 + (R() - 0.5) * 2.4;
+    const sc = 0.06 + R() * 0.18;
+    m4.compose(v.set(x, heightAt(x, z) - sc * 0.2, z), q.setFromEuler(e.set(0, R() * 6, 0)), s3.set(sc * 1.3, sc * 0.7, sc));
+    stones.setMatrixAt(i, m4);
+  }
+  stones.castShadow = true;
+  stones.receiveShadow = true;
+  scene.add(stones);
+
+  // ---- Grass on the healed paddock; spinifex hummocks out on the dead plain ----
+  const grassGeos = [
+    clumpGeometry(R, 10, 0.1, 0.24, '#3e5e22', '#8cb04a', 0.08, 0.018),
+    clumpGeometry(R, 12, 0.07, 0.18, '#44662a', '#9cba56', 0.1, 0.02),
+    clumpGeometry(R, 8, 0.16, 0.32, '#3a5a20', '#a4b458', 0.07, 0.016),
+  ];
+  const grassMat = windMaterial({}, windU);
+  const GRASS = 3300;
+  grassGeos.forEach((g, gi) => {
+    const mesh = new THREE.InstancedMesh(g, grassMat, GRASS / 3);
+    let n = 0;
+    let guard = 0;
+    while (n < GRASS / 3 && guard++ < 40000) {
+      const a = R() * Math.PI * 2;
+      const rr = Math.sqrt(R());
+      const x = 1.5 + Math.cos(a) * 12.5 * rr;
+      const z = -0.2 + Math.sin(a) * 7.5 * rr;
+      const heal = healedAt(x, z);
+      if (R() > heal || !isClear(x, z, layout)) continue;
+      const sc = 0.7 + R() * 0.7;
+      m4.compose(v.set(x, heightAt(x, z), z), q.setFromEuler(e.set(0, R() * 6, 0)), s3.set(sc, sc * (0.6 + heal * 0.6), sc));
+      mesh.setMatrixAt(n, m4);
+      mesh.setColorAt(n, c.setHSL(0.24 + (R() - 0.5) * 0.05, 0.25 + R() * 0.15, 0.62 + R() * 0.16));
+      n++;
+    }
+    mesh.count = n;
+    mesh.castShadow = false;
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+  });
+  const spinGeo = clumpGeometry(R, 26, 0.18, 0.45, '#a08a52', '#e8d494', 0.22, 0.012);
+  const spinMat = windMaterial({}, windU);
+  const SPIN = 260;
+  const spin = new THREE.InstancedMesh(spinGeo, spinMat, SPIN);
+  for (let i = 0; i < SPIN; i++) {
+    let x;
+    let z;
+    do {
+      const a = R() * Math.PI * 2;
+      const d = 10 + R() * 60;
+      x = 1 + Math.cos(a) * d * 1.3;
+      z = Math.sin(a) * d - 8;
+    } while (healedAt(x, z) > 0.2);
+    const sc = 0.8 + R() * 1.4;
+    m4.compose(v.set(x, heightAt(x, z), z), q.setFromEuler(e.set(0, R() * 6, 0)), s3.set(sc, sc * 0.8, sc));
+    spin.setMatrixAt(i, m4);
+    spin.setColorAt(i, c.setHSL(0.11, 0.3, 0.8 + R() * 0.4));
+  }
+  spin.castShadow = true;
+  spin.receiveShadow = true;
+  scene.add(spin);
+
+  // Saltbush: silvery blue-green mounds around the paddock's edge.
+  const bushParts = [];
+  for (let k = 0; k < 12; k++) {
+    const ico = new THREE.IcosahedronGeometry(0.2 + R() * 0.12, 2);
+    ico.deleteAttribute('uv');
+    ico.deleteAttribute('normal');
+    const b = mergeVertices(ico);
+    b.translate((R() - 0.5) * 0.6, 0.22 + R() * 0.15, (R() - 0.5) * 0.6);
+    bushParts.push(b);
+  }
+  const bushGeo = mergeGeometries(bushParts);
+  const bp = bushGeo.attributes.position;
+  for (let i = 0; i < bp.count; i++) {
+    const vv = new THREE.Vector3().fromBufferAttribute(bp, i);
+    const d = 1 + fbm(vv.x * 9, vv.y * 9 + vv.z * 7, 2) * 0.25;
+    bp.setXYZ(i, vv.x * d, vv.y * d, vv.z * d);
+  }
+  bushGeo.computeVertexNormals();
+  const bushMat = new THREE.MeshStandardMaterial({ color: '#9aa894', roughness: 0.95 });
+  const BUSH = 46;
+  const bushes = new THREE.InstancedMesh(bushGeo, bushMat, BUSH);
+  for (let i = 0; i < BUSH; i++) {
+    let x;
+    let z;
+    let heal;
+    do {
+      const a = R() * Math.PI * 2;
+      const d = 0.75 + R() * 0.45;
+      x = 1.5 + Math.cos(a) * 13 * d;
+      z = -0.5 + Math.sin(a) * 8 * d;
+      heal = healedAt(x, z);
+    } while (!isClear(x, z, layout) || z > 3.5);
+    const sc = 0.7 + R() * 0.9;
+    m4.compose(v.set(x, heightAt(x, z) - 0.05, z), q.setFromEuler(e.set(0, R() * 6, 0)), s3.set(sc, sc * (0.7 + R() * 0.3), sc));
+    bushes.setMatrixAt(i, m4);
+    bushes.setColorAt(i, c.set('#8a9c84').lerp(new THREE.Color('#a89a70'), 1 - heal).offsetHSL(0, 0, (R() - 0.5) * 0.08));
+  }
+  bushes.castShadow = true;
+  bushes.receiveShadow = true;
+  scene.add(bushes);
+
+  // Wildflowers: everlasting daisies, a few magenta.
+  const flowerGeo = new THREE.IcosahedronGeometry(0.028, 0);
+  const flowerMat = new THREE.MeshStandardMaterial({ roughness: 0.7 });
+  const FL = 380;
+  const flowers = new THREE.InstancedMesh(flowerGeo, flowerMat, FL);
+  const fcols = ['#f4d860', '#f8f2e4', '#e86aa8', '#d4b4f0', '#f4d860'].map((x) => new THREE.Color(x));
+  let fn = 0;
+  let guard = 0;
+  while (fn < FL && guard++ < 20000) {
+    const a = R() * Math.PI * 2;
+    const rr = Math.sqrt(R());
+    const x = 1.5 + Math.cos(a) * 12 * rr;
+    const z = -0.2 + Math.sin(a) * 7 * rr;
+    if (healedAt(x, z) < 0.6 || !isClear(x, z, layout)) continue;
+    m4.compose(v.set(x, heightAt(x, z) + 0.14 + R() * 0.14, z), q.identity(), s3.set(1, 0.6, 1));
+    flowers.setMatrixAt(fn, m4);
+    flowers.setColorAt(fn, fcols[Math.floor(R() * fcols.length)]);
+    fn++;
+  }
+  flowers.count = fn;
+  scene.add(flowers);
+
+  // ---- Dead gum trees, one smooth merged mesh each ----
+  const barkMat = new THREE.MeshStandardMaterial({ map: T.bark.map, bumpMap: T.bark.bump, bumpScale: 1.5, color: '#efe6da', roughness: 0.85 });
+  function gum(x, z, s, seed) {
+    const Rt = rng(seed);
+    const parts = [];
+    const up = new THREE.Vector3(0, 1, 0);
+    function branch(start, dir, len, rad, depth) {
+      let p0 = start.clone();
+      let d = dir.clone();
+      const SEG = 3;
+      for (let k = 0; k < SEG; k++) {
+        const segLen = len / SEG;
+        const r0 = rad * (1 - (k / SEG) * 0.45);
+        const r1 = rad * (1 - ((k + 1) / SEG) * 0.45);
+        const cyl = new THREE.CylinderGeometry(r1, r0, segLen, 7, 1);
+        cyl.translate(0, segLen / 2, 0);
+        cyl.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, d));
+        cyl.translate(p0.x, p0.y, p0.z);
+        parts.push(cyl);
+        p0 = p0.clone().addScaledVector(d, segLen);
+        d.add(new THREE.Vector3((Rt() - 0.5) * 0.35, 0.05, (Rt() - 0.5) * 0.35)).normalize();
+      }
+      if (depth >= 4 || rad < 0.025) return;
+      const n = depth === 0 ? 3 : 2;
+      for (let i = 0; i < n; i++) {
+        const nd = d.clone().add(new THREE.Vector3((Rt() - 0.5) * 1.6, Rt() * 0.4, (Rt() - 0.5) * 1.6)).normalize();
+        branch(p0, nd, len * (0.58 + Rt() * 0.2), rad * 0.62, depth + 1);
+      }
+    }
+    branch(new THREE.Vector3(0, -0.2, 0), new THREE.Vector3((Rt() - 0.5) * 0.2, 1, (Rt() - 0.5) * 0.2).normalize(), 2.8, 0.26, 0);
+    const tree = new THREE.Mesh(mergeGeometries(parts), barkMat);
+    tree.position.set(x, heightAt(x, z), z);
+    tree.scale.setScalar(s);
+    tree.rotation.y = Rt() * 6;
+    tree.castShadow = true;
+    tree.receiveShadow = true;
+    scene.add(tree);
+    contactShadow(scene, x, z, 1.2 * s, 1.2 * s, 0.45);
+  }
+  gum(-10.5, 4.5, 1.25, 11);
+  gum(19, 3, 1.05, 12);
+  gum(-22, -22, 1.5, 13);
+  gum(28, -30, 1.4, 14);
+  gum(-38, -48, 1.7, 15);
+  gum(8, -36, 1.2, 16);
+
+  // ---- Far-off mesas, flat-topped and banded, softened by haze ----
+  const mesaMat = new THREE.MeshStandardMaterial({ color: '#b07a5e', roughness: 1 });
+  for (let i = 0; i < 18; i++) {
+    const a = -Math.PI * 0.97 + (i / 17) * Math.PI * 0.94 + (R() - 0.5) * 0.08;
+    const dist = 150 + R() * 50;
+    const rad = 10 + R() * 22;
+    const mh = 3 + R() * 7;
+    const g = new THREE.CylinderGeometry(rad * (0.55 + R() * 0.2), rad, mh, 28, 6);
+    const mp = g.attributes.position;
+    for (let k = 0; k < mp.count; k++) {
+      const vx = mp.getX(k);
+      const vy = mp.getY(k);
+      const vz = mp.getZ(k);
+      const n = 1 + fbm(vx * 0.15 + i, vz * 0.15, 2) * 0.25;
+      mp.setXYZ(k, vx * n, vy, vz * n);
+    }
+    g.computeVertexNormals();
+    const m = new THREE.Mesh(g, mesaMat);
+    m.position.set(Math.cos(a) * dist, mh / 2 - 0.8, Math.sin(a) * dist);
+    m.rotation.y = R() * 3;
+    scene.add(m);
+  }
+
+  return {
+    update(t, wind = 1) {
+      windU.uTime.value = t;
+      windU.uWind.value = wind;
+    },
+  };
+}

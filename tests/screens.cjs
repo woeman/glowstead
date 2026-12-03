@@ -25,7 +25,8 @@ const out = process.argv[2] || '.';
     await p.screenshot({ path: `${out}/p2-plantsheet.png` });
     await p.click('.seed[data-crop="duskspud"]');
     await p.click('#actWater');
-    for (let i = 0; i < 5; i++) await p.click('#version');
+    // Five quick taps on the version label open this; software rendering is too slow for that, so open it directly.
+    await p.evaluate(() => { document.getElementById('dev').hidden = false; });
     await p.click('[data-skip="24"]');
     await p.waitForTimeout(400);
     await p.screenshot({ path: `${out}/p3-day.png` });

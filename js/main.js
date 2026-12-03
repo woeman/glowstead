@@ -99,7 +99,7 @@ function updateHUD() {
   $('fuelFill').classList.toggle('low', fuelFrac < 0.2);
   const dormant = isDormant(state);
   $('fuelBtn').classList.toggle('dormant', dormant);
-  $('fuelText').textContent = dormant ? 'Asleep' : `${formatDuration(state.fuel)} left`;
+  $('fuelText').textContent = dormant ? 'Out of fuel' : `${formatDuration(state.fuel)} left`;
   const d = new Date(t);
   const time = d.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' });
   $('clock').textContent = window.innerWidth < 600
@@ -184,7 +184,7 @@ function refreshSheet(force) {
       <div class="bar fuelbar"><span style="width:${(state.fuel / FUEL_MAX_H) * 100}%"></span></div>
       <p>${dormant ? '<b>Out of fuel.</b> The farm is dormant: nothing grows, and nothing is lost.' : `<b>${formatDuration(state.fuel)}</b> of fuel left. She'll run dry around ${runsOut.toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'short' })}, ${runsOut.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' })}.`}</p>
       <p class="quip">A full tank lasts 8 days. Genuine reactor fuel. Probably.</p>
-      <div class="row"><button class="btn" id="sheetRefuel">${dormant ? 'Wake Mabel up' : 'Top up the tank'}</button></div>`);
+      <div class="row"><button class="btn" id="sheetRefuel">${dormant ? 'Start Mabel up' : 'Top up the tank'}</button></div>`);
     $('sheetRefuel').onclick = doRefuel;
     return;
   }
@@ -236,7 +236,7 @@ function doRefuel() {
   save();
   if (wasDormant) {
     wakeAt = performance.now() / 1000;
-    toast('Mabel coughs, blinks and hums back to life.');
+    toast('Mabel clanks, rattles and hums back to life.');
   } else {
     toast('Tank topped up. Eight days of fuel.');
   }
@@ -338,7 +338,7 @@ function welcomeBack(awayH, result) {
     <p>You were away ${formatDuration(awayH)}.</p>
     <ul>${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>
     <p class="quip">${quip}</p>
-    <div class="row">${dormant ? '<button class="btn" id="wbWake">Wake Mabel up</button>' : '<button class="btn" id="wbOk">Righto</button>'}</div>`);
+    <div class="row">${dormant ? '<button class="btn" id="wbWake">Start Mabel up</button>' : '<button class="btn" id="wbOk">Righto</button>'}</div>`);
   if (dormant) $('wbWake').onclick = () => { closeModal(); doRefuel(); };
   else $('wbOk').onclick = closeModal;
 }
@@ -349,7 +349,7 @@ function firstVisit() {
     <ul>
       <li>Tap a plot to plant, water and harvest.</li>
       <li>Keep Mabel fuelled. A full tank lasts 8 days.</li>
-      <li>If she runs dry, the farm simply sleeps until you're back. Nothing dies.</li>
+      <li>If she runs dry, the farm simply pauses until you're back. Nothing dies.</li>
       <li>Swipe to look around.</li>
     </ul>
     <p class="quip">In the event of survival, please enjoy your farm.</p>

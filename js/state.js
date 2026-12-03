@@ -33,8 +33,10 @@ export function newState(t) {
   };
 }
 
+// traits and size are room for later stages: seed splicing (bigger, faster, brighter)
+// and size tiers, where a giant plant takes up more than one bed. Stage 1 leaves them empty.
 function emptyPlot() {
-  return { crop: null, growth: 0, wetUntil: 0 };
+  return { crop: null, growth: 0, wetUntil: 0, traits: {}, size: 1 };
 }
 
 export function isRipe(p) {
@@ -105,7 +107,7 @@ export function plant(s, t, i, cropId) {
   const p = s.plots[i];
   if (!p || p.crop || !CROPS[cropId] || (s.seeds[cropId] || 0) <= 0) return false;
   s.seeds[cropId] -= 1;
-  s.plots[i] = { crop: cropId, growth: 0, wetUntil: 0 };
+  s.plots[i] = { crop: cropId, growth: 0, wetUntil: 0, traits: {}, size: 1 };
   return true;
 }
 
@@ -147,6 +149,8 @@ export function parseSave(text) {
   merged.crate = Object.assign({}, s.crate || {});
   merged.seen = Object.assign({}, s.seen || {});
   while (merged.plots.length < PLOT_COUNT) merged.plots.push(emptyPlot());
+  // Older saves have no traits or size on their plots.
+  merged.plots = merged.plots.map((p) => Object.assign(emptyPlot(), p));
   return merged;
 }
 

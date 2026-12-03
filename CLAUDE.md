@@ -14,9 +14,10 @@ Glowstead is a cosy farming game set in the Australian inland long after the end
 - **Setting:** Australian inland. Red dirt, dry creek beds, dead gums, windmills, corrugated-iron sheds, rusted tank stands.
 - **Tone:** cosy, with the occasional dry joke. Satire wherever it fits: signs, billboards, pamphlets, item text, settler stories.
 - **Spelling:** Australian English in everything a player reads (colour, fertilise, paddock, tea time).
-- **Mascot:** the reactor, a small homely unit with two gauge dials that read as sleepy eyes. Working nickname "Mabel" (Will may rename it).
+- **Mabel (changed 2026-12-03):** the reactor is only a machine. No face, no eyes, nothing alive. A tall riveted steel drum with a domed top, corrugated patch, red valve wheel, two brass gauges, pipes into the ground, a louvred amber vent and "MABEL" stencilled on it. Wording treats her like a beloved old ute ("she"), never like a creature: no sleeping, blinking or snoring.
+- **Characters (added 2026-12-03):** the farmer, a cheerful weathered woman in her fifties (olive wide-brim hat with brass goggles, cream shirt with rolled sleeves, olive canvas apron with seed packets, patched teal jeans, work boots), and her red kelpie. Will wanted a human, playful but not unrealistic.
 - **View (changed 2026-12-04):** a true real-time 3D farm. The player drags to swing the camera around and pinches to zoom, then taps a garden bed or Mabel. Not a walkable top-down map. The farm grows outward as the land heals.
-- **Look (changed 2026-12-04):** realistic, film-quality stylised 3D (Will asked for "way more realistic", 2.5D/3D). Live sunlight, shadows, fog, glow, dust and spores. Light follows the player's real time of day. Placeholder models are built in code; proper 3D models and textures come later. Concept art from Gemini/ChatGPT (prompts in project files under art/).
+- **Look (changed 2026-12-04):** realistic, film-quality stylised 3D (Will asked for "way more realistic", 2.5D/3D). Live sunlight, shadows, fog, glow, dust and spores. Light follows the player's real time of day. Placeholder models are built in code; proper 3D models and textures come later. Concept art from Gemini/ChatGPT (prompts in project files under art/). Style anchors Will approved are in project files under art/reference/: chatgpt-style-anchor-farmer-mabel.png is the main one, plus the farmer sheet, crop growth sheet, house and dust-storm pictures. New art prompts aim for photoreal (camera, lens, natural light), not cartoon.
 - **Time:** real time. The farm simulates what happened while the player was away. Never punish absence, never sell shortcuts, no nagging.
   - Starting fuel tank: 8 days (192 h). Upgrades later to 14 days.
   - Fuel runs out: farm goes dormant. Growth pauses exactly where it was. Nothing dies or rots.
@@ -37,16 +38,20 @@ Glowstead is a cosy farming game set in the Australian inland long after the end
 4. Splicing and the almanac.
 5. Settlers.
 6. The land healing and the farm expanding.
+6b. Giant plants and the forest (Will, 2026-12-03): a huge range of plants; seed splicing for traits (size, speed, glow); size tiers from normal to colossal, where giant plants take several beds and more of Mabel's power; the farm's long arc runs from dead outback to a canopy forest. Plots already carry `traits` and `size` for this.
 7. Art pass, sound and polish. (Art from ChatGPT, anchored to one style image. Prompt in the project files.)
 
 ## Code map
 - `index.html`, `style.css`: page and HUD.
 - `js/state.js`: save data, the time simulation, and player actions. Pure logic, tested by `tests/sim.test.mjs` (`node tests/sim.test.mjs`).
 - `js/crops.js`: crop definitions.
-- `js/scene3d.js`: the 3D farm (models, lighting, time of day, picking).
-- `js/ui.js`: HUD, panels and messages.
-- `js/main.js`: start-up, input and the main loop.
+- `js/scene3d.js`: puts the 3D farm together: layout, time-of-day light, camera framing, spores and steam, picking.
+- `js/world/`: the pieces. `textures.js` (all textures painted in code), `sky.js`, `ground.js` (terrain, grass, rocks, bushes, gums, mesas), `mabel.js`, `beds.js` (beds and crop models), `buildings.js` (house, tank, windmill, fence, billboard, clutter), `characters.js` (farmer and kelpie), `util.js`.
+- `js/main.js`: start-up, HUD, panels, input and the main loop.
 - `sw.js`, `manifest.webmanifest`, `icons/`: install and offline support.
-- `vendor/`: Three.js and OrbitControls (MIT licence).
-- `tools/bundle.mjs`: builds a single-file preview with everything inlined.
+- `vendor/`: Three.js, OrbitControls, Sky and BufferGeometryUtils (MIT licence).
+- `tools/bundle.mjs`: builds a single-file preview with every module inlined as data: URLs in the import map.
+- `tests/screens.cjs`: Playwright playthrough at phone and desktop sizes (software rendering is slow; the desktop part can take several minutes).
+- `?dev` also exposes `window.__glowCam` (camera, controls, renderer, scene) for test scripts.
+- Speed budget: keep the scene around 500k triangles including the shadow pass, about 250 draw calls.
 - Run locally: `python3 -m http.server 8000` in this folder, then open http://localhost:8000.
