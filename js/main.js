@@ -8,6 +8,7 @@ import {
 import { createScene } from './scene3d.js';
 import { randomBulletin } from './gags.js';
 import { renderPaper, editionDay } from './paper.js';
+import { PHONE } from './world/quality.js';
 
 const $ = (id) => document.getElementById(id);
 // Some browsers (private windows, embedded previews) block storage; fall back to memory.
@@ -74,7 +75,20 @@ canvas.addEventListener('pointercancel', () => { down = null; });
 // ---------- the main loop ----------
 let booted = false;
 const bootAt = performance.now();
+// On phones, when nobody has touched the screen for a few seconds and the camera is still, the
+// farm is drawn at half rate: the drifting spores look the same, and the phone stays cool, which
+// keeps it fast for when you next drag about. Any touch brings it straight back to full speed.
+let lastInput = performance.now() + 8000;
+let lastDrawn = 0;
+const poke = () => { lastInput = Math.max(lastInput, performance.now()); };
+for (const ev of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart', 'touchmove']) window.addEventListener(ev, poke, { passive: true, capture: true });
 function frame(ms) {
+  const idle = PHONE && !verandah && performance.now() - lastInput > 4000 && !scene.busy();
+  if (idle && ms - lastDrawn < 28) {
+    requestAnimationFrame(frame);
+    return;
+  }
+  lastDrawn = ms;
   if (!booted) {
     booted = true;
     // Leave the start-up screen long enough to read the bulletin; a tap skips it.
@@ -89,7 +103,7 @@ function frame(ms) {
     if (k >= 1) stopVerandah();
     else hour = (verandah.fromHour + k * 24) % 24;
   }
-  scene.render({ time: ms, hour, state, now: t, selected, wakeAt });
+  scene.render({ time: ms, hour, state, now: t, selected, wakeAt, full: !idle });
   placeTags();
   requestAnimationFrame(frame);
 }
@@ -116,7 +130,7 @@ function updateHUD() {
   $('fuelFill').classList.toggle('low', fuelFrac < 0.2);
   const dormant = isDormant(state);
   $('fuelBtn').classList.toggle('dormant', dormant);
-  $('fuelText').textContent = dormant ? 'Out of fuel' : window.innerWidth < 600 ? shortDur(state.fuel) : `${formatDuration(state.fuel)} left`;
+  $('fuelText').textContent = dormant ? (window.innerWidth < 600 ? 'Empty' : 'Out of fuel') : window.innerWidth < 600 ? shortDur(state.fuel) : `${formatDuration(state.fuel)} left`;
   const d = new Date(t);
   const time = d.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' });
   const wx = scene.weather();
@@ -267,10 +281,19 @@ function placeTags() {
     const at = scene.project(tg.kind, tg.i);
     const focusedHere = sheetFor && ((sheetFor.kind === 'plot' && tg.kind === 'plot' && sheetFor.i === tg.i) || (sheetFor.kind === 'reactor' && tg.kind === 'reactor'));
     const show = at.on && !hide && (!sheetFor || focusedHere);
-    tg.el.style.opacity = show ? '1' : '0';
-    tg.el.style.pointerEvents = show ? 'auto' : 'none';
+    // Only touch the page when something actually changed: each write costs the phone a little.
+    if (show !== tg.shown) {
+      tg.shown = show;
+      tg.el.style.opacity = show ? '1' : '0';
+      tg.el.style.pointerEvents = show ? 'auto' : 'none';
+    }
+    if (!show) continue;
     const sc = Math.max(0.72, Math.min(1.15, 10 / at.d));
-    tg.el.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, -100%) scale(${sc.toFixed(3)})`;
+    const tf = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, -100%) scale(${sc.toFixed(2)})`;
+    if (tf !== tg.tf) {
+      tg.tf = tf;
+      tg.el.style.transform = tf;
+    }
   }
 }
 

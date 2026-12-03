@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, fbm, contactShadow, canvasTex } from './util.js';
+import { SCENERY } from './quality.js';
 
 // Areas to keep clear of plants (the field, Mabel, the house, the tank).
 export function isClear(x, z, layout) {
@@ -242,7 +243,7 @@ export function createGround(scene, T, layout) {
     m4.compose(v.set(x, heightAt(x, z) - sc * 0.2, z), q.setFromEuler(e.set(0, R() * 6, 0)), s3.set(sc * 1.3, sc * 0.7, sc));
     stones.setMatrixAt(i, m4);
   }
-  stones.castShadow = true;
+  stones.castShadow = SCENERY.smallShadows;
   stones.receiveShadow = true;
   scene.add(stones);
 
@@ -253,7 +254,7 @@ export function createGround(scene, T, layout) {
     clumpGeometry(R, 8, 0.16, 0.32, '#3a5a20', '#a4b458', 0.07, 0.016),
   ];
   const grassMat = windMaterial({}, windU);
-  const GRASS = 3300;
+  const GRASS = Math.round((3300 * SCENERY.grass) / 3) * 3;
   grassGeos.forEach((g, gi) => {
     const mesh = new THREE.InstancedMesh(g, grassMat, GRASS / 3);
     let n = 0;
@@ -265,7 +266,7 @@ export function createGround(scene, T, layout) {
       const z = -0.2 + Math.sin(a) * 7.5 * rr;
       const heal = healedAt(x, z);
       if (R() > heal || !isClear(x, z, layout)) continue;
-      const sc = 0.7 + R() * 0.7;
+      const sc = (0.7 + R() * 0.7) * SCENERY.grassScale;
       m4.compose(v.set(x, heightAt(x, z), z), q.setFromEuler(e.set(0, R() * 6, 0)), s3.set(sc, sc * (0.6 + heal * 0.6), sc));
       mesh.setMatrixAt(n, m4);
       mesh.setColorAt(n, c.setHSL(0.24 + (R() - 0.5) * 0.05, 0.25 + R() * 0.15, 0.62 + R() * 0.16));
@@ -294,7 +295,7 @@ export function createGround(scene, T, layout) {
     spin.setMatrixAt(i, m4);
     spin.setColorAt(i, c.setHSL(0.11, 0.3, 0.8 + R() * 0.4));
   }
-  spin.castShadow = true;
+  spin.castShadow = SCENERY.smallShadows;
   spin.receiveShadow = true;
   scene.add(spin);
 

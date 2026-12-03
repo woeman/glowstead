@@ -1,41 +1,58 @@
 // The finishing pass: what makes the picture look filmed rather than drawn.
-// Renders the scene with 4x anti-aliasing into a high-range buffer, lets bright things bloom
-// (crop glow, Mabel's vent, lit windows), then grades it like film: gentle contrast, warm
-// highlights and cool shadows, a soft vignette, light sharpening and a whisper of grain.
-// On slow devices it falls back to drawing straight to the screen.
+// Renders the scene with anti-aliasing into a high-range buffer, lets bright things bloom
+// (crop glow, Mabel's vent, lit windows), then in one last pass tone-maps and grades it like film:
+// gentle contrast, warm highlights and cool shadows, a soft vignette, light sharpening, a whisper
+// of grain, and the washed-out look when the farm is dormant.
+// How much of that runs is set by the quality ladder (quality.js), so phones stay smooth.
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 
 const GradeShader = {
+  defines: { FINE: 1 },
   uniforms: {
     tDiffuse: { value: null },
     texel: { value: new THREE.Vector2(1 / 1024, 1 / 1024) },
     time: { value: 0 },
+    exposure: { value: 0.95 },
     sharpen: { value: 0.35 },
     vignette: { value: 0.32 },
     grain: { value: 0.04 },
     warm: { value: 1 },
     contrast: { value: 1.08 },
     saturation: { value: 1.0 },
+    dormant: { value: 0 },
   },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `
-    uniform sampler2D tDiffuse; uniform vec2 texel; uniform float time; uniform float sharpen;
+    uniform sampler2D tDiffuse; uniform vec2 texel; uniform float time; uniform float exposure; uniform float sharpen;
     uniform float vignette; uniform float grain; uniform float warm; uniform float contrast; uniform float saturation;
+    uniform float dormant;
     varying vec2 vUv;
     float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)) + time) * 43758.5453); }
+    // Filmic tone mapping (the same curve three.js uses), then into screen colour.
+    vec3 aces(vec3 c){
+      const mat3 I = mat3(vec3(0.59719, 0.07600, 0.02840), vec3(0.35458, 0.90834, 0.13383), vec3(0.04823, 0.01566, 0.83777));
+      const mat3 O = mat3(vec3(1.60475, -0.10208, -0.00327), vec3(-0.53108, 1.10813, -0.07276), vec3(-0.07367, -0.00605, 1.07602));
+      c = I * (c * exposure / 0.6);
+      c = (c * (c + 0.0245786) - 0.000090537) / (c * (0.983729 * c + 0.4329510) + 0.238081);
+      c = clamp(O * c, 0.0, 1.0);
+      return mix(pow(c, vec3(0.41666)) * 1.055 - vec3(0.055), c * 12.92, vec3(lessThanEqual(c, vec3(0.0031308))));
+    }
+    vec3 px(vec2 uv){ return aces(texture2D(tDiffuse, uv).rgb); }
     void main(){
+    #if FINE == 1
       // A touch of lens fringing towards the edges, like old anamorphic glass.
       vec2 dc = (vUv - 0.5) * texel * 4.0 * length(vUv - 0.5);
-      vec3 c = vec3(texture2D(tDiffuse, vUv + dc).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv - dc).b);
+      vec3 c = vec3(px(vUv + dc).r, px(vUv).g, px(vUv - dc).b);
       // Sharpen: push each pixel away from the average of its neighbours.
-      vec3 n = texture2D(tDiffuse, vUv + vec2(texel.x, 0.0)).rgb + texture2D(tDiffuse, vUv - vec2(texel.x, 0.0)).rgb
-             + texture2D(tDiffuse, vUv + vec2(0.0, texel.y)).rgb + texture2D(tDiffuse, vUv - vec2(0.0, texel.y)).rgb;
+      vec3 n = px(vUv + vec2(texel.x, 0.0)) + px(vUv - vec2(texel.x, 0.0)) + px(vUv + vec2(0.0, texel.y)) + px(vUv - vec2(0.0, texel.y));
       c = c + (c - n * 0.25) * sharpen;
+    #else
+      vec3 c = px(vUv);
+    #endif
       // Film grade: contrast round mid-grey, then a touch more colour.
       c = (c - 0.5) * contrast + 0.5;
       float l = dot(c, vec3(0.299, 0.587, 0.114));
@@ -45,6 +62,12 @@ const GradeShader = {
       // Dusty 80s film stock: lifted, warm blacks and a slightly faded top end.
       c = mix(vec3(0.045, 0.03, 0.02), vec3(0.97, 0.95, 0.9), c);
       c = mix(c, c * vec3(1.04, 0.98, 0.9), 0.5);
+      // Dormant farm: the colour drains out, with a faint sepia, like an old photo.
+      if (dormant > 0.0) {
+        float g = dot(c, vec3(0.299, 0.587, 0.114));
+        vec3 sep = vec3(g * 1.07, g * 0.98, g * 0.84);
+        c = mix(c, mix(vec3(g), sep, 0.4), dormant * 0.55) * (1.0 - dormant * 0.08);
+      }
       // Vignette: darker towards the corners, like a real lens.
       vec2 d = vUv - 0.5;
       c *= 1.0 - vignette * smoothstep(0.25, 0.85, dot(d, d) * 2.2);
@@ -54,80 +77,73 @@ const GradeShader = {
 };
 
 export function createPost(renderer, scene, camera) {
-  let mode = 'high';
   const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
   const composer = new EffectComposer(renderer, target);
   composer.addPass(new RenderPass(scene, camera));
   const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.55, 0.55, 0.92);
   composer.addPass(bloom);
-  composer.addPass(new OutputPass());
   const grade = new ShaderPass(GradeShader);
   composer.addPass(grade);
+  // The grade does the tone mapping itself, so the scene renders in plain linear light.
+  renderer.toneMapping = THREE.NoToneMapping;
 
   let w = 1;
   let h = 1;
+  let bloomDiv = 2;
+  let samples = 4;
   function resize(width, height) {
     w = width;
     h = height;
     const pr = renderer.getPixelRatio();
     composer.setPixelRatio(pr);
     composer.setSize(width, height);
-    // Bloom works at half size: it's soft anyway, and it saves a lot of work on phones.
-    bloom.resolution.set(width / 2, height / 2);
-    bloom.setSize(Math.round(width * pr / 2), Math.round(height * pr / 2));
+    // Bloom works at reduced size: it's soft anyway, and it saves a lot of work on phones.
+    if (bloomDiv) {
+      bloom.resolution.set(width / bloomDiv, height / bloomDiv);
+      bloom.setSize(Math.round((width * pr) / bloomDiv), Math.round((height * pr) / bloomDiv));
+    }
     grade.uniforms.texel.value.set(1 / (width * pr), 1 / (height * pr));
   }
 
-  // Watch how long frames take for the first few seconds, and step down if the device is struggling.
-  let frames = 0;
-  let slow = 0;
-  let last = 0;
-  let autoDone = false;
-  let onAutoDrop = null;
-
-  function render(t, { night, dust }) {
-    const now = performance.now();
-    if (!autoDone && last) {
-      const dt = now - last;
-      frames++;
-      if (frames > 30) {
-        if (dt > 45) slow++;
-        if (frames > 150) {
-          autoDone = true;
-          if (slow > 70 && mode === 'high') {
-            setMode('low');
-            if (onAutoDrop) onAutoDrop();
-          }
-        }
+  // Takes one rung of the quality ladder.
+  function configure(q) {
+    bloomDiv = q.bloom;
+    bloom.enabled = q.bloom > 0;
+    const fine = q.fine ? 1 : 0;
+    if (grade.material.defines.FINE !== fine) {
+      grade.material.defines.FINE = fine;
+      grade.material.needsUpdate = true;
+    }
+    if (q.msaa !== samples) {
+      samples = q.msaa;
+      for (const rt of [composer.renderTarget1, composer.renderTarget2]) {
+        rt.dispose();
+        rt.samples = samples;
       }
     }
-    last = now;
-    if (mode === 'low') {
-      renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.render(scene, camera);
-      return;
-    }
+    resize(w, h);
+  }
+
+  let dormantK = 0;
+  let lastT = 0;
+  function render(t, { night, dust, dormant }) {
+    // Ease in and out of the dormant look over a second and a half.
+    const dt = Math.min(0.1, Math.max(0, t - lastT));
+    lastT = t;
+    dormantK += ((dormant ? 1 : 0) - dormantK) * Math.min(1, dt * 2.2);
+    if (Math.abs(dormantK - (dormant ? 1 : 0)) < 0.002) dormantK = dormant ? 1 : 0;
     // Glow blooms more at night, when it matters; storms soften everything.
     bloom.strength = 0.35 + night * 0.55;
     bloom.threshold = 0.95 - night * 0.35;
-    grade.uniforms.time.value = t % 100;
-    grade.uniforms.warm.value = 1 - night * 0.6;
-    grade.uniforms.sharpen.value = 0.35 * (1 - dust * 0.6);
-    grade.uniforms.contrast.value = 1.1 - dust * 0.05;
-    grade.uniforms.saturation.value = 0.98 - dust * 0.1;
+    const u = grade.uniforms;
+    u.time.value = t % 100;
+    u.warm.value = 1 - night * 0.6;
+    u.sharpen.value = 0.35 * (1 - dust * 0.6);
+    u.contrast.value = 1.1 - dust * 0.05;
+    u.saturation.value = 0.98 - dust * 0.1;
+    u.dormant.value = dormantK;
     composer.render();
   }
 
-  function setMode(m) {
-    mode = m;
-    if (m === 'high') resize(w, h);
-  }
-
-  return {
-    resize,
-    render,
-    setMode,
-    mode: () => mode,
-    onAutoDrop: (fn) => { onAutoDrop = fn; },
-  };
+  return { resize, render, configure };
 }

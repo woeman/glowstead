@@ -468,18 +468,8 @@ svg { stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round
   z-index: 18;
 }
 
-/* The whole screen gets a whisper of dust and grain over the top, like an old monitor. */
-body::after {
-  content: '';
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 30;
-  background: var(--grime);
-  background-size: 220px 220px;
-  opacity: 0.12;
-  mix-blend-mode: overlay;
-}
+/* The film grain over the farm itself is drawn by the 3D finishing pass (post.js): a full-screen
+   blended layer here would make the phone re-blend every pixel of every frame. */
 
 /* ---- Time-travel tool ---- */
 .dev {
@@ -586,7 +576,17 @@ body::after {
 .tag .drop { font-size: 10px; padding: 2px 3px 1px; margin-left: 2px; border-radius: 2px; color: #8fd8ff; text-shadow: 0 0 5px #4ab8ff; box-shadow: 0 0 0 1px rgba(110, 190, 255, 0.5); }
 .tag.empty .dot { background: transparent; box-shadow: none; }
 .tag.empty .dot::before { content: '+'; position: absolute; inset: -6px 0 0 -1px; color: var(--amber); font-size: 15px; }
-.tag.ripe { box-shadow: 0 0 0 2px rgba(120, 170, 60, 0.9), inset 0 0 8px #000; animation: ripe 1.6s ease-in-out infinite; }
+.tag.ripe { box-shadow: 0 0 0 2px rgba(120, 170, 60, 0.9), inset 0 0 8px #000; }
+/* The ripe pulse fades a glow in and out (cheap) rather than animating the shadow (a repaint every frame). */
+.tag.ripe::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px rgba(150, 220, 80, 1), 0 0 16px var(--glow);
+  pointer-events: none;
+  animation: ripe 1.6s ease-in-out infinite;
+}
 .tag.ripe .txt { color: var(--glow); }
 .tag.paused { opacity: 0.8; }
 .tag.paused .ring .fill { stroke: #9a8c78; filter: none; }
@@ -594,8 +594,8 @@ body::after {
 .tag.warn .txt { color: #ffb08a; }
 .tag.low .txt { color: #ffcf7a; }
 @keyframes ripe {
-  0%, 100% { box-shadow: 0 0 0 2px rgba(120, 170, 60, 0.9), inset 0 0 8px #000, 0 0 4px var(--glow); }
-  50% { box-shadow: 0 0 0 2px rgba(150, 220, 80, 1), inset 0 0 8px #000, 0 0 18px var(--glow); }
+  0%, 100% { opacity: 0.15; }
+  50% { opacity: 1; }
 }
 .float {
   position: absolute;
@@ -613,7 +613,7 @@ body::after {
   100% { opacity: 0; transform: translate(-50%, -380%) scale(1); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tag.ripe { animation: none; }
+  .tag.ripe::before { animation: none; }
   .float { animation-duration: 0.01s; }
 }
 

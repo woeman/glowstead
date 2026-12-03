@@ -16,6 +16,7 @@ import { rng, bakeContactShadows, bakeStatic, bakeGroup } from './world/util.js'
 import { createDistance } from './world/distance.js';
 import { weatherAt } from './weather.js';
 import { createPost } from './world/post.js';
+import { PHONE, SCENERY, createGovernor } from './world/quality.js';
 import { createJunk } from './world/junk.js';
 import { createPosters } from './world/posters.js';
 import { createDiner } from './world/diner.js';
@@ -78,13 +79,15 @@ function lightAt(hour, out) {
 }
 
 export function createScene(canvas) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  // No anti-aliasing on the screen itself: the finishing pass does its own, so this would be wasted work.
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.95;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // Phones use the plainer shadow filter: nearly the same look for a fraction of the work.
+  renderer.shadowMap.type = PHONE ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+  // Shadows are redrawn on a schedule set by the quality ladder, not automatically every frame.
+  renderer.shadowMap.autoUpdate = false;
 
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog('#e6cdb0', 40, 240);
@@ -92,6 +95,13 @@ export function createScene(canvas) {
   camera.position.set(0.9, 9, 16);
 
   const post = createPost(renderer, scene, camera);
+  let shadowEvery = 1;
+  let frameNo = 0;
+  const governor = createGovernor((q) => {
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.pr));
+    shadowEvery = q.shadowEvery;
+    post.configure(q);
+  });
   const controls = new OrbitControls(camera, canvas);
   controls.target.copy(TARGET);
   controls.enableDamping = true;
@@ -137,7 +147,7 @@ export function createScene(canvas) {
   scene.add(hemi);
   const sun = new THREE.DirectionalLight('#fff4e4', 3);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(SCENERY.shadowMap, SCENERY.shadowMap);
   const sc = sun.shadow.camera;
   sc.left = -19; sc.right = 19; sc.top = 16; sc.bottom = -16; sc.near = 1; sc.far = 140;
   sun.shadow.bias = -0.0006;
@@ -375,7 +385,6 @@ export function createScene(canvas) {
   const dustCol = new THREE.Color();
   const puffOff = new THREE.Vector3();
   let lastPuff = 0;
-  let dormantFilter = null;
   function render(info) {
     const t = info.time / 1000;
     const state = info.state;
@@ -470,28 +479,26 @@ export function createScene(canvas) {
     dust.mat.opacity = (1 - night) * 0.3 + (dormant ? 0.4 : 0) + w.dust * 0.3;
     grit.mat.opacity = Math.min(1, (w.dust - 0.3) * 1.2) * (0.55 - night * 0.3);
 
-    // Dormant: drain the colour from the whole scene.
-    const filter = dormant ? 'saturate(0.45) sepia(0.18) brightness(0.92)' : 'none';
-    if (filter !== dormantFilter) {
-      canvas.style.filter = filter;
-      dormantFilter = filter;
-    }
 
     stepGlide();
     stepBursts(t);
     controls.update();
     if (!glide) clampTarget();
-    post.render(t, { night, dust: w.dust });
+    if (++frameNo % shadowEvery === 0) renderer.shadowMap.needsUpdate = true;
+    governor.tick(performance.now(), info.full !== false);
+    // Dormant: the finishing pass drains the colour from the whole scene.
+    post.render(t, { night, dust: w.dust, dormant });
   }
 
-  canvas.style.transition = 'filter 1.5s ease';
   // For the private test tools: lets a test script move the camera.
-  if (/[?&]dev\b/.test(location.search)) window.__glowCam = { camera, controls, renderer, scene, setWeather: (k) => { forcedWeather = k || null; } };
+  if (/[?&]dev\b/.test(location.search)) window.__glowCam = { camera, controls, renderer, scene, governor, setWeather: (k) => { forcedWeather = k || null; } };
   return {
     setDragMode, dragMode: () => dragMode, goHome,
     resize, render, pick, controls,
     weather: () => lastWeather,
     post,
+    quality: governor,
+    busy: () => !!glide,
     focusOn,
     unfocus,
     project,

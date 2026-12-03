@@ -2,6 +2,7 @@
 // with small idle movements: breathing, looking about, a tail that never stops.
 import * as THREE from 'three';
 import { contactShadow, bakeShallow, canvasTex } from './util.js';
+import { SCENERY } from './quality.js';
 
 function mat(color, rough = 0.85, extra = {}) {
   return new THREE.MeshStandardMaterial({ color, roughness: rough, ...extra });
@@ -40,7 +41,9 @@ function cloth(color, rough = 0.95) {
 function part(geo, m, parent, x = 0, y = 0, z = 0) {
   const mesh = new THREE.Mesh(geo, m);
   mesh.position.set(x, y, z);
-  mesh.castShadow = true;
+  // On phones the farmer and the dog rely on their soft contact shadows: their dozens of jointed
+  // parts would otherwise each be drawn again into the sun's shadow.
+  mesh.castShadow = SCENERY.smallShadows;
   mesh.receiveShadow = true;
   parent.add(mesh);
   return mesh;
