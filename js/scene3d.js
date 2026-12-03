@@ -14,6 +14,7 @@ import { createCharacters } from './world/characters.js';
 import { rng, bakeContactShadows, bakeStatic } from './world/util.js';
 import { createDistance } from './world/distance.js';
 import { weatherAt } from './weather.js';
+import { createPost } from './world/post.js';
 
 const BED_X = [-0.5, 2.0, 4.5];
 const BED_Z = [-1.0, 1.0];
@@ -83,6 +84,7 @@ export function createScene(canvas) {
   const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 1200);
   camera.position.set(0.9, 9, 16);
 
+  const post = createPost(renderer, scene, camera);
   const controls = new OrbitControls(camera, canvas);
   controls.target.copy(TARGET);
   controls.enableDamping = true;
@@ -171,6 +173,7 @@ export function createScene(canvas) {
     vw = w;
     vh = h;
     renderer.setSize(w, h, false);
+    post.resize(w, h);
     camera.aspect = w / h;
     const portrait = w / h < 0.9;
     camera.fov = portrait ? 50 : 40;
@@ -312,7 +315,7 @@ export function createScene(canvas) {
     }
 
     controls.update();
-    renderer.render(scene, camera);
+    post.render(t, { night, dust: w.dust });
   }
 
   canvas.style.transition = 'filter 1.5s ease';
@@ -321,6 +324,7 @@ export function createScene(canvas) {
   return {
     resize, render, pick, controls,
     weather: () => lastWeather,
+    post,
     setWeather: (kind) => { forcedWeather = kind || null; },
   };
 }

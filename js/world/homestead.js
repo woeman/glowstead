@@ -470,9 +470,9 @@ export function createHomestead(scene, T, at) {
 
   function update(t, { night }) {
     const n = Math.max(0, night - 0.3);
-    winMat.emissiveIntensity = n * 3;
+    winMat.emissiveIntensity = n * 1.1;
     lamp.material.emissiveIntensity = n * 6;
-    houseLight.intensity = n * 8;
+    houseLight.intensity = n * 5;
     backLight.intensity = n * 4;
   }
 

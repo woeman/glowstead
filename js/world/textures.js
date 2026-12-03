@@ -110,6 +110,49 @@ export function makeTextures(maxAniso = 8) {
     }
   }, { repeat: [36, 36] });
 
+  // Cracked claypan: red = crack lines (dark = crack), green = big soft blotches that say where cracks appear.
+  // Built from a tiling Voronoi pattern, so it repeats without seams.
+  T.cracks = canvasTex(512, 512, (g, w, h) => {
+    const N = 7;
+    const pts = [];
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) pts.push([(i + 0.15 + R() * 0.7) / N, (j + 0.15 + R() * 0.7) / N]);
+    const img = g.createImageData(w, h);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const u = x / w;
+        const v = y / h;
+        const ci = Math.floor(u * N);
+        const cj = Math.floor(v * N);
+        let f1 = 9;
+        let f2 = 9;
+        for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+          const ii = (ci + di + N) % N;
+          const jj = (cj + dj + N) % N;
+          const pt = pts[jj * N + ii];
+          const px = pt[0] + Math.floor((ci + di) / N) * 1 + (ci + di < 0 ? 0 : 0);
+          const ox = (ci + di) < 0 ? -1 : (ci + di) >= N ? 1 : 0;
+          const oy = (cj + dj) < 0 ? -1 : (cj + dj) >= N ? 1 : 0;
+          void px;
+          const dx = pt[0] + ox - u;
+          const dy = pt[1] + oy - v;
+          const d = Math.sqrt(dx * dx + dy * dy);
+          if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) f2 = d;
+        }
+        const edge = f2 - f1;
+        // Wobbly crack width.
+        const wob = 0.004 + 0.004 * (fbm(u * 18, v * 18, 2) * 0.5 + 0.5);
+        const crack = Math.min(1, Math.max(0, (edge - wob) / 0.01));
+        const blot = fbm(Math.cos(u * 6.283) * 1.3 + 3, Math.sin(v * 6.283) * 1.3 + Math.sin(u * 6.283) * 0.6, 3) * 0.5 + 0.5;
+        const k = (y * w + x) * 4;
+        img.data[k] = Math.round(crack * 255);
+        img.data[k + 1] = Math.round(blot * 255);
+        img.data[k + 2] = Math.round((1 - f1 * N * 0.7) * 255);
+        img.data[k + 3] = 255;
+      }
+    }
+    g.putImageData(img, 0, 0);
+  }, { repeat: [1, 1], srgb: false });
+
   // Tilled soil with furrows.
   T.soil = pair(512, 512, (g, hg, w, h) => {
     g.fillStyle = '#3a2216';

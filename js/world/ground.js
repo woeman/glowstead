@@ -2,7 +2,7 @@
 // spinifex and saltbush, dead gums and far-off mesas.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { rng, fbm, contactShadow } from './util.js';
+import { rng, fbm, contactShadow, canvasTex } from './util.js';
 
 // Areas to keep clear of plants (the field, Mabel, the house, the tank).
 export function isClear(x, z, layout) {
@@ -165,6 +165,22 @@ export function createGround(scene, T, layout) {
   geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
   geo.computeVertexNormals();
   const groundMat = new THREE.MeshStandardMaterial({ map: T.dirt.map, bumpMap: T.dirt.bump, bumpScale: 1.2, vertexColors: true, roughness: 0.96, metalness: 0 });
+  // Up close the dirt gets a second, finer layer of detail, and dry patches crack into a claypan,
+  // the way it does in the reference pictures. Both are worked out per pixel from world position.
+  groundMat.onBeforeCompile = (sh) => {
+    sh.uniforms.tCracks = { value: T.cracks };
+    sh.vertexShader = 'varying vec2 vWXZ;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWXZ = (modelMatrix * vec4(transformed, 1.0)).xz;');
+    sh.fragmentShader = 'uniform sampler2D tCracks; varying vec2 vWXZ;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      vec3 fine = texture2D(map, vWXZ * 0.42).rgb;
+      diffuseColor.rgb *= mix(vec3(1.0), fine * 1.12, 0.55);
+      vec4 ck = texture2D(tCracks, vWXZ * 0.16);
+      float patchy = smoothstep(0.42, 0.62, texture2D(tCracks, vWXZ * 0.013).g);
+      float dry = clamp((vColor.r - vColor.g) * 4.0, 0.0, 1.0);
+      float crack = (1.0 - ck.r) * patchy * dry;
+      // Each clay plate is slightly domed: lighter in the middle, darker near the cracks.
+      diffuseColor.rgb *= 1.0 + (ck.b - 0.5) * 0.18 * patchy * dry;
+      diffuseColor.rgb *= 1.0 - crack * 0.6;`);
+  };
   const ground = new THREE.Mesh(geo, groundMat);
   ground.receiveShadow = true;
   scene.add(ground);
@@ -282,26 +298,58 @@ export function createGround(scene, T, layout) {
   spin.receiveShadow = true;
   scene.add(spin);
 
-  // Saltbush: silvery blue-green mounds around the paddock's edge.
+  // Saltbush: silvery blue-green shrubs around the paddock's edge. Each is a dome of leaf cards
+  // (a painted cluster of tiny leaves with gaps you can see through), lit as if it were one soft
+  // ball, which is how real shrubs read from a few metres away. A few bare twigs poke out.
+  const leafTex = canvasTex(256, 256, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    for (let i = 0; i < 420; i++) {
+      const x = w * (0.08 + R() * 0.84);
+      const y = h * (0.08 + R() * 0.84);
+      const dx = x / w - 0.5;
+      const dy = y / h - 0.5;
+      if (dx * dx + dy * dy > 0.19) continue;
+      const l = 55 + R() * 35;
+      g.fillStyle = `hsl(${85 + R() * 40}, ${10 + R() * 14}%, ${l}%)`;
+      g.beginPath();
+      g.ellipse(x, y, 3 + R() * 4, 1.6 + R() * 2, R() * Math.PI, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.strokeStyle = 'rgba(70,60,45,0.9)';
+    g.lineWidth = 1.2;
+    for (let i = 0; i < 14; i++) {
+      g.beginPath();
+      g.moveTo(w / 2 + (R() - 0.5) * 30, h);
+      g.quadraticCurveTo(w * R(), h * 0.6, w * (0.15 + R() * 0.7), h * (0.15 + R() * 0.5));
+      g.stroke();
+    }
+  });
   const bushParts = [];
-  for (let k = 0; k < 12; k++) {
-    const ico = new THREE.IcosahedronGeometry(0.2 + R() * 0.12, 2);
-    ico.deleteAttribute('uv');
-    ico.deleteAttribute('normal');
-    const b = mergeVertices(ico);
-    b.translate((R() - 0.5) * 0.6, 0.22 + R() * 0.15, (R() - 0.5) * 0.6);
-    bushParts.push(b);
+  const centre = new THREE.Vector3(0, 0.3, 0);
+  for (let k = 0; k < 16; k++) {
+    const sz = 0.42 + R() * 0.28;
+    const card = new THREE.PlaneGeometry(sz, sz);
+    const a = (k / 16) * Math.PI * 2 + R() * 0.4;
+    const up = k < 4 ? 0.35 : 0.12 + R() * 0.25;
+    const rad = k < 4 ? 0.08 : 0.2 + R() * 0.12;
+    card.rotateX(-0.2 - R() * 0.6 + (k < 4 ? -0.9 : 0));
+    card.rotateY(a + Math.PI / 2 + (R() - 0.5) * 0.8);
+    card.translate(Math.cos(a) * rad, up + sz * 0.35, Math.sin(a) * rad);
+    bushParts.push(card);
   }
   const bushGeo = mergeGeometries(bushParts);
+  // Soft-ball normals: every leaf faces away from the middle of the shrub.
   const bp = bushGeo.attributes.position;
+  const bn = bushGeo.attributes.normal;
+  const tmpN = new THREE.Vector3();
   for (let i = 0; i < bp.count; i++) {
-    const vv = new THREE.Vector3().fromBufferAttribute(bp, i);
-    const d = 1 + fbm(vv.x * 9, vv.y * 9 + vv.z * 7, 2) * 0.25;
-    bp.setXYZ(i, vv.x * d, vv.y * d, vv.z * d);
+    tmpN.fromBufferAttribute(bp, i).sub(centre).normalize();
+    tmpN.y = tmpN.y * 0.8 + 0.25;
+    tmpN.normalize();
+    bn.setXYZ(i, tmpN.x, tmpN.y, tmpN.z);
   }
-  bushGeo.computeVertexNormals();
-  const bushMat = new THREE.MeshStandardMaterial({ color: '#9aa894', roughness: 0.95 });
-  const BUSH = 46;
+  const bushMat = new THREE.MeshStandardMaterial({ map: leafTex, alphaTest: 0.45, side: THREE.DoubleSide, color: '#c8d2bc', roughness: 0.9 });
+  const BUSH = 64;
   const bushes = new THREE.InstancedMesh(bushGeo, bushMat, BUSH);
   for (let i = 0; i < BUSH; i++) {
     let x;

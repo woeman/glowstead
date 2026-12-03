@@ -18,8 +18,13 @@ for (const f of ours) {
   imports[`gs/${f}`] = dataUrl(text);
 }
 imports.three = dataUrl(read('vendor/three.module.min.js'));
-for (const a of ['controls/OrbitControls.js', 'objects/Sky.js', 'utils/BufferGeometryUtils.js']) {
-  imports[`three/addons/${a}`] = dataUrl(read(`vendor/addons/${a}`));
+// Every vendored add-on, with its relative imports pointed at bare 'three/addons/...' names.
+for (const dir of readdirSync(new URL('../vendor/addons/', import.meta.url))) {
+  for (const f of readdirSync(new URL(`../vendor/addons/${dir}/`, import.meta.url)).filter((x) => x.endsWith('.js'))) {
+    const a = `${dir}/${f}`;
+    const text = read(`vendor/addons/${a}`).replace(/from\s+'(\.\.?\/[^']+)'/g, (_, rel) => `from 'three/addons/${posix.normalize(posix.join(dir, rel))}'`);
+    imports[`three/addons/${a}`] = dataUrl(text);
+  }
 }
 
 let html = read('index.html')
