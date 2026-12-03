@@ -1,7 +1,7 @@
 // The farmer and her kelpie. Built from smooth simple shapes so they read clearly on a phone,
 // with small idle movements: breathing, looking about, a tail that never stops.
 import * as THREE from 'three';
-import { contactShadow } from './util.js';
+import { contactShadow, bakeShallow } from './util.js';
 
 function mat(color, rough = 0.85, extra = {}) {
   return new THREE.MeshStandardMaterial({ color, roughness: rough, ...extra });
@@ -201,12 +201,18 @@ export function createCharacters(scene, L) {
   farmer.root.position.set(L.farmer.x, 0, L.farmer.z);
   farmer.root.rotation.y = L.farmer.ry;
   scene.add(farmer.root);
+  // Anything the animation moves directly stays its own mesh; the rest is merged to save draw calls.
+  const keepRefs = (rig) => Object.values(rig).flat().forEach((o) => { if (o && o.isMesh) o.userData.keep = true; });
+  keepRefs(farmer);
+  bakeShallow(farmer.root);
   contactShadow(scene, L.farmer.x, L.farmer.z, 0.45, 0.45, 0.6);
 
   const dog = buildKelpie();
   dog.root.position.set(L.dog.x, 0, L.dog.z);
   dog.root.rotation.y = L.dog.ry;
   scene.add(dog.root);
+  keepRefs(dog);
+  bakeShallow(dog.root);
   contactShadow(scene, L.dog.x, L.dog.z, 0.35, 0.4, 0.55);
 
   // Every so often the farmer tips the can over the nearest bed.

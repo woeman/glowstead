@@ -204,9 +204,10 @@ makeTag('reactor', 0);
 
 function shortDur(h) {
   if (h < 1) return `${Math.max(1, Math.round(h * 60))}m`;
-  if (h < 24) return `${Math.round(h)}h`;
-  const d = Math.floor(h / 24);
-  const r = Math.round(h - d * 24);
+  const hh = Math.round(h);
+  if (hh < 24) return `${hh}h`;
+  const d = Math.floor(hh / 24);
+  const r = hh - d * 24;
   return r ? `${d}d ${r}h` : `${d}d`;
 }
 

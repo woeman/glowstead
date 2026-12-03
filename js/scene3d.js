@@ -11,10 +11,11 @@ import { createMabel } from './world/mabel.js';
 import { createBeds } from './world/beds.js';
 import { createBuildings } from './world/buildings.js';
 import { createCharacters } from './world/characters.js';
-import { rng, bakeContactShadows, bakeStatic } from './world/util.js';
+import { rng, bakeContactShadows, bakeStatic, bakeGroup } from './world/util.js';
 import { createDistance } from './world/distance.js';
 import { weatherAt } from './weather.js';
 import { createPost } from './world/post.js';
+import { createJunk } from './world/junk.js';
 
 const BED_X = [-0.5, 2.0, 4.5];
 const BED_Z = [-1.0, 1.0];
@@ -124,8 +125,11 @@ export function createScene(canvas) {
   const ground = createGround(scene, T, LAYOUT);
   const mabel = createMabel(scene, T, LAYOUT.mabel);
   const beds = createBeds(scene, T, LAYOUT.beds);
+  const before = new Set(scene.children);
   const buildings = createBuildings(scene, T, LAYOUT);
+  scene.children.filter((c) => c.isGroup && !before.has(c)).forEach(bakeGroup);
   const people = createCharacters(scene, LAYOUT);
+  const junk = createJunk(scene, T);
   bakeContactShadows(scene);
   bakeStatic(scene);
   const hitTargets = [...beds.hits, mabel.hit];
@@ -371,6 +375,7 @@ export function createScene(canvas) {
     beds.update(t, { state, now: info.now, night, dormant, selected: info.selected, wind });
     buildings.update(t, { night, wind });
     people.update(t, { night });
+    junk.update(t, { night, wind, dormant });
 
     // Steam from the chimney, drifting with the wind.
     if (!dormant && t - lastPuff > 0.8) {

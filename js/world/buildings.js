@@ -1,7 +1,7 @@
 // The farmhouse, rainwater tank, windmill, fence, billboard, sign, and the yard clutter
 // (tyres, drums, crates, the washing line) that makes the place look lived in.
 import * as THREE from 'three';
-import { rng, canvasTex, corrugatedSheet, contactShadow } from './util.js';
+import { rng, canvasTex, corrugatedSheet, contactShadow, bakeShallow } from './util.js';
 import { heightAt } from './ground.js';
 import { createHomestead } from './homestead.js';
 
@@ -140,6 +140,7 @@ export function createBuildings(scene, T, L) {
   mill.add(head);
   mesh(new THREE.BoxGeometry(0.3, 0.3, 0.7), darkMetal, head, 0, 0, 0);
   const fan = new THREE.Group();
+  fan.userData.keep = true;
   fan.position.set(0, 0, 0.5);
   head.add(fan);
   const bladeMat = new THREE.MeshStandardMaterial({ color: '#c8c0ac', roughness: 0.55, metalness: 0.5, side: THREE.DoubleSide, map: T.iron.map });
@@ -373,9 +374,12 @@ export function createBuildings(scene, T, L) {
       const geo = new THREE.PlaneGeometry(w, h, 4, 4);
       geo.translate(0, -h / 2, 0);
       const cm = mesh(geo, new THREE.MeshStandardMaterial({ color: clothCols[(k + (zz > 0 ? 2 : 0)) % clothCols.length], side: THREE.DoubleSide, roughness: 1 }), line, p.x, p.y, p.z);
+      cm.userData.keep = true;
       clothes.push(cm);
     }
   }
+
+  bakeShallow(fan);
 
   function update(t, { night, wind }) {
     const n = Math.max(0, night - 0.3);

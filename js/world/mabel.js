@@ -1,7 +1,7 @@
 // Mabel, the farm's old reactor. Just a machine: a squat riveted steel drum with a domed top,
 // a louvred vent that glows when she runs, two fuel gauges, a red valve wheel and pipes into the ground.
 import * as THREE from 'three';
-import { contactShadow } from './util.js';
+import { contactShadow, bakeGroup } from './util.js';
 
 const R_BODY = 0.82;
 const BASE = 0.14; // top of the concrete pad
@@ -171,6 +171,7 @@ export function createMabel(scene, T, at) {
   plate.rotation.y = gaugeA;
   [-0.16, 0.16].forEach((dx) => {
     const gg = new THREE.Group();
+    gg.userData.keep = true;
     plate.add(gg);
     gg.position.set(dx, 0, 0.02);
     const housing = add(new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.12, 0.06, 32), brass), gg, false);
@@ -233,6 +234,7 @@ export function createMabel(scene, T, at) {
   add(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.12, 0.42), concrete), side, false).position.set(0, 0.06, 0.85);
   add(new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.1, 0.36), concrete), side, false).position.set(0, 0.05, 0.55);
   const wheel = new THREE.Group();
+  wheel.userData.keep = true;
   wheel.position.copy(valveAt).add(new THREE.Vector3(-0.17, 0, 0));
   wheel.rotation.y = -Math.PI / 2;
   side.add(wheel);
@@ -338,6 +340,8 @@ export function createMabel(scene, T, at) {
   hit.position.set(at.x, 1.5, at.z);
   hit.userData = { kind: 'reactor' };
   scene.add(hit);
+
+  bakeGroup(g);
 
   function update(t, { dormant, fuelFrac, night, wake }) {
     const pulse = 0.92 + 0.08 * Math.sin(t * 1.7) + 0.03 * Math.sin(t * 5.3);

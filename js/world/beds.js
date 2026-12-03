@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { CROPS } from '../crops.js';
 import { isRipe } from '../state.js';
-import { rng, contactShadow } from './util.js';
+import { rng, contactShadow, bakeGroup } from './util.js';
 
 export const BED_W = 2.1;
 export const BED_D = 1.5;
@@ -141,6 +141,11 @@ export function createBeds(scene, T, positions) {
     glow.position.y = 0.7;
     g.add(glow);
 
+    // The timber and soil never change, so bake them; the crops and the selection frame stay separate.
+    plants.userData.keep = true;
+    sel.userData.keep = true;
+    bakeGroup(g);
+
     return { g, plants, soilMat, hit, sel, glow, key: '', sway: [] };
   });
 
@@ -173,7 +178,7 @@ export function createBeds(scene, T, positions) {
       l.position.y = y;
       l.rotation.set(0, yaw, 0);
       l.rotateX(tilt);
-      l.castShadow = true;
+      l.castShadow = false;
       g.add(l);
       return l;
     };
@@ -202,7 +207,7 @@ export function createBeds(scene, T, positions) {
         const b = new THREE.Mesh(bulbGeo, M.fruit);
         b.scale.setScalar(0.5 + f * 0.7);
         b.position.y = 0.015;
-        b.castShadow = true;
+        b.castShadow = false;
         g.add(b);
       }
     } else if (id === 'duskspud') {

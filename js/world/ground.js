@@ -174,12 +174,12 @@ export function createGround(scene, T, layout) {
       vec3 fine = texture2D(map, vWXZ * 0.42).rgb;
       diffuseColor.rgb *= mix(vec3(1.0), fine * 1.12, 0.55);
       vec4 ck = texture2D(tCracks, vWXZ * 0.16);
-      float patchy = smoothstep(0.42, 0.62, texture2D(tCracks, vWXZ * 0.013).g);
+      float patchy = smoothstep(0.52, 0.7, texture2D(tCracks, vWXZ * 0.011).g);
       float dry = clamp((vColor.r - vColor.g) * 4.0, 0.0, 1.0);
       float crack = (1.0 - ck.r) * patchy * dry;
       // Each clay plate is slightly domed: lighter in the middle, darker near the cracks.
       diffuseColor.rgb *= 1.0 + (ck.b - 0.5) * 0.18 * patchy * dry;
-      diffuseColor.rgb *= 1.0 - crack * 0.6;`);
+      diffuseColor.rgb *= 1.0 - crack * 0.5;`);
   };
   const ground = new THREE.Mesh(geo, groundMat);
   ground.receiveShadow = true;

@@ -175,3 +175,78 @@ export function bakeStatic(scene) {
     scene.add(m);
   }
 }
+
+// Merge every mesh inside a group that shares a material into one mesh, so a detailed prop costs a
+// handful of draw calls instead of dozens. Parts under an object marked userData.keep (anything that
+// moves) and contact shadows are left alone.
+export function bakeGroup(root) {
+  root.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
+  const buckets = new Map();
+  const parts = [];
+  const walk = (o) => {
+    for (const c of [...o.children]) {
+      if (c.userData.keep) continue;
+      if (c.isMesh && !c.isInstancedMesh && !c.userData.ao && !Array.isArray(c.material)) parts.push(c);
+      walk(c);
+    }
+  };
+  walk(root);
+  for (const o of parts) {
+    if (o.children.length) continue;
+    const key = `${o.material.uuid}|${o.castShadow}`;
+    if (!buckets.has(key)) buckets.set(key, { mat: o.material, cast: o.castShadow, list: [] });
+    buckets.get(key).list.push(o);
+  }
+  for (const { mat, cast, list } of buckets.values()) {
+    if (list.length < 2) continue;
+    const geos = list.map((o) => {
+      let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+      for (const n of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(n)) g.deleteAttribute(n);
+      if (!g.attributes.normal) g.computeVertexNormals();
+      if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+      return g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+    });
+    const geo = mergeGeometries(geos);
+    if (!geo) continue;
+    for (const o of list) o.parent.remove(o);
+    const m = new THREE.Mesh(geo, mat);
+    m.castShadow = cast;
+    m.receiveShadow = true;
+    root.add(m);
+  }
+}
+
+// Like bakeGroup, but only merges a group's own meshes (not those of groups inside it), so jointed
+// things such as the farmer's arms keep moving. Run it on every group in a rig.
+export function bakeShallow(root) {
+  const groups = [];
+  root.traverse((o) => { if (o.isGroup || o === root) groups.push(o); });
+  for (const gp of groups) {
+    const buckets = new Map();
+    for (const c of gp.children) {
+      if (!c.isMesh || c.isInstancedMesh || c.children.length || c.userData.ao || c.userData.keep || Array.isArray(c.material)) continue;
+      const key = `${c.material.uuid}|${c.castShadow}`;
+      if (!buckets.has(key)) buckets.set(key, []);
+      buckets.get(key).push(c);
+    }
+    for (const list of buckets.values()) {
+      if (list.length < 2) continue;
+      const geos = list.map((o) => {
+        o.updateMatrix();
+        let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+        for (const n of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(n)) g.deleteAttribute(n);
+        if (!g.attributes.normal) g.computeVertexNormals();
+        if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+        return g.applyMatrix4(o.matrix);
+      });
+      const geo = mergeGeometries(geos);
+      if (!geo) continue;
+      for (const o of list) gp.remove(o);
+      const m = new THREE.Mesh(geo, list[0].material);
+      m.castShadow = list[0].castShadow;
+      m.receiveShadow = true;
+      gp.add(m);
+    }
+  }
+}
