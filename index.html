@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>Glowstead</title>
+  <meta name="description" content="A cosy farming game at the end of the world. In the event of survival.">
+  <meta name="theme-color" content="#2a1d1a">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Glowstead">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="scene" aria-label="Your farm. Tap a plot or the reactor."></canvas>
+
+  <header class="hud-top">
+    <button id="fuelBtn" class="fuel" aria-label="Reactor fuel">
+      <span class="fuel-label">Mabel</span>
+      <span class="fuel-bar"><span id="fuelFill" class="fuel-fill"></span></span>
+      <span id="fuelText" class="fuel-text">8 days</span>
+    </button>
+    <div id="clock" class="clock"></div>
+    <button id="menuBtn" class="round" aria-label="Menu">☰</button>
+  </header>
+
+  <nav class="hud-bottom">
+    <button id="actRefuel" class="act"><span class="ico">⛽</span><span>Refuel</span></button>
+    <button id="actWater" class="act"><span class="ico">💧</span><span>Water</span></button>
+    <button id="actHarvest" class="act"><span class="ico">🧺</span><span>Harvest</span><b id="ripeCount" class="badge" hidden>0</b></button>
+    <button id="actPlant" class="act"><span class="ico">🌱</span><span>Plant</span></button>
+  </nav>
+
+  <div id="installTip" class="banner" hidden>
+    <p><b>Keep your farm safe.</b> Add Glowstead to your home screen so your phone doesn't tidy your save away.</p>
+    <div class="row"><button id="installHow" class="btn">Show me how</button><button id="installNo" class="btn ghost">Not now</button></div>
+  </div>
+
+  <section id="sheet" class="sheet" hidden aria-live="polite"></section>
+  <div id="modal" class="modal" hidden><div id="modalCard" class="card" role="dialog" aria-modal="true"></div></div>
+  <div id="toast" class="toast" hidden></div>
+  <div id="verandah" class="verandah" hidden>Sitting on the verandah. Tap to get up.</div>
+
+  <aside id="dev" class="dev" hidden>
+    <div class="dev-head"><b>Time travel</b><button id="devClose" class="btn ghost small">Close</button></div>
+    <div id="devNow" class="dev-now"></div>
+    <div class="dev-grid">
+      <button data-skip="1">+1 hour</button>
+      <button data-skip="6">+6 hours</button>
+      <button data-skip="24">+1 day</button>
+      <button data-skip="168">+1 week</button>
+      <button data-skip="504">+3 weeks</button>
+      <button id="devEmpty">Empty tank</button>
+      <button id="devReset" class="danger">Reset farm</button>
+    </div>
+  </aside>
+
+  <button id="version" class="version" aria-label="Version">v0.1</button>
+  <input id="importFile" type="file" accept=".json,application/json" hidden>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
