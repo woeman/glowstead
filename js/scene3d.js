@@ -350,6 +350,27 @@ export function createScene(canvas) {
     controls.minDistance = homeMinDist;
     glideTo(home.target.clone(), home.pos.clone(), 1.0);
   }
+  // Double-tap on open ground: glide in towards that spot, or back out if already close.
+  const zPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.3);
+  const zHit = new THREE.Vector3();
+  function zoomAt(x, y) {
+    if (focused) return;
+    ndc.set((x / vw) * 2 - 1, -(y / vh) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const dist = camera.position.distanceTo(controls.target);
+    const off = camera.position.clone().sub(controls.target).normalize();
+    if (dist < homeMinDist * 1.6 || !ray.ray.intersectPlane(zPlane, zHit)) {
+      // Close already (or tapped the sky): ease back out to the usual distance, keeping the view's direction.
+      const out = home.pos.distanceTo(home.target);
+      glideTo(controls.target.clone(), controls.target.clone().addScaledVector(off, out), 0.7);
+      return;
+    }
+    zHit.x = THREE.MathUtils.clamp(zHit.x, BOUND.x0, BOUND.x1);
+    zHit.z = THREE.MathUtils.clamp(zHit.z, BOUND.z0, BOUND.z1);
+    zHit.y = 0.8;
+    const to = Math.max(homeMinDist * 1.2, dist * 0.55);
+    glideTo(zHit.clone(), zHit.clone().addScaledVector(off, to), 0.7);
+  }
   function stepGlide() {
     if (!glide) return;
     const k = Math.min(1, (performance.now() - glide.start) / glide.dur);
@@ -500,6 +521,7 @@ export function createScene(canvas) {
     quality: governor,
     busy: () => !!glide,
     focusOn,
+    zoomAt,
     unfocus,
     project,
     burst,

@@ -55,6 +55,7 @@ function resize() {
 
 // ---------- input: drag to look around (handled by the 3D camera), tap to act ----------
 let down = null;
+let lastEmptyTap = null;
 canvas.addEventListener('pointerdown', (e) => {
   if (verandah) { stopVerandah(); return; }
   down = { x: e.clientX, y: e.clientY, at: performance.now() };
@@ -66,7 +67,19 @@ canvas.addEventListener('pointerup', (e) => {
   down = null;
   if (moved > 10 || !quick) return;
   const hit = scene.pick(e.clientX, e.clientY);
-  if (!hit) { closeSheet(); return; }
+  if (!hit) {
+    // Two quick taps on open ground zoom in there (or back out).
+    const at = performance.now();
+    if (lastEmptyTap && at - lastEmptyTap.at < 350 && Math.hypot(e.clientX - lastEmptyTap.x, e.clientY - lastEmptyTap.y) < 40) {
+      lastEmptyTap = null;
+      scene.zoomAt(e.clientX, e.clientY);
+      haptic(6);
+      return;
+    }
+    lastEmptyTap = { at, x: e.clientX, y: e.clientY };
+    closeSheet();
+    return;
+  }
   if (hit.kind === 'reactor') openReactor();
   else openPlot(hit.index);
 });
@@ -176,9 +189,40 @@ function closeSheet() {
   if (was) scene.unfocus();
 }
 
+// Drag the sheet down to put it away, like a phone's own panels.
+(() => {
+  const el = $('sheet');
+  let start = null;
+  el.addEventListener('pointerdown', (e) => {
+    // The grab bar and the heading can be dragged; the rest of the sheet scrolls as usual.
+    if (e.pointerType === 'mouse' || !e.target.closest('.sheet-grab, h2')) return;
+    start = { y: e.clientY, id: e.pointerId, dy: 0 };
+    // Hold on to the finger: the sheet's text is redrawn now and then, which would otherwise lose it.
+    try { el.setPointerCapture(e.pointerId); } catch { /* fine */ }
+  });
+  el.addEventListener('pointermove', (e) => {
+    if (!start || e.pointerId !== start.id) return;
+    start.dy = Math.max(0, e.clientY - start.y);
+    if (start.dy > 6) {
+      el.style.transition = 'none';
+      el.style.transform = `translate(-50%, ${start.dy}px)`;
+    }
+  });
+  const end = () => {
+    if (!start) return;
+    const dy = start.dy;
+    start = null;
+    el.style.transition = 'transform 0.2s ease';
+    el.style.transform = '';
+    if (dy > 70) closeSheet();
+  };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+})();
+
 function showSheet(html) {
   const el = $('sheet');
-  el.innerHTML = `<button class="sheet-close" aria-label="Close">×</button>${html}`;
+  el.innerHTML = `<div class="sheet-grab" aria-hidden="true"></div><button class="sheet-close" aria-label="Close">×</button>${html}`;
   el.hidden = false;
   el.querySelector('.sheet-close').onclick = closeSheet;
   $('installTip').hidden = true;
@@ -523,7 +567,7 @@ function firstVisit() {
       <li>Tap a plot to plant, water and harvest.</li>
       <li>Keep Mabel fuelled. A full tank lasts 8 days.</li>
       <li>If she runs dry, the farm simply pauses until you're back. Nothing dies.</li>
-      <li>Drag to move about, pinch to zoom, and tap Turn to swing the camera round.</li>
+      <li>Drag to move about, pinch or double-tap to zoom, and tap Turn to swing the camera round.</li>
     </ul>
     <p class="quip">In the event of survival, please enjoy your farm.</p>
     <div class="row"><button class="btn" id="fvGo">Get started</button></div>`);
