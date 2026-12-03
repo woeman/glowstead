@@ -10,7 +10,7 @@ const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 const dataUrl = (text) => `data:text/javascript;base64,${Buffer.from(text).toString('base64')}`;
 
 // Our own modules: point relative imports at bare names the import map knows.
-const ours = ['js/crops.js', 'js/weather.js', 'js/gags.js', 'js/state.js', 'js/scene3d.js', 'js/main.js',
+const ours = ['js/crops.js', 'js/weather.js', 'js/gags.js', 'js/paper.js', 'js/paper.js', 'js/state.js', 'js/scene3d.js', 'js/main.js',
   ...readdirSync(new URL('../js/world/', import.meta.url)).filter((f) => f.endsWith('.js')).map((f) => `js/world/${f}`)];
 const imports = {};
 for (const f of ours) {

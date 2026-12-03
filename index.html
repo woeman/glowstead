@@ -33,6 +33,7 @@
       <span id="fuelText" class="fuel-text">8 days</span>
     </button>
     <button id="clock" class="clock crt" aria-label="Weather and time"></button>
+    <button id="paperBtn" class="round" aria-label="The newspaper"><svg viewBox="0 0 24 24"><path d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M17 8h3v9a2 2 0 0 1-2 2"/><path d="M7 8h7M7 11h7M7 14h4"/></svg><b id="paperDot" class="dot-new" hidden></b></button>
     <button id="menuBtn" class="round" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
   </header>
 
@@ -57,6 +58,7 @@
   <div id="floats" class="floats"></div>
 
   <section id="sheet" class="sheet" hidden aria-live="polite"></section>
+  <div id="paper" class="paper-wrap" hidden><button id="paperClose" class="paper-close" aria-label="Fold the paper">FOLD ×</button><div id="paperScroll" class="paper-scroll"></div></div>
   <div id="modal" class="modal" hidden><div id="modalCard" class="card" role="dialog" aria-modal="true"></div></div>
   <div id="toast" class="toast" hidden></div>
   <div id="verandah" class="verandah" hidden>Sitting on the verandah. Tap to get up.</div>
@@ -76,7 +78,7 @@
     </div>
   </aside>
 
-  <button id="version" class="version" aria-label="Version">v0.6</button>
+  <button id="version" class="version" aria-label="Version">v0.7</button>
   <input id="importFile" type="file" accept=".json,application/json" hidden>
 
   <script type="importmap">

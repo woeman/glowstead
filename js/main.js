@@ -7,6 +7,7 @@ import {
 } from './state.js';
 import { createScene } from './scene3d.js';
 import { randomBulletin } from './gags.js';
+import { renderPaper, editionDay } from './paper.js';
 
 const $ = (id) => document.getElementById(id);
 // Some browsers (private windows, embedded previews) block storage; fall back to memory.
@@ -123,7 +124,7 @@ function updateHUD() {
   // The weather station's readout: short codes, like the old gear printed.
   const code = { clear: dark ? 'CLR NIGHT' : 'CLEAR', fair: 'FAIR', overcast: 'OVERCAST', haze: 'DUST HAZE', storm: 'DUST STORM' }[wx.kind] || wx.name;
   $('clock').textContent = window.innerWidth < 600
-    ? `${d.toLocaleDateString('en-AU', { weekday: 'short' })} ${time}`
+    ? time
     : `${d.toLocaleDateString('en-AU', { weekday: 'short', day: '2-digit', month: 'short' })} · ${time} · ${code}`;
   $('clock').title = wx.name;
   const ripe = state.plots.filter(isRipe).length;
@@ -516,6 +517,7 @@ $('menuBtn').onclick = () => {
     <p class="muted">Buyers will come by in a later update. For now, it's a very satisfying pile.</p>
     <h3>Seeds</h3><p>${esc(seeds.join(', '))}</p>
     <div class="list">
+      <button class="btn ghost" id="mPaper">Read the paper</button>
       <button class="btn ghost" id="mWireless">Tune the wireless</button>
       <button class="btn ghost" id="mVerandah">Sit on the verandah (watch a day go by)</button>
       <button class="btn ghost" id="mInstall">Add to your home screen</button>
@@ -526,6 +528,7 @@ $('menuBtn').onclick = () => {
   $('mClose').onclick = closeModal;
   $('mVerandah').onclick = () => { closeModal(); startVerandah(); };
   $('mWireless').onclick = wireless;
+  $('mPaper').onclick = () => { closeModal(); openPaper(); };
   $('mInstall').onclick = installHelp;
   $('mExport').onclick = exportSave;
   $('mImport').onclick = () => $('importFile').click();
@@ -734,3 +737,25 @@ function wireless() {
   $('wOff').onclick = closeModal;
   $('wNext').onclick = () => { haptic(5); wireless(); };
 }
+
+// ---------- the newspaper ----------
+const PAPER_KEY = 'glowstead-paper-read';
+function paperUnread() {
+  let read = 0;
+  try { read = Number(store.getItem(PAPER_KEY)) || 0; } catch (e) { /* no storage */ }
+  return read < editionDay();
+}
+function openPaper() {
+  closeSheet();
+  const harvested = Object.values(state.crate || {}).reduce((a, n) => a + n, 0);
+  $('paperScroll').innerHTML = renderPaper({ weather: scene.weather().kind, farm: { harvested } });
+  $('paperScroll').scrollTop = 0;
+  $('paper').hidden = false;
+  try { store.setItem(PAPER_KEY, String(editionDay())); } catch (e) { /* no storage */ }
+  $('paperDot').hidden = true;
+  haptic(6);
+}
+$('paperBtn').onclick = openPaper;
+$('paperClose').onclick = () => { $('paper').hidden = true; };
+$('paperDot').hidden = !paperUnread();
+setInterval(() => { if ($('paper').hidden) $('paperDot').hidden = !paperUnread(); }, 60000);
