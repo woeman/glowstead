@@ -252,7 +252,7 @@ export function createJunk(scene, T) {
       g.strokeStyle = '#c0c8cc'; g.lineWidth = 8; g.strokeRect(0, 0, w, h);
     });
     const panelMat = M({ map: sol, roughness: 0.18, metalness: 0.6, envMapIntensity: 1.6 });
-    const arr = group(-1, -15.5, 0.15, 0);
+    const arr = group(-17.5, -7, 0.5, 0);
     for (let row = 0; row < 2; row++) {
       for (let k = 0; k < 4; k++) {
         const x = -3.3 + k * 2.2;
@@ -269,7 +269,7 @@ export function createJunk(scene, T) {
   // ---------------- Radio mast: a tall lattice tower with red lights that blink at night ----------------
   const blinkers = [];
   {
-    const mast = group(-4, -21, 0.3, 0);
+    const mast = group(-30, -36, 0.3, 0);
     const steel = M({ color: '#b8b4ac', roughness: 0.5, metalness: 0.7 });
     const HGT = 22;
     const segs = 11;
@@ -301,7 +301,7 @@ export function createJunk(scene, T) {
     for (const y of [HGT + 3.9, HGT * 0.55]) {
       const bulb = add(new THREE.SphereGeometry(0.12, 10, 8), M({ color: '#ff3020', emissive: '#ff2010', emissiveIntensity: 0 }), mast, 0, y, 0, false);
       const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: T.glow, color: '#ff4030', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
-      halo.scale.set(2.2, 2.2, 1);
+      halo.scale.set(1.1, 1.1, 1);
       halo.position.copy(bulb.position);
       mast.add(halo);
       blinkers.push({ bulb, halo, phase: y * 0.1 });
@@ -387,7 +387,7 @@ export function createJunk(scene, T) {
       const on = (ph < 0.08 || (ph > 0.18 && ph < 0.26)) ? 1 : 0;
       const k = on * (0.25 + night * 0.75);
       b.bulb.material.emissiveIntensity = k * 6;
-      b.halo.material.opacity = k * (0.2 + night * 0.8);
+      b.halo.material.opacity = k * (0.15 + night * 0.45);
     }
     // The drone: hops bed to bed, bobbing, faster in a stiff wind. Parks on the caravan roof while the farm sleeps.
     if (dormant) {

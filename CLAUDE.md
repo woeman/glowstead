@@ -49,13 +49,14 @@ Glowstead is a cosy farming game set in the Australian inland long after the end
 - `js/state.js`: save data, the time simulation, and player actions. Pure logic, tested by `tests/sim.test.mjs` (`node tests/sim.test.mjs`).
 - `js/crops.js`: crop definitions.
 - `js/scene3d.js`: puts the 3D farm together: layout, time-of-day light, camera framing, spores and steam, picking.
-- `js/world/`: the pieces. `textures.js` (all textures painted in code), `sky.js`, `ground.js` (terrain, grass, rocks, bushes, gums, mesas), `mabel.js`, `beds.js` (beds and crop models), `homestead.js` (the house), `buildings.js` (tank, windmill, fence, billboard, clutter), `distance.js` (ranges, dunes' far plain, road, telegraph poles, dead trees), `characters.js` (farmer and kelpie), `util.js`.
+- `js/world/`: the pieces. `textures.js` (all textures painted in code), `sky.js`, `ground.js` (terrain, grass, rocks, bushes, gums, mesas), `mabel.js`, `beds.js` (beds and crop models), `homestead.js` (the house), `buildings.js` (tank, windmill, fence, billboard, clutter), `distance.js` (ranges, dunes' far plain, road, telegraph poles, dead trees), `characters.js` (farmer and kelpie), `junk.js` (wasteland props and tech in the background: ute, containers, caravan, bowser, solar array, radio mast, satellite dish, fallen turbine, half-buried bus, and the watering drone), `post.js` (the finishing pass: 4x anti-aliasing, bloom, film grade; steps down to direct rendering on slow devices), `util.js`.
 - `js/main.js`: start-up, HUD, panels, input and the main loop.
 - `sw.js`, `manifest.webmanifest`, `icons/`: install and offline support.
 - `vendor/`: Three.js, OrbitControls, Sky and BufferGeometryUtils (MIT licence).
 - `tools/bundle.mjs`: builds a single-file preview with every module inlined as data: URLs in the import map.
 - `tests/screens.cjs`: Playwright playthrough at phone and desktop sizes (software rendering is slow; the desktop part can take several minutes).
 - `?dev` also exposes `window.__glowCam` (camera, controls, renderer, scene) for test scripts.
-- Speed budget: keep the scene around 600k triangles including the shadow pass, about 350 draw calls (v0.4 sits at 354). Loose static meshes and contact shadows are merged at start-up (`bakeStatic`, `bakeContactShadows` in util.js), so make new static parts plain meshes in the scene or share materials.
+- Speed budget: keep the scene around 800k triangles including the shadow pass, about 430 draw calls including the post passes (v0.5 sits at about 425). Loose static meshes and contact shadows are merged at start-up (`bakeStatic`, `bakeContactShadows`), and each built group is merged by material (`bakeGroup`, or `bakeShallow` for jointed rigs). Anything that moves on its own needs `userData.keep = true` or it gets merged and freezes.
+- UI (v0.5): floating tags over each bed and Mabel (growth ring, time left, Ripe, Plant, dry droplet). Tapping a bed or Mabel glides the camera in and opens its sheet; closing glides back. Harvest and water show bursts and floating text; phones get a short vibration.
 - `?dev` test panel has a weather button that cycles each kind; `__glowCam.setWeather(kind)` does the same from test scripts.
 - Run locally: `python3 -m http.server 8000` in this folder, then open http://localhost:8000.
