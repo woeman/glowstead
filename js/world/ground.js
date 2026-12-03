@@ -16,7 +16,7 @@ export function isClear(x, z, layout) {
   const s = Math.sin(house.ry || 0);
   const lx = dx * c - dz * s;
   const lz = dx * s + dz * c;
-  if (lx > -6.9 && lx < 6.9 && lz > -4 && lz < 7.7) return false;
+  if (lx > -6.9 && lx < 6.9 && lz > -6.6 && lz < 8.2) return false;
   if (Math.hypot(x - tank.x, z - tank.z) < 1.6) return false;
   return true;
 }

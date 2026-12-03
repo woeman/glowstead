@@ -18,6 +18,7 @@ import { weatherAt } from './weather.js';
 import { createPost } from './world/post.js';
 import { createJunk } from './world/junk.js';
 import { createPosters } from './world/posters.js';
+import { createDiner } from './world/diner.js';
 import { heightAt } from './world/ground.js';
 
 const BED_X = [-0.5, 2.0, 4.5];
@@ -35,6 +36,7 @@ const LAYOUT = {
   pole: { x: 17, z: 3 },
   billboard: { x: -14, z: -14, ry: 0.35 },
   hoarding: { x: -6.5, z: -15.5, ry: 0.26 },
+  diner: { x: -2, z: -31, ry: -0.12 },
   sign: { x: -4.9, z: 1.9 },
   shed: { x: -14, z: -4 },
   ruins: [{ x: -32, z: -36, ry: 0.3 }, { x: 26, z: -28, ry: -0.5 }],
@@ -159,6 +161,7 @@ export function createScene(canvas) {
   const people = createCharacters(scene, LAYOUT);
   const junk = createJunk(scene, T);
   const posters = createPosters(scene, LAYOUT, heightAt);
+  const diner = createDiner(scene, T, LAYOUT.diner);
   bakeContactShadows(scene);
   bakeStatic(scene);
   const hitTargets = [...beds.hits, mabel.hit];
@@ -417,6 +420,7 @@ export function createScene(canvas) {
     buildings.update(t, { night, wind });
     people.update(t, { night });
     junk.update(t, { night, wind, dormant });
+    diner.update(t, { night, dust: w.dust });
 
     // Steam from the chimney, drifting with the wind.
     if (!dormant && t - lastPuff > 0.8) {

@@ -1,7 +1,11 @@
-// The homestead: a high-set outback house with a hipped iron roof, a front gable with a bay window,
-// a bullnose verandah wrapping round three sides, iron lace, lattice under the floor and brick chimneys.
+// The homestead: a South Australian colonial cottage that has outlived the world.
+// Honey sandstone laid in rough courses, red-brick quoins and window dressings, a hipped
+// corrugated-iron roof with tall corbelled brick chimneys, a candy-striped bullnose verandah on
+// cast-iron posts with lace, a panelled front door with a fanlight and sash windows either side.
+// Weathered and patched: a rusty sheet here, a boarded pane there, solar panels bolted on,
+// wisteria taking over one end of the verandah and roses that refused to give up.
 import * as THREE from 'three';
-import { rng, canvasTex, corrugatedSheet, contactShadow } from './util.js';
+import { rng, canvasTex, contactShadow } from './util.js';
 import { heightAt } from './ground.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -19,7 +23,7 @@ function mesh(geo, mat, parent, x = 0, y = 0, z = 0, cast = true) {
   return m;
 }
 
-// A curved "bullnose" verandah roof: starts nearly flat at the wall, rolls down over the posts.
+// A curved "bullnose" verandah roof: nearly flat at the wall, rolling down over the posts.
 // Built with real corrugations. Runs along x, curving out towards +z.
 function bullnose(length, depth, drop, pitch = 0.076) {
   const ridges = Math.round(length / pitch);
@@ -32,7 +36,6 @@ function bullnose(length, depth, drop, pitch = 0.076) {
     const th = (j / nv) * Math.PI / 2;
     const out = depth * Math.sin(th);
     const y = -drop * (1 - Math.cos(th));
-    // Outward normal of the curve, for pushing the corrugations.
     const nz = Math.sin(th) * drop;
     const ny = Math.cos(th) * depth;
     const nl = Math.hypot(nz, ny);
@@ -40,7 +43,7 @@ function bullnose(length, depth, drop, pitch = 0.076) {
       const x = -length / 2 + (i / nu) * length;
       const c = Math.sin((x / pitch) * Math.PI * 2) * 0.018;
       pos.push(x, y + (ny / nl) * c, out + (nz / nl) * c);
-      uv.push((i / nu) * length / 2, (j / nv) * 1.2);
+      uv.push((i / nu) * length, j / nv);
     }
   }
   for (let j = 0; j < nv; j++) {
@@ -58,6 +61,14 @@ function bullnose(length, depth, drop, pitch = 0.076) {
   return g;
 }
 
+// Paint a colour map and a matching bump map from the same random layout.
+function paintPair(w, h, seed, draw) {
+  const col = canvasTex(w, h, (g) => draw(g, rng(seed), false));
+  const bump = canvasTex(w, h, (g) => draw(g, rng(seed), true), { srgb: false });
+  for (const t of [col, bump]) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return { map: col, bump };
+}
+
 export function createHomestead(scene, T, at) {
   const R = rng(808);
   const house = new THREE.Group();
@@ -65,74 +76,196 @@ export function createHomestead(scene, T, at) {
   house.rotation.y = at.ry;
   scene.add(house);
 
-  // ---- Textures painted here: iron lace, lattice, brick, corrugation bump ----
-  const lace = canvasTex(256, 128, (g, w, h) => {
-    g.clearRect(0, 0, w, h);
-    g.strokeStyle = '#f2ead8';
-    g.fillStyle = '#f2ead8';
-    g.lineWidth = 5;
-    g.strokeRect(3, 3, w - 6, h - 6);
-    g.lineWidth = 3;
-    for (let k = 0; k < 4; k++) {
-      const cx = w * (k + 0.5) / 4;
-      g.beginPath(); g.arc(cx, h * 0.55, 20, 0, Math.PI * 2); g.stroke();
-      g.beginPath(); g.arc(cx, h * 0.55, 7, 0, Math.PI * 2); g.fill();
-      for (let p = 0; p < 4; p++) {
-        const a = (p / 4) * Math.PI * 2 + Math.PI / 4;
-        g.beginPath(); g.ellipse(cx + Math.cos(a) * 30, h * 0.55 + Math.sin(a) * 30, 10, 5, a, 0, Math.PI * 2); g.stroke();
+  // ---------------- Textures ----------------
+  // Sandstone: rough rectangular courses of honey, ochre and cream stone with deep lime pointing,
+  // darker at the base where the red dust splashes up.
+  const stone = paintPair(512, 512, 31, (g, r, bump) => {
+    g.fillStyle = bump ? '#202020' : '#8a7458';
+    g.fillRect(0, 0, 512, 512);
+    let y = 0;
+    while (y < 512) {
+      const ch = 30 + r() * 26;
+      let x = -r() * 60;
+      while (x < 512) {
+        const cw = 44 + r() * 70;
+        const k = r();
+        if (bump) {
+          const v = 150 + r() * 90;
+          g.fillStyle = `rgb(${v},${v},${v})`;
+        } else {
+          const base = k < 0.5 ? [192, 156, 108] : k < 0.8 ? [178, 136, 90] : [204, 176, 132];
+          const j = (r() - 0.5) * 18;
+          g.fillStyle = `rgb(${base[0] + j},${base[1] + j},${base[2] + j * 0.8})`;
+        }
+        // Each stone slightly rounded and uneven.
+        g.beginPath();
+        const ix = x + 3 + r() * 2;
+        const iy = y + 3 + r() * 2;
+        const iw = cw - 6 - r() * 3;
+        const ih = ch - 6 - r() * 3;
+        const rr = 4 + r() * 6;
+        g.moveTo(ix + rr, iy);
+        g.lineTo(ix + iw - rr, iy + (r() - 0.5) * 2);
+        g.quadraticCurveTo(ix + iw, iy, ix + iw, iy + rr);
+        g.lineTo(ix + iw + (r() - 0.5) * 2, iy + ih - rr);
+        g.quadraticCurveTo(ix + iw, iy + ih, ix + iw - rr, iy + ih);
+        g.lineTo(ix + rr, iy + ih + (r() - 0.5) * 2);
+        g.quadraticCurveTo(ix, iy + ih, ix, iy + ih - rr);
+        g.lineTo(ix + (r() - 0.5) * 2, iy + rr);
+        g.quadraticCurveTo(ix, iy, ix + rr, iy);
+        g.fill();
+        // Tooling marks and pitting.
+        for (let p = 0; p < 18; p++) {
+          const v = bump ? 90 + r() * 80 : 0;
+          g.fillStyle = bump ? `rgba(${v},${v},${v},0.5)` : `rgba(${80 + r() * 60},${60 + r() * 40},${30 + r() * 30},${0.12 + r() * 0.14})`;
+          g.fillRect(ix + r() * iw, iy + r() * ih, 1 + r() * 3, 1 + r() * 3);
+        }
+        x += cw;
+      }
+      y += ch;
+    }
+    if (!bump) {
+      // Lichen and old whitewash ghosts.
+      for (let i = 0; i < 40; i++) {
+        g.fillStyle = r() < 0.5 ? `rgba(160,150,110,${0.1 + r() * 0.12})` : `rgba(240,230,210,${0.06 + r() * 0.1})`;
+        g.beginPath();
+        g.arc(r() * 512, r() * 512, 4 + r() * 18, 0, Math.PI * 2);
+        g.fill();
       }
     }
-    g.lineWidth = 2;
-    for (let x = 0; x < w; x += 16) { g.beginPath(); g.moveTo(x, 10); g.quadraticCurveTo(x + 8, 24, x + 16, 10); g.stroke(); }
   });
-  lace.wrapS = THREE.RepeatWrapping;
-  const lattice = canvasTex(128, 128, (g, w) => {
-    g.clearRect(0, 0, w, w);
-    g.strokeStyle = '#d8ccb0';
-    g.lineWidth = 7;
-    for (let k = -w; k < w * 2; k += 32) {
-      g.beginPath(); g.moveTo(k, 0); g.lineTo(k + w, w); g.stroke();
-      g.beginPath(); g.moveTo(k + w, 0); g.lineTo(k, w); g.stroke();
-    }
-  });
-  lattice.wrapS = lattice.wrapT = THREE.RepeatWrapping;
-  const brick = canvasTex(256, 256, (g, w, h) => {
-    g.fillStyle = '#9a8070';
-    g.fillRect(0, 0, w, h);
+  stone.map.anisotropy = 8;
+
+  // Red brick for the quoins, dressings and chimneys: soft old reds, some burnt nearly purple.
+  const brick = paintPair(256, 256, 77, (g, r, bump) => {
+    g.fillStyle = bump ? '#303030' : '#c8b8a0';
+    g.fillRect(0, 0, 256, 256);
     const bh = 16;
-    for (let y = 0, row = 0; y < h; y += bh, row++) {
-      for (let x = (row % 2) * -24; x < w; x += 48) {
-        const r = 150 + R() * 40;
-        g.fillStyle = `rgb(${r},${r * 0.45 + R() * 15},${r * 0.32})`;
+    for (let y = 0, row = 0; y < 256; y += bh, row++) {
+      for (let x = (row % 2) * -24; x < 256; x += 48) {
+        if (bump) {
+          const v = 170 + r() * 70;
+          g.fillStyle = `rgb(${v},${v},${v})`;
+        } else {
+          const rr = 150 + r() * 50;
+          const burnt = r() < 0.15;
+          g.fillStyle = burnt ? `rgb(${rr * 0.6},${rr * 0.28},${rr * 0.28})` : `rgb(${rr},${rr * 0.42 + r() * 14},${rr * 0.3})`;
+        }
         g.fillRect(x + 2, y + 2, 44, bh - 3);
       }
     }
   });
-  brick.wrapS = brick.wrapT = THREE.RepeatWrapping;
-  const balTex = canvasTex(256, 128, (g, w, h) => {
-    g.clearRect(0, 0, w, h);
-    g.fillStyle = '#e8dcc0';
-    g.fillRect(0, 0, w, 12);
-    g.fillRect(0, h - 10, w, 10);
-    for (let x = 6; x < w; x += 18) g.fillRect(x, 12, 7, h - 22);
-  });
-  balTex.wrapS = THREE.RepeatWrapping;
 
-  // ---- Materials ----
-  const board = new THREE.MeshStandardMaterial({ map: T.weatherboard.map, bumpMap: T.weatherboard.bump, bumpScale: 2.5, roughness: 0.88, color: '#f4ecdc' });
-  const trim = new THREE.MeshStandardMaterial({ color: '#3f7468', roughness: 0.7 });
-  const cream = new THREE.MeshStandardMaterial({ color: '#ece2cc', roughness: 0.75 });
-  const ironMat = new THREE.MeshStandardMaterial({ map: T.iron.map, bumpMap: T.iron.bump, bumpScale: 1, roughness: 0.55, metalness: 0.6, side: THREE.DoubleSide });
-  const redIron = new THREE.MeshStandardMaterial({ map: T.iron.map, bumpMap: T.iron.bump, bumpScale: 1, color: '#b8685a', roughness: 0.65, metalness: 0.45, side: THREE.DoubleSide });
-  const timber = new THREE.MeshStandardMaterial({ map: T.oldWood.map, bumpMap: T.oldWood.bump, bumpScale: 2, color: '#c8b8a0', roughness: 0.95 });
-  const darkTimber = new THREE.MeshStandardMaterial({ map: T.oldWood.map, bumpMap: T.oldWood.bump, bumpScale: 2, color: '#7a6450', roughness: 0.95 });
-  const brickMat = new THREE.MeshStandardMaterial({ map: brick, roughness: 0.9 });
-  const pots = new THREE.MeshStandardMaterial({ color: '#b0603e', roughness: 0.8 });
-  const laceMat = new THREE.MeshStandardMaterial({ map: lace, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.6, metalness: 0.3 });
-  const latticeMat = new THREE.MeshStandardMaterial({ map: lattice, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.9 });
-  const balMat = new THREE.MeshStandardMaterial({ map: balTex, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.8 });
-  const winMat = new THREE.MeshStandardMaterial({ color: '#1a1a1e', emissive: '#ffb860', emissiveIntensity: 0, roughness: 0.06, metalness: 0.2, envMapIntensity: 1.8 });
+  // Cast-iron lace frieze: scrolls, roundels and a scalloped fringe.
+  const lace = canvasTex(256, 128, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    g.strokeStyle = '#e8e2d2';
+    g.fillStyle = '#e8e2d2';
+    g.lineWidth = 6;
+    g.beginPath(); g.moveTo(0, 5); g.lineTo(w, 5); g.moveTo(0, h - 22); g.lineTo(w, h - 22); g.stroke();
+    g.lineWidth = 3.5;
+    for (let k = 0; k < 2; k++) {
+      const cx = w * (k + 0.5) / 2;
+      const cy = (h - 22) / 2 + 3;
+      g.beginPath(); g.arc(cx, cy, 16, 0, Math.PI * 2); g.stroke();
+      g.beginPath(); g.arc(cx, cy, 5, 0, Math.PI * 2); g.fill();
+      for (const s of [-1, 1]) {
+        // Scrolls out from the roundel.
+        g.beginPath();
+        g.moveTo(cx + s * 16, cy);
+        g.bezierCurveTo(cx + s * 36, cy - 30, cx + s * 58, cy + 22, cx + s * 40, cy + 14);
+        g.stroke();
+        g.beginPath();
+        g.moveTo(cx + s * 12, cy - 12);
+        g.bezierCurveTo(cx + s * 24, cy - 32, cx + s * 50, cy - 30, cx + s * 60, cy - 20);
+        g.stroke();
+        g.beginPath(); g.arc(cx + s * 40, cy + 9, 5, 0, Math.PI * 2); g.stroke();
+      }
+    }
+    // Scalloped drops along the bottom.
+    for (let x = 0; x < w; x += 16) {
+      g.beginPath(); g.moveTo(x, h - 22); g.quadraticCurveTo(x + 8, h - 2, x + 16, h - 22); g.stroke();
+      g.beginPath(); g.arc(x + 8, h - 8, 2.5, 0, Math.PI * 2); g.fill();
+    }
+  });
+  lace.wrapS = THREE.RepeatWrapping;
+  // A lace corner bracket for the top of each post.
+  const bracketTex = canvasTex(128, 128, (g, w) => {
+    g.clearRect(0, 0, w, w);
+    g.strokeStyle = '#e8e2d2';
+    g.lineWidth = 5;
+    g.beginPath(); g.moveTo(4, 4); g.lineTo(w - 4, 4); g.moveTo(4, 4); g.lineTo(4, w - 4); g.stroke();
+    g.lineWidth = 3.5;
+    g.beginPath(); g.moveTo(w - 6, 6); g.quadraticCurveTo(10, 10, 6, w - 6); g.stroke();
+    g.beginPath(); g.arc(34, 34, 12, 0, Math.PI * 2); g.stroke();
+    g.beginPath(); g.moveTo(46, 30); g.bezierCurveTo(70, 18, 90, 28, 96, 12); g.stroke();
+    g.beginPath(); g.moveTo(30, 46); g.bezierCurveTo(18, 70, 28, 90, 12, 96); g.stroke();
+  });
+  // Candy-striped verandah iron: red and cream bands down the curve.
+  const stripes = canvasTex(256, 16, (g, w, h) => {
+    for (let x = 0; x < w; x += 64) {
+      g.fillStyle = '#b84a3a'; g.fillRect(x, 0, 32, h);
+      g.fillStyle = '#e6dcc4'; g.fillRect(x + 32, 0, 32, h);
+    }
+    // Age: rust freckles.
+    for (let i = 0; i < 300; i++) { g.fillStyle = `rgba(110,50,25,${Math.random() * 0.35})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 1); }
+  });
+  stripes.wrapS = stripes.wrapT = THREE.RepeatWrapping;
+  // The front door: four panels, deep heritage green, worn at the handle.
+  const doorTex = canvasTex(128, 256, (g, w, h) => {
+    g.fillStyle = '#2f4a3a';
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#1a2a20';
+    g.lineWidth = 4;
+    for (const [x, y, ww, hh] of [[14, 14, 44, 100], [70, 14, 44, 100], [14, 130, 44, 110], [70, 130, 44, 110]]) {
+      g.strokeRect(x, y, ww, hh);
+      g.strokeStyle = 'rgba(255,255,255,0.12)';
+      g.strokeRect(x + 4, y + 4, ww - 8, hh - 8);
+      g.strokeStyle = '#1a2a20';
+    }
+    for (let i = 0; i < 200; i++) { g.fillStyle = `rgba(200,180,140,${Math.random() * 0.2})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 1 + Math.random() * 4); }
+    g.fillStyle = '#c8a050';
+    g.beginPath(); g.arc(104, 134, 5, 0, Math.PI * 2); g.fill();
+  });
+  // A sash window: two sashes of four panes, one pane boarded over.
+  const sashTex = (boarded) => canvasTex(128, 192, (g, w, h) => {
+    g.fillStyle = '#e8e0cc';
+    g.fillRect(0, 0, w, h);
+    const panes = [[10, 10], [66, 10], [10, 52], [66, 52], [10, 102], [66, 102], [10, 144], [66, 144]];
+    panes.forEach(([x, y], k) => {
+      g.fillStyle = '#20242a';
+      g.fillRect(x, y, 52, 38);
+      if (boarded && k === 5) {
+        g.fillStyle = '#8a6a48';
+        for (let b = 0; b < 3; b++) g.fillRect(x - 2, y + 2 + b * 12, 56, 10);
+      }
+    });
+    g.fillStyle = '#d0c6b0';
+    g.fillRect(0, 92, w, 8);
+  });
+  const sashGlow = canvasTex(128, 192, (g, w, h) => {
+    g.fillStyle = '#000';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = '#fff';
+    for (const [x, y] of [[10, 10], [66, 10], [10, 52], [66, 52], [10, 102], [66, 102], [10, 144], [66, 144]]) g.fillRect(x, y, 52, 38);
+  });
+
+  // ---------------- Materials ----------------
+  const stoneMat = new THREE.MeshStandardMaterial({ map: stone.map, bumpMap: stone.bump, bumpScale: 3, roughness: 0.92 });
+  const brickMat = new THREE.MeshStandardMaterial({ map: brick.map, bumpMap: brick.bump, bumpScale: 2, roughness: 0.9 });
+  const ironTrim = new THREE.MeshStandardMaterial({ color: '#2e4a40', roughness: 0.55, metalness: 0.5 });
+  const cream = new THREE.MeshStandardMaterial({ color: '#e6dcc4', roughness: 0.75 });
+  const timber = new THREE.MeshStandardMaterial({ map: T.oldWood.map, bumpMap: T.oldWood.bump, bumpScale: 2, color: '#b8a488', roughness: 0.95 });
+  const slate = new THREE.MeshStandardMaterial({ color: '#a8988a', roughness: 0.85, map: T.concrete.map });
+  const laceMat = new THREE.MeshStandardMaterial({ map: lace, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.5, metalness: 0.4 });
+  const bracketMat = new THREE.MeshStandardMaterial({ map: bracketTex, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.5, metalness: 0.4 });
+  const stripeMat = new THREE.MeshStandardMaterial({ map: stripes, roughness: 0.55, metalness: 0.35, side: THREE.DoubleSide });
+  const doorMat = new THREE.MeshStandardMaterial({ map: doorTex, roughness: 0.7 });
+  const winMat = new THREE.MeshStandardMaterial({ map: sashTex(false), emissiveMap: sashGlow, emissive: '#ffb860', emissiveIntensity: 0, roughness: 0.25, metalness: 0.1 });
+  const winMat2 = new THREE.MeshStandardMaterial({ map: sashTex(true), emissiveMap: sashGlow, emissive: '#ffb860', emissiveIntensity: 0, roughness: 0.25, metalness: 0.1 });
+  const fanMat = new THREE.MeshStandardMaterial({ color: '#20242a', emissive: '#ffb860', emissiveIntensity: 0, roughness: 0.1 });
   const darkMetal = new THREE.MeshStandardMaterial({ color: '#3a3836', roughness: 0.6, metalness: 0.7 });
+  const rustSheet = new THREE.MeshStandardMaterial({ map: T.iron.map, color: '#a8583a', roughness: 0.8, metalness: 0.35, side: THREE.DoubleSide });
   const solarTex = canvasTex(256, 384, (g, w, h) => {
     g.fillStyle = '#1a2436';
     g.fillRect(0, 0, w, h);
@@ -144,77 +277,117 @@ export function createHomestead(scene, T, at) {
     g.lineWidth = 8;
     g.strokeRect(0, 0, w, h);
   });
-  const solarMat = new THREE.MeshStandardMaterial({ map: solarTex, roughness: 0.2, metalness: 0.6, envMapIntensity: 1.4 });
+  const solarMat = new THREE.MeshStandardMaterial({ map: solarTex, roughness: 0.2, metalness: 0.6 });
 
-  // ---- Dimensions ----
-  const W = 8.4;
-  const D = 7.0;
-  const FLOOR = 1.0;
-  const WALL_H = 3.0;
+  // ---------------- Dimensions ----------------
+  const W = 10.0; // front, along x
+  const D = 7.2; // depth, along z
+  const FLOOR = 0.38; // a low stone plinth, as these cottages sit
+  const WALL_H = 3.5;
   const TOP = FLOOR + WALL_H;
-  const VD = 2.4; // verandah depth
-  const pitch = 0.6;
-  const over = 0.35;
-  contactShadow(house, 0, 0.8, W / 2 + VD + 1, D / 2 + VD + 1, 0.5);
+  const T_WALL = 0.42; // thick stone walls
+  const VD = 2.3; // verandah depth
+  const pitch = 0.62;
+  const over = 0.3;
+  const FZ = D / 2 + VD;
+  contactShadow(house, 0, 0.6, W / 2 + 1.6, D / 2 + VD + 0.8, 0.5);
 
-  // ---- High stumps, bearers and a lattice skirt round the verandah edge ----
-  for (let ix = 0; ix < 5; ix++) for (let iz = 0; iz < 4; iz++) {
-    mesh(new THREE.BoxGeometry(0.16, FLOOR, 0.16), darkTimber, house, -W / 2 + 0.2 + ix * ((W - 0.4) / 4), FLOOR / 2, -D / 2 + 0.2 + iz * ((D - 0.4) / 3));
-  }
-  mesh(uvScale(new THREE.BoxGeometry(W + 2 * VD, 0.1, D + VD), 4, 3), timber, house, 0, FLOOR - 0.05, VD / 2);
-  // Skirting: front and both sides of the verandah, with a gap for the stairs.
-  const skirtH = FLOOR - 0.12;
-  const sk = (w, x, z, ry) => {
-    const s = mesh(uvScale(new THREE.PlaneGeometry(w, skirtH), w * 2, skirtH * 2), latticeMat, house, x, skirtH / 2, z, false);
-    s.rotation.y = ry;
-  };
-  const FZ = D / 2 + VD; // front edge of the verandah
-  const SX = W / 2 + VD; // side edge
-  sk(SX - 1.1, -SX / 2 - 0.55, FZ, 0);
-  sk(SX - 2.3, SX / 2 + 1.15, FZ, 0);
-  sk(D + VD, -SX, VD / 2, Math.PI / 2);
-  sk(D + VD, SX, VD / 2, Math.PI / 2);
-
-  // ---- Walls ----
-  const wall = (w, h, x, y, z, ry) => {
-    const m = mesh(uvScale(new THREE.BoxGeometry(w, h, 0.12), w / 2.4, h / 2.4), board, house, x, y, z);
+  // ---------------- Plinth and walls ----------------
+  mesh(uvScale(new THREE.BoxGeometry(W + 0.2, FLOOR, D + 0.2), 3, 0.4), stoneMat, house, 0, FLOOR / 2, 0);
+  const wall = (w, x, z, ry) => {
+    const m = mesh(uvScale(new THREE.BoxGeometry(w, WALL_H, T_WALL), w / 2.6, WALL_H / 2.6), stoneMat, house, x, FLOOR + WALL_H / 2, z);
     m.rotation.y = ry;
     return m;
   };
-  wall(W, WALL_H, 0, FLOOR + WALL_H / 2, D / 2, 0);
-  wall(W, WALL_H, 0, FLOOR + WALL_H / 2, -D / 2, 0);
-  wall(D, WALL_H, W / 2, FLOOR + WALL_H / 2, 0, Math.PI / 2);
-  wall(D, WALL_H, -W / 2, FLOOR + WALL_H / 2, 0, Math.PI / 2);
-  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) mesh(new THREE.BoxGeometry(0.14, WALL_H, 0.14), trim, house, x * (W / 2 + 0.02), FLOOR + WALL_H / 2, z * (D / 2 + 0.02));
+  wall(W, 0, D / 2 - T_WALL / 2, 0);
+  wall(W, 0, -D / 2 + T_WALL / 2, 0);
+  wall(D, W / 2 - T_WALL / 2, 0, Math.PI / 2);
+  wall(D, -W / 2 + T_WALL / 2, 0, Math.PI / 2);
 
-  // ---- The hipped main roof, with a corrugation pattern and gutters ----
+  // Red-brick quoins: alternating long and short blocks up every corner.
+  const QH = 0.24;
+  for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
+    for (let k = 0; k * QH < WALL_H - 0.05; k++) {
+      const long = k % 2 === 0;
+      const y = FLOOR + k * QH + QH / 2;
+      // Face on the front/back wall.
+      mesh(uvScale(new THREE.BoxGeometry(long ? 0.62 : 0.36, QH - 0.03, 0.06), 0.3, 0.12), brickMat, house, sx * (W / 2 - (long ? 0.31 : 0.18)), y, sz * (D / 2 + 0.02), false);
+      // Face on the side wall.
+      const q = mesh(uvScale(new THREE.BoxGeometry(long ? 0.36 : 0.62, QH - 0.03, 0.06), 0.3, 0.12), brickMat, house, sx * (W / 2 + 0.02), y, sz * (D / 2 - (long ? 0.18 : 0.31)), false);
+      q.rotation.y = Math.PI / 2;
+    }
+  }
+  // A brick string course under the eaves.
+  for (const [len, x, z, ry] of [[W + 0.06, 0, D / 2 + 0.02, 0], [W + 0.06, 0, -D / 2 - 0.02, 0], [D + 0.06, W / 2 + 0.02, 0, Math.PI / 2], [D + 0.06, -W / 2 - 0.02, 0, Math.PI / 2]]) {
+    const sc = mesh(uvScale(new THREE.BoxGeometry(len, 0.18, 0.08), len / 1.5, 0.1), brickMat, house, x, TOP - 0.12, z, false);
+    sc.rotation.y = ry;
+  }
+
+  // ---------------- Front: central door, a sash window either side ----------------
+  const fz = D / 2 + 0.03;
+  // Door with sidelights and a fanlight, all in a brick surround.
+  const DW = 1.05;
+  const DH = 2.1;
+  mesh(uvScale(new THREE.BoxGeometry(DW + 1.3, DH + 0.95, 0.08), 0.8, 1.2), brickMat, house, 0, FLOOR + (DH + 0.95) / 2, fz - 0.01, false);
+  mesh(new THREE.BoxGeometry(DW + 1.0, DH + 0.7, 0.06), cream, house, 0, FLOOR + (DH + 0.7) / 2, fz + 0.03, false);
+  mesh(new THREE.PlaneGeometry(DW, DH), doorMat, house, 0, FLOOR + DH / 2, fz + 0.07, false);
+  for (const s of [-1, 1]) mesh(new THREE.PlaneGeometry(0.3, DH - 0.3), fanMat, house, s * (DW / 2 + 0.2), FLOOR + DH / 2 + 0.1, fz + 0.07, false);
+  const fan = mesh(new THREE.CircleGeometry(DW / 2 + 0.3, 20, 0, Math.PI), fanMat, house, 0, FLOOR + DH + 0.02, fz + 0.07, false);
+  fan.scale.y = 0.55;
+  // Fanlight glazing bars, like sun rays.
+  for (let k = 1; k < 6; k++) {
+    const a = (k / 6) * Math.PI;
+    const bar = mesh(new THREE.BoxGeometry(0.025, 0.4, 0.02), cream, house, Math.cos(a) * 0.38, FLOOR + DH + 0.02 + Math.sin(a) * 0.2, fz + 0.09, false);
+    bar.rotation.z = a - Math.PI / 2;
+  }
+  // A worn stone step and a bootscraper.
+  mesh(uvScale(new THREE.BoxGeometry(DW + 0.8, 0.16, 0.5), 0.6, 0.1), stoneMat, house, 0, FLOOR - 0.08, fz + 0.25);
+
+  const sash = (x, z, ry, mat) => {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    g.rotation.y = ry;
+    house.add(g);
+    const ww = 1.25;
+    const wh = 1.6;
+    const wy = FLOOR + 0.85 + wh / 2;
+    // Brick dressings round the opening, with a flat arch of headers above.
+    mesh(uvScale(new THREE.BoxGeometry(ww + 0.5, wh + 0.55, 0.06), 0.6, 1), brickMat, g, 0, wy + 0.05, 0, false);
+    mesh(new THREE.BoxGeometry(ww + 0.1, wh + 0.1, 0.05), cream, g, 0, wy, 0.03, false);
+    mesh(new THREE.PlaneGeometry(ww, wh), mat, g, 0, wy, 0.06, false);
+    // A sandstone sill and a window box of geraniums.
+    mesh(new THREE.BoxGeometry(ww + 0.35, 0.09, 0.22), stoneMat, g, 0, wy - wh / 2 - 0.08, 0.1);
+    mesh(new THREE.BoxGeometry(ww, 0.2, 0.22), timber, g, 0, wy - wh / 2 - 0.25, 0.14);
+    for (let k = 0; k < 7; k++) mesh(new THREE.SphereGeometry(0.07 + R() * 0.04, 6, 5), k % 2 ? leafMat : geranium, g, -ww / 2 + 0.1 + k * (ww - 0.2) / 6, wy - wh / 2 - 0.1, 0.16 + R() * 0.04, false);
+    return g;
+  };
+  const leafMat = new THREE.MeshStandardMaterial({ color: '#4a6a30', roughness: 0.85 });
+  const geranium = new THREE.MeshStandardMaterial({ color: '#d0403a', roughness: 0.7, emissive: '#400808', emissiveIntensity: 0.2 });
+  sash(-2.6, fz, 0, winMat);
+  sash(2.6, fz, 0, winMat2);
+  // Side windows.
+  sash(W / 2 + 0.03, -0.6, Math.PI / 2, winMat);
+  sash(-W / 2 - 0.03, 0.6, -Math.PI / 2, winMat);
+
+  // ---------------- The hipped roof ----------------
   const hw = W / 2 + over;
   const hd = D / 2 + over;
-  const rise = Math.min(hw, hd) * Math.tan(pitch);
+  const rise = hd * Math.tan(pitch);
   const ridgeHalf = Math.max(0.01, hw - hd);
-  const eaveY = TOP - over * Math.tan(pitch);
+  const eaveY = TOP;
   const apexY = eaveY + rise;
   const roofGeo = new THREE.BufferGeometry();
   const rv = [
-    // front trapezoid
     -hw, eaveY, hd, hw, eaveY, hd, ridgeHalf, apexY, 0, -hw, eaveY, hd, ridgeHalf, apexY, 0, -ridgeHalf, apexY, 0,
-    // back trapezoid
     hw, eaveY, -hd, -hw, eaveY, -hd, -ridgeHalf, apexY, 0, hw, eaveY, -hd, -ridgeHalf, apexY, 0, ridgeHalf, apexY, 0,
-    // right hip
     hw, eaveY, hd, hw, eaveY, -hd, ridgeHalf, apexY, 0,
-    // left hip
     -hw, eaveY, -hd, -hw, eaveY, hd, -ridgeHalf, apexY, 0,
   ];
   roofGeo.setAttribute('position', new THREE.Float32BufferAttribute(rv, 3));
-  // UVs: u along the eave (so corrugations run down the slope), v up the slope.
   const ruv = [];
   for (let i = 0; i < rv.length; i += 3) {
-    const x = rv[i];
-    const y = rv[i + 1];
-    const z = rv[i + 2];
     const tri = Math.floor(i / 9);
-    const along = tri < 4 ? x : z;
-    ruv.push(along * 6.6, (y - eaveY) * 0.6);
+    ruv.push((tri < 4 ? rv[i] : rv[i + 2]) * 6.6, (rv[i + 1] - eaveY) * 0.6);
   }
   roofGeo.setAttribute('uv', new THREE.Float32BufferAttribute(ruv, 2));
   roofGeo.computeVertexNormals();
@@ -224,221 +397,178 @@ export function createHomestead(scene, T, at) {
     g.fillStyle = gr; g.fillRect(0, 0, w, h);
   }, { srgb: false });
   corr.wrapS = corr.wrapT = THREE.RepeatWrapping;
-  const roofMat = new THREE.MeshStandardMaterial({ map: T.iron.map, bumpMap: corr, bumpScale: 6, roughness: 0.5, metalness: 0.65, side: THREE.DoubleSide, color: '#d8dcd8' });
+  // Galvanised iron gone soft grey and streaky with age.
+  const roofMat = new THREE.MeshStandardMaterial({ map: T.iron.map, bumpMap: corr, bumpScale: 6, roughness: 0.6, metalness: 0.55, side: THREE.DoubleSide, color: '#c4c6c0' });
   mesh(roofGeo, roofMat, house);
-  // Ridge and hip capping.
-  const capMat = new THREE.MeshStandardMaterial({ color: '#9aa09c', roughness: 0.5, metalness: 0.6 });
-  const capLine = (a, b) => {
+  const capMat = new THREE.MeshStandardMaterial({ color: '#8a908c', roughness: 0.55, metalness: 0.6 });
+  const capLine = (a, b, r = 0.07) => {
     const d = new THREE.Vector3().subVectors(b, a);
-    const m = mesh(new THREE.CylinderGeometry(0.07, 0.07, d.length(), 8), capMat, house);
+    const m = mesh(new THREE.CylinderGeometry(r, r, d.length(), 8), capMat, house);
     m.position.copy(a).addScaledVector(d, 0.5);
     m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
   };
   capLine(new THREE.Vector3(-ridgeHalf, apexY + 0.03, 0), new THREE.Vector3(ridgeHalf, apexY + 0.03, 0));
   for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) capLine(new THREE.Vector3(sx * ridgeHalf, apexY + 0.03, 0), new THREE.Vector3(sx * hw, eaveY + 0.03, sz * hd));
-  // Gutters on all four sides.
+  // Finials at each end of the ridge.
+  for (const s of [-1, 1]) {
+    mesh(new THREE.CylinderGeometry(0.02, 0.06, 0.5, 8), ironTrim, house, s * ridgeHalf, apexY + 0.3, 0);
+    mesh(new THREE.SphereGeometry(0.07, 10, 8), ironTrim, house, s * ridgeHalf, apexY + 0.58, 0);
+  }
+  // Ogee gutters and timber fascia on all four sides.
   for (const [len, x, z, ry] of [[W + 2 * over, 0, hd, 0], [W + 2 * over, 0, -hd, 0], [D + 2 * over, hw, 0, Math.PI / 2], [D + 2 * over, -hw, 0, Math.PI / 2]]) {
-    const gu = mesh(new THREE.BoxGeometry(len, 0.12, 0.12), trim, house, x, eaveY - 0.04, z);
+    const gu = mesh(new THREE.BoxGeometry(len, 0.14, 0.14), ironTrim, house, x, eaveY - 0.05, z);
     gu.rotation.y = ry;
   }
-  // Rust-red patch sheets and a whirlybird vent.
-  const whirly = mesh(new THREE.SphereGeometry(0.22, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), capMat, house, 0.4, apexY + 0.15, 0);
-  whirly.scale.y = 1.2;
-  mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.2, 12), capMat, house, 0.4, apexY + 0.06, 0);
-
-  // Solar panels on the right slope, facing the morning camera.
-  const slopeN = new THREE.Vector3(Math.sin(pitch), Math.cos(pitch), 0);
-  for (const dz of [-1.6, 0, 1.6]) {
-    const p = mesh(new THREE.BoxGeometry(1.0, 0.05, 1.5), solarMat, house, hw - 1.4, eaveY + 1.0 * Math.tan(pitch) + 0.12, dz);
-    p.rotation.z = -pitch;
-    void slopeN;
+  // Rusty patch sheets where the old ones blew off.
+  for (const [x, f, w, h] of [[-2.4, 0.3, 1.1, 1.3], [3.0, 0.55, 0.9, 1.1]]) {
+    const p = mesh(new THREE.PlaneGeometry(w, h), rustSheet, house, x, eaveY + f * rise + 0.03, hd * (1 - f) + 0.02, false);
+    p.rotation.x = -(Math.PI / 2 - pitch);
+  }
+  // Solar panels bolted to the back slope's right end, facing the afternoon.
+  for (const dx of [2.2, 3.3]) {
+    const p = mesh(new THREE.BoxGeometry(1.0, 0.05, 1.5), solarMat, house, dx, eaveY + 1.1 * Math.tan(pitch) + 0.08, -hd + 1.1);
+    p.rotation.x = -pitch;
   }
 
-  // ---- Two brick chimneys with chimney pots ----
-  for (const [x, z] of [[-W / 2 + 1.6, -0.9], [W / 2 - 2.6, 1.3]]) {
-    const h = apexY + 0.9 - FLOOR;
-    mesh(uvScale(new THREE.BoxGeometry(0.7, h, 0.55), 1.2, h / 1.2), brickMat, house, x, FLOOR + h / 2, z);
-    mesh(new THREE.BoxGeometry(0.86, 0.12, 0.7), brickMat, house, x, FLOOR + h + 0.04, z);
-    mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.35, 10), pots, house, x - 0.14, FLOOR + h + 0.27, z);
-    mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.3, 10), pots, house, x + 0.16, FLOOR + h + 0.25, z);
-  }
-
-  // ---- Front gable bay with a bay window, pushing out into the verandah ----
-  const BW = 3.4;
-  const BP = 1.3; // how far it projects
-  const bx = -1.6;
-  const bay = new THREE.Group();
-  bay.position.set(bx, 0, D / 2);
-  house.add(bay);
-  wall(0.12, WALL_H, 0, 0, 0, 0).visible = false;
-  for (const s of [-1, 1]) {
-    const m = mesh(uvScale(new THREE.BoxGeometry(BP, WALL_H, 0.12), BP / 2.4, WALL_H / 2.4), board, bay, s * (BW / 2), FLOOR + WALL_H / 2, BP / 2);
-    m.rotation.y = Math.PI / 2;
-  }
-  // The bay window: three angled panes of glass, the middle facing out.
-  const bwH = 1.7;
-  const panes = [[-0.95, 0.6, 0.55], [0, 0.95, 0], [0.95, 0.6, -0.55]];
-  for (const [x, z, ry] of panes) {
-    const g = new THREE.Group();
-    g.position.set(x, FLOOR + 1.0 + bwH / 2, BP - 0.05 + (z - 0.95) * 0.6);
-    g.rotation.y = ry;
-    bay.add(g);
-    mesh(new THREE.PlaneGeometry(0.9, bwH), winMat, g, 0, 0, 0.01, false);
-    for (const [w, h, xx, yy] of [[1.0, 0.07, 0, bwH / 2], [1.0, 0.07, 0, -bwH / 2], [0.06, bwH, 0.47, 0], [0.06, bwH, -0.47, 0], [0.9, 0.04, 0, bwH * 0.18], [0.04, bwH, 0, 0]]) {
-      mesh(new THREE.BoxGeometry(w, h, 0.06), cream, g, xx, yy, 0.03, false);
+  // ---------------- Tall brick chimneys with corbelled tops and pots ----------------
+  for (const [x, z] of [[-W / 2 + 0.6, -0.4], [W / 2 - 0.6, 0.5]]) {
+    const h = apexY + 0.9;
+    mesh(uvScale(new THREE.BoxGeometry(0.85, h, 0.75), 1.4, h / 1.1), brickMat, house, x, h / 2, z);
+    // Corbelled courses stepping out at the top.
+    mesh(uvScale(new THREE.BoxGeometry(0.97, 0.12, 0.87), 1.4, 0.15), brickMat, house, x, h - 0.28, z);
+    mesh(uvScale(new THREE.BoxGeometry(1.05, 0.12, 0.95), 1.4, 0.15), brickMat, house, x, h - 0.12, z);
+    mesh(new THREE.BoxGeometry(1.0, 0.06, 0.9), stoneMat, house, x, h - 0.03, z);
+    for (const dz of [-0.17, 0.17]) {
+      const pot = mesh(new THREE.CylinderGeometry(0.1, 0.13, 0.42, 12), new THREE.MeshStandardMaterial({ color: '#b0603e', roughness: 0.8 }), house, x, h + 0.21, z + dz);
+      void pot;
     }
   }
-  // Wall boards filling the front of the bay above and below the window.
-  mesh(uvScale(new THREE.BoxGeometry(BW, 1.0, 0.12), BW / 2.4, 1 / 2.4), board, bay, 0, FLOOR + 0.5, BP);
-  mesh(uvScale(new THREE.BoxGeometry(BW, WALL_H - 1.0 - bwH, 0.12), BW / 2.4, 0.15), board, bay, 0, FLOOR + 1.0 + bwH + (WALL_H - 1.0 - bwH) / 2, BP);
-  // The bay's gable roof and its decorated gable end.
-  const gp = 0.75;
-  const gRise = (BW / 2 + 0.3) * Math.tan(gp);
-  const gRidge = TOP + gRise;
-  const gSlope = (BW / 2 + 0.3) / Math.cos(gp);
-  const gLen = BP + D / 2 - 0.5;
-  const groof = new THREE.Group();
-  groof.position.set(0, 0, BP - gLen / 2 + 0.3);
-  bay.add(groof);
-  for (const s of [-1, 1]) {
-    const sheet = mesh(uvScale(new THREE.BoxGeometry(gSlope + 0.1, 0.05, gLen), gSlope * 0.6, gLen * 0.6), roofMat, groof, s * Math.cos(gp) * gSlope / 2, gRidge - Math.sin(gp) * gSlope / 2 + 0.03, 0);
-    sheet.rotation.z = -s * gp;
-  }
-  capLine(new THREE.Vector3(bx, gRidge + 0.05, D / 2 + BP + 0.2), new THREE.Vector3(bx, gRidge + 0.05, D / 2 + BP + 0.3 - gLen));
-  const tri = new THREE.Shape();
-  tri.moveTo(-BW / 2 - 0.06, 0);
-  tri.lineTo(0, gRise - 0.25);
-  tri.lineTo(BW / 2 + 0.06, 0);
-  const triGeo = new THREE.ShapeGeometry(tri);
-  uvScale(triGeo, 1 / 2.4, 1 / 2.4);
-  mesh(triGeo, board, bay, 0, TOP, BP + 0.07);
-  // Decorative barge boards, a finial and a timber sunburst in the gable.
-  for (const s of [-1, 1]) {
-    const bb = mesh(new THREE.BoxGeometry(gSlope + 0.1, 0.2, 0.06), cream, bay, s * (BW / 4 + 0.08), TOP + gRise / 2 - 0.08, BP + 0.2);
-    bb.rotation.z = -s * gp;
-  }
-  mesh(new THREE.ConeGeometry(0.06, 0.6, 8), cream, bay, 0, gRidge + 0.15, BP + 0.2);
-  for (let k = 0; k < 7; k++) {
-    const a = Math.PI * (0.12 + (k / 6) * 0.76);
-    const ray = mesh(new THREE.BoxGeometry(0.04, 0.75, 0.03), trim, bay, Math.cos(a) * 0.38, TOP + 0.12 + Math.sin(a) * 0.38, BP + 0.1, false);
-    ray.rotation.z = a - Math.PI / 2;
-  }
-  mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.04, 16, 1, false, 0, Math.PI), trim, bay, 0, TOP + 0.1, BP + 0.1, false).rotation.set(Math.PI / 2, 0, 0);
-  // A little bracketed hood over the bay window.
-  const hood = mesh(uvScale(corrugatedSheet(BW + 0.2, 0.7), BW / 2, 0.35), redIron, bay, 0, FLOOR + 1.0 + bwH + 0.2, BP + 0.3);
-  hood.rotation.x = -Math.PI / 2 + 0.5;
 
-  // ---- French doors with fanlights, and side windows ----
-  function frenchDoor(x, z, ry) {
-    const g = new THREE.Group();
-    g.position.set(x, FLOOR, z);
-    g.rotation.y = ry;
-    house.add(g);
-    mesh(new THREE.PlaneGeometry(1.2, 2.1), winMat, g, 0, 1.05, 0.07, false);
-    mesh(new THREE.PlaneGeometry(1.2, 0.4), winMat, g, 0, 2.38, 0.07, false);
-    for (const [w, h, xx, yy] of [[1.34, 0.08, 0, 2.15], [1.34, 0.08, 0, 2.6], [0.08, 2.6, 0.63, 1.3], [0.08, 2.6, -0.63, 1.3], [0.06, 2.1, 0, 1.05], [1.2, 0.16, 0, 0.5], [1.2, 0.05, 0, 1.4]]) {
-      mesh(new THREE.BoxGeometry(w, h, 0.06), trim, g, xx, yy, 0.09, false);
+  // ---------------- The verandah ----------------
+  // Flagstone floor edged with a timber kerb.
+  mesh(uvScale(new THREE.BoxGeometry(W + 0.2, 0.12, VD), 5, 1.2), slate, house, 0, FLOOR - 0.06, D / 2 + VD / 2);
+  mesh(new THREE.BoxGeometry(W + 0.3, 0.2, 0.16), timber, house, 0, FLOOR - 0.12, FZ);
+  // Slim cast-iron posts with a moulded base and capital, lace brackets either side.
+  const postH = 2.8;
+  const postXs = [];
+  for (let k = 0; k <= 5; k++) postXs.push(-W / 2 + 0.15 + k * ((W - 0.3) / 5));
+  for (const x of postXs) {
+    mesh(new THREE.CylinderGeometry(0.05, 0.05, postH, 10), ironTrim, house, x, FLOOR + postH / 2, FZ - 0.12);
+    mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.28, 10), ironTrim, house, x, FLOOR + 0.14, FZ - 0.12);
+    mesh(new THREE.CylinderGeometry(0.11, 0.07, 0.14, 10), ironTrim, house, x, FLOOR + postH - 0.07, FZ - 0.12);
+    for (const s of [-1, 1]) {
+      if ((x === postXs[0] && s < 0) || (x === postXs[5] && s > 0)) continue;
+      const b = mesh(new THREE.PlaneGeometry(0.5, 0.5), bracketMat, house, x + s * 0.25, FLOOR + postH - 0.36, FZ - 0.12, false);
+      b.scale.x = -s;
     }
-    return g;
   }
-  frenchDoor(1.3, D / 2, 0);
-  frenchDoor(3.1, D / 2, 0);
-  frenchDoor(W / 2, 1.6, Math.PI / 2);
-  frenchDoor(W / 2, -1.4, Math.PI / 2);
-  frenchDoor(-W / 2, 0.8, -Math.PI / 2);
-  frenchDoor(-W / 2, -1.6, -Math.PI / 2);
+  // Lace frieze along the top between the posts.
+  const frieze = mesh(uvScale(new THREE.PlaneGeometry(W - 0.3, 0.36), (W - 0.3) / 0.75, 1), laceMat, house, 0, FLOOR + postH - 0.2, FZ - 0.12, false);
+  void frieze;
+  mesh(new THREE.BoxGeometry(W - 0.2, 0.12, 0.12), ironTrim, house, 0, FLOOR + postH + 0.02, FZ - 0.12);
+  // The curved, candy-striped roof, springing from just under the main eave.
+  const vr = mesh(bullnose(W + 0.2, VD + 0.05, TOP - (FLOOR + postH) - 0.1), stripeMat, house, 0, TOP - 0.15, D / 2);
+  void vr;
 
-  // ---- The verandah: posts, iron lace, balustrade, and the bullnose roof ----
-  const postH = 2.55;
-  const posts = [];
-  const nFront = 6;
-  for (let k = 0; k < nFront; k++) posts.push([-SX + 0.1 + k * ((2 * SX - 0.2) / (nFront - 1)), FZ - 0.1]);
-  for (let k = 1; k < 4; k++) for (const s of [-1, 1]) posts.push([s * (SX - 0.1), FZ - 0.1 - k * ((D + VD - 0.2) / 3.4)]);
-  for (const [x, z] of posts) {
-    mesh(new THREE.BoxGeometry(0.12, postH, 0.12), cream, house, x, FLOOR + postH / 2, z);
-    mesh(new THREE.BoxGeometry(0.2, 0.08, 0.2), cream, house, x, FLOOR + 0.04, z, false);
-  }
-  // Lace frieze and balustrade along each run, leaving a gap for the steps.
-  const stairX = 1.9;
-  const frieze = (len, x, z, ry, gapAt) => {
-    const f = mesh(uvScale(new THREE.PlaneGeometry(len, 0.45), len / 1.6, 1), laceMat, house, x, FLOOR + postH - 0.3, z, true);
-    f.rotation.y = ry;
-    const balParts = gapAt === undefined ? [[len, 0]] : [[gapAt + len / 2 - 0.8, -len / 2 + (gapAt + len / 2 - 0.8) / 2], [len / 2 - gapAt - 0.8, gapAt + 0.8 + (len / 2 - gapAt - 0.8) / 2]];
-    for (const [bl, bo] of balParts) {
-      if (bl <= 0.1) continue;
-      const b = mesh(uvScale(new THREE.PlaneGeometry(bl, 0.9), bl / 1.4, 1), balMat, house, 0, FLOOR + 0.45, 0, false);
-      b.rotation.y = ry;
-      const off = new THREE.Vector3(bo, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), ry);
-      b.position.set(x + off.x, FLOOR + 0.45, z + off.z);
-    }
-  };
-  frieze(2 * SX - 0.2, 0, FZ - 0.1, 0, stairX);
-  frieze(D + VD - 0.2, -SX + 0.1, VD / 2, Math.PI / 2);
-  frieze(D + VD - 0.2, SX - 0.1, VD / 2, Math.PI / 2);
-  // The curved roof: front run and both sides.
-  const vTop = TOP - 0.15;
-  const drop = vTop - (FLOOR + postH);
-  const front = mesh(bullnose(2 * SX + 0.3, VD + 0.2, drop), redIron, house, 0, vTop, D / 2);
-  void front;
-  for (const s of [-1, 1]) {
-    const sideRoof = mesh(bullnose(D + 0.1, VD + 0.2, drop), redIron, house, s * (W / 2), vTop, -0.05);
-    sideRoof.rotation.y = s * Math.PI / 2;
-  }
-  // Fascia beam along the post tops.
-  mesh(new THREE.BoxGeometry(2 * SX, 0.12, 0.1), cream, house, 0, FLOOR + postH, FZ - 0.1);
-  for (const s of [-1, 1]) mesh(new THREE.BoxGeometry(0.1, 0.12, D + VD), cream, house, s * (SX - 0.1), FLOOR + postH, VD / 2 - 0.1);
-
-  // ---- Wide front steps with handrails ----
-  const steps = 5;
-  for (let k = 0; k < steps; k++) {
-    const y = FLOOR - (k + 1) * (FLOOR / (steps + 0.5));
-    mesh(uvScale(new THREE.BoxGeometry(1.6, 0.06, 0.34), 1, 0.3), timber, house, stairX, y + 0.03, FZ + 0.17 + k * 0.32);
-  }
-  for (const s of [-1, 1]) {
-    const a = new THREE.Vector3(stairX + s * 0.82, FLOOR + 0.9, FZ);
-    const b = new THREE.Vector3(stairX + s * 0.82, 0.9, FZ + steps * 0.32 + 0.1);
-    const d = new THREE.Vector3().subVectors(b, a);
-    const rail = mesh(new THREE.BoxGeometry(0.06, d.length(), 0.06), cream, house);
-    rail.position.copy(a).addScaledVector(d, 0.5);
-    rail.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
-    mesh(new THREE.BoxGeometry(0.08, 0.95, 0.08), cream, house, stairX + s * 0.82, 0.47, FZ + steps * 0.32 + 0.1);
-    for (let k = 0; k < steps; k++) mesh(new THREE.BoxGeometry(0.1, FLOOR - k * 0.18, 0.08), darkTimber, house, stairX + s * 0.8, (FLOOR - k * 0.18) / 2, FZ + 0.17 + k * 0.32, false);
-  }
-
-  // ---- Verandah life: cane chairs, a daybed, ferns in pots, a hanging lamp ----
+  // ---------------- Verandah life ----------------
   const cane = new THREE.MeshStandardMaterial({ color: '#c8a870', roughness: 0.9 });
   const cushion = new THREE.MeshStandardMaterial({ color: '#6a8a7e', roughness: 1 });
-  const fern = new THREE.MeshStandardMaterial({ color: '#5a7a38', roughness: 0.8 });
   const chair = (x, z, ry) => {
     const c = new THREE.Group();
     c.position.set(x, FLOOR, z);
     c.rotation.y = ry;
     house.add(c);
     mesh(new THREE.CylinderGeometry(0.3, 0.26, 0.42, 14), cane, c, 0, 0.21, 0);
-    const back = mesh(new THREE.CylinderGeometry(0.32, 0.3, 0.5, 14, 1, true, Math.PI * 0.6, Math.PI * 0.8), cane, c, 0, 0.66, 0);
+    mesh(new THREE.CylinderGeometry(0.32, 0.3, 0.5, 14, 1, true, Math.PI * 0.6, Math.PI * 0.8), cane, c, 0, 0.66, 0);
     mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.06, 14), cushion, c, 0, 0.45, 0);
-    void back;
   };
-  chair(-3.2, D / 2 + 1.0, 2.6);
-  chair(-2.2, D / 2 + 1.6, 3.4);
-  chair(SX - 1.0, 1.0, -1.9);
-  for (const [x, z] of [[-SX + 0.5, FZ - 0.5], [SX - 0.5, FZ - 0.5], [stairX - 1.1, FZ - 0.4], [stairX + 1.1, FZ - 0.4]]) {
-    mesh(new THREE.CylinderGeometry(0.2, 0.15, 0.35, 12), pots, house, x, FLOOR + 0.17, z);
-    for (let k = 0; k < 7; k++) {
-      const fr = mesh(new THREE.ConeGeometry(0.05, 0.6, 4), fern, house, x + Math.cos(k) * 0.08, FLOOR + 0.6, z + Math.sin(k) * 0.08, false);
-      fr.rotation.set(Math.cos(k * 2) * 0.7, 0, Math.sin(k * 2) * 0.7);
+  chair(-3.9, D / 2 + 1.0, 2.7);
+  chair(-1.5, D / 2 + 1.1, 3.4);
+  // A meat safe, a milk can and a hanging kerosene lamp by the door.
+  mesh(new THREE.BoxGeometry(0.6, 0.9, 0.45), timber, house, 4.1, FLOOR + 0.45, D / 2 + 0.4);
+  mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.55, 12), darkMetal, house, 1.3, FLOOR + 0.28, D / 2 + 0.45);
+  const lamp = mesh(new THREE.SphereGeometry(0.1, 12, 8), new THREE.MeshStandardMaterial({ color: '#ffd8a0', emissive: '#ffb860', emissiveIntensity: 0 }), house, 0.9, FLOOR + postH - 0.45, D / 2 + 0.5, false);
+  mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.5, 4), darkMetal, house, 0.9, FLOOR + postH - 0.2, D / 2 + 0.5, false);
+
+  // Roses either side of the door and along the front, still flowering out of spite.
+  const roseLeaf = new THREE.MeshStandardMaterial({ color: '#3e5a2c', roughness: 0.85 });
+  const rose = new THREE.MeshStandardMaterial({ color: '#e07080', roughness: 0.7 });
+  for (const x of [-1.25, 1.25, -4.4, 4.5]) {
+    for (let k = 0; k < 9; k++) {
+      const bx = x + (R() - 0.5) * 0.5;
+      const by = FLOOR + 0.2 + R() * 0.7;
+      const bz = D / 2 + 0.25 + R() * 0.3;
+      mesh(new THREE.SphereGeometry(0.12 + R() * 0.08, 7, 6), roseLeaf, house, bx, by, bz, false);
+      if (R() < 0.7) mesh(new THREE.SphereGeometry(0.045, 6, 5), rose, house, bx + 0.05, by + 0.08, bz + 0.08, false);
     }
   }
-  const lamp = mesh(new THREE.SphereGeometry(0.1, 12, 8), new THREE.MeshStandardMaterial({ color: '#ffd8a0', emissive: '#ffb860', emissiveIntensity: 0 }), house, stairX, FLOOR + postH - 0.25, D / 2 + 1.3, false);
-  mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.5, 4), darkMetal, house, stairX, FLOOR + postH, D / 2 + 1.3, false);
+  // Wisteria climbing the left end of the verandah and spilling along the frieze.
+  const wist = new THREE.MeshStandardMaterial({ color: '#a088d0', roughness: 0.7, emissive: '#2a1a40', emissiveIntensity: 0.25 });
+  const vine = new THREE.MeshStandardMaterial({ color: '#5a4a38', roughness: 0.9 });
+  const vineCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-W / 2 + 0.15, FLOOR, FZ - 0.05),
+    new THREE.Vector3(-W / 2 + 0.2, FLOOR + 1.2, FZ - 0.02),
+    new THREE.Vector3(-W / 2 + 0.1, FLOOR + postH - 0.1, FZ),
+    new THREE.Vector3(-W / 2 + 1.6, FLOOR + postH + 0.1, FZ + 0.02),
+    new THREE.Vector3(-W / 2 + 3.4, FLOOR + postH + 0.05, FZ + 0.02),
+  ]);
+  mesh(new THREE.TubeGeometry(vineCurve, 24, 0.035, 5), vine, house);
+  for (let k = 0; k < 26; k++) {
+    const p = vineCurve.getPointAt(0.35 + R() * 0.65);
+    mesh(new THREE.SphereGeometry(0.16 + R() * 0.1, 7, 6), roseLeaf, house, p.x + (R() - 0.5) * 0.3, p.y + (R() - 0.5) * 0.2, p.z + 0.05 + R() * 0.15, false);
+    if (R() < 0.75) {
+      // Hanging flower racemes.
+      const len = 0.25 + R() * 0.3;
+      const fl = mesh(new THREE.ConeGeometry(0.06, len, 6), wist, house, p.x + (R() - 0.5) * 0.4, p.y - len / 2 - 0.05, p.z + 0.12 + R() * 0.1, false);
+      fl.rotation.x = Math.PI;
+    }
+  }
 
-  const houseLight = new THREE.PointLight('#ffc070', 0, 12, 1.8);
-  houseLight.position.set(stairX, FLOOR + 1.9, D / 2 + 1.4);
+  // ---------------- A picket fence and a flagstone path to the gate ----------------
+  const picket = new THREE.MeshStandardMaterial({ color: '#e4dccb', roughness: 0.8, map: T.oldWood.map });
+  const PF = FZ + 1.8;
+  for (const side of [-1, 1]) {
+    for (let k = 0; k < 18; k++) {
+      const x = side * (0.75 + k * 0.24);
+      if (Math.abs(x) > W / 2 + 0.4) break;
+      const lean = R() < 0.12 ? (R() - 0.5) * 0.3 : 0;
+      const pk = mesh(new THREE.BoxGeometry(0.07, 0.95, 0.025), picket, house, x, 0.47, PF);
+      pk.rotation.z = lean;
+      mesh(new THREE.ConeGeometry(0.05, 0.1, 4), picket, house, x, 1.0, PF, false).rotation.y = Math.PI / 4;
+    }
+    mesh(new THREE.BoxGeometry(W / 2 - 0.3, 0.06, 0.04), picket, house, side * (W / 4 + 0.45), 0.75, PF - 0.03);
+    mesh(new THREE.BoxGeometry(W / 2 - 0.3, 0.06, 0.04), picket, house, side * (W / 4 + 0.45), 0.3, PF - 0.03);
+    mesh(new THREE.BoxGeometry(0.12, 1.15, 0.12), picket, house, side * 0.68, 0.57, PF);
+  }
+  // The gate, left ajar.
+  const gate = new THREE.Group();
+  gate.position.set(-0.62, 0, PF);
+  gate.rotation.y = -0.7;
+  house.add(gate);
+  for (let k = 0; k < 5; k++) mesh(new THREE.BoxGeometry(0.07, 0.9, 0.025), picket, gate, 0.12 + k * 0.24, 0.47, 0);
+  mesh(new THREE.BoxGeometry(1.15, 0.06, 0.04), picket, gate, 0.58, 0.72, -0.03);
+  mesh(new THREE.BoxGeometry(1.15, 0.06, 0.04), picket, gate, 0.58, 0.3, -0.03);
+  for (let k = 0; k < 6; k++) {
+    const f = mesh(new THREE.CylinderGeometry(0.32 + R() * 0.12, 0.34 + R() * 0.1, 0.05, 7), slate, house, (R() - 0.5) * 0.2, 0.02, FZ + 0.4 + k * 0.4, false);
+    f.rotation.y = R() * 3;
+  }
+
+  // ---------------- A skillion lean-to at the back, older and rustier ----------------
+  const LW = 5.5;
+  const LD = 2.4;
+  const lt = new THREE.Group();
+  lt.position.set(-1.6, 0, -D / 2 - LD / 2);
+  house.add(lt);
+  mesh(uvScale(new THREE.BoxGeometry(LW, 2.5, LD), 2, 1), stoneMat, lt, 0, 1.25, 0);
+  const sk = mesh(uvScale(new THREE.PlaneGeometry(LW + 0.4, LD + 0.5), 4, 1), rustSheet, lt, 0, 2.75, -0.05);
+  sk.rotation.x = -Math.PI / 2 + 0.22;
+
+  // Lights for the evening.
+  const houseLight = new THREE.PointLight('#ffc070', 0, 10, 1.8);
+  houseLight.position.set(0.9, FLOOR + 1.9, D / 2 + 1.2);
   house.add(houseLight);
-  const backLight = new THREE.PointLight('#ffb060', 0, 8, 2);
-  backLight.position.set(bx, FLOOR + 1.6, D / 2 + BP + 1.2);
-  house.add(backLight);
 
+  // ---------------- Bake ----------------
   // Hundreds of little parts would mean hundreds of draw calls, which phones hate.
   // Bake every part that shares a material into one mesh.
   house.updateMatrixWorld(true);
@@ -449,7 +579,7 @@ export function createHomestead(scene, T, at) {
   for (const o of parts) {
     const key = `${o.material.uuid}|${o.castShadow}`;
     if (!buckets.has(key)) buckets.set(key, { mat: o.material, cast: o.castShadow, geos: [] });
-    let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
     for (const name of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(name)) g.deleteAttribute(name);
     if (!g.attributes.normal) g.computeVertexNormals();
     if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
@@ -463,17 +593,17 @@ export function createHomestead(scene, T, at) {
     merged.receiveShadow = true;
     house.add(merged);
   }
-  // Empty groups left behind can go too.
   for (const c of [...house.children]) if (c.isGroup && c.children.length === 0) house.remove(c);
   house.updateMatrixWorld(true);
-  const wireTo = new THREE.Vector3(SX - 0.2, FLOOR + postH + 0.1, FZ - 0.2).applyMatrix4(house.matrixWorld);
+  const wireTo = new THREE.Vector3(W / 2 - 0.2, TOP - 0.2, D / 2 - 0.4).applyMatrix4(house.matrixWorld);
 
   function update(t, { night }) {
     const n = Math.max(0, night - 0.3);
-    winMat.emissiveIntensity = n * 1.1;
+    winMat.emissiveIntensity = n * 1.3;
+    winMat2.emissiveIntensity = n * 0.9;
+    fanMat.emissiveIntensity = n * 1.1;
     lamp.material.emissiveIntensity = n * 6;
     houseLight.intensity = n * 5;
-    backLight.intensity = n * 4;
   }
 
   return { group: house, update, wireTo };
