@@ -301,13 +301,10 @@ export function createHomestead(scene, T, at) {
   groof.position.set(0, 0, BP - gLen / 2 + 0.3);
   bay.add(groof);
   for (const s of [-1, 1]) {
-    const sheet = mesh(uvScale(corrugatedSheet(gSlope, gLen, { pitch: 0.076, depth: 0.02 }), gSlope / 2, gLen / 2), ironMat, groof, s * Math.cos(gp) * gSlope / 2, gRidge - Math.sin(gp) * gSlope / 2, 0);
-    sheet.rotation.set(-Math.PI / 2, 0, 0, 'YXZ');
-    sheet.rotation.set(0, 0, 0);
-    sheet.rotateX(-Math.PI / 2);
-    sheet.rotateY(-s * gp);
-    sheet.rotateZ(Math.PI / 2);
+    const sheet = mesh(uvScale(new THREE.BoxGeometry(gSlope + 0.1, 0.05, gLen), gSlope * 0.6, gLen * 0.6), roofMat, groof, s * Math.cos(gp) * gSlope / 2, gRidge - Math.sin(gp) * gSlope / 2 + 0.03, 0);
+    sheet.rotation.z = -s * gp;
   }
+  capLine(new THREE.Vector3(bx, gRidge + 0.05, D / 2 + BP + 0.2), new THREE.Vector3(bx, gRidge + 0.05, D / 2 + BP + 0.3 - gLen));
   const tri = new THREE.Shape();
   tri.moveTo(-BW / 2 - 0.06, 0);
   tri.lineTo(0, gRise - 0.25);
