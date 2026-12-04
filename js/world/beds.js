@@ -11,7 +11,9 @@ import { imgSrc } from '../paper-util.js';
 // painted leaves first, so they show straight away; each photo takes over when it has loaded.
 const loader = new THREE.TextureLoader();
 function photo(file, { colour = true, repeat = null, small = true } = {}) {
-  const f = small && PHONE && file.endsWith('.jpg') ? file.replace('art/tex/', 'art/tex/sm/') : file;
+  // Phones get the half-size copies (art/tex/sm/) and skip the bump maps, to save graphics memory.
+  if (PHONE && file.includes('-bump')) return Promise.resolve(null);
+  const f = small && PHONE ? file.replace('art/tex/', 'art/tex/sm/') : file;
   return new Promise((resolve) => loader.load(imgSrc(f), (t) => {
     t.colorSpace = colour ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...repeat); }
@@ -445,7 +447,7 @@ export function createBeds(scene, T, positions) {
 
   // Load the photos, then rebuild every bed's plants with them.
   (async () => {
-    const G = (n, o = {}) => photo(`art/tex/${n}-glow.jpg`, { small: false, ...o });
+    const G = (n, o = {}) => photo(`art/tex/${n}-glow.jpg`, o);
     const [lbG, fpG, fgG, gsG, td, tdG, mu, muG, gl, glG] = await Promise.all([
       G('leaf-beet'), G('flower-potato'), G('flower-gourd'), G('gourd-skin', { repeat: [2, 1] }),
       photo('art/tex/tendril.png'), G('tendril'), photo('art/tex/mushrooms.png'), G('mushrooms'),

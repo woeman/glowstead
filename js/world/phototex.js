@@ -9,6 +9,9 @@ import { imgSrc } from '../paper-util.js';
 
 const cache = new Map();
 export function loadPhoto(name, bump = false) {
+  // Phones skip the bump maps: on a small screen the photo's own light and shade carries the
+  // relief, and it halves the graphics memory the photos take.
+  if (bump && PHONE) return Promise.resolve(null);
   const file = bump ? `art/tex/${name}-bump.jpg` : `art/tex/${PHONE ? 'sm/' : ''}${name}.jpg`;
   if (!cache.has(file)) {
     cache.set(file, new Promise((resolve) => {
@@ -97,7 +100,7 @@ function photoTexture(name, { png = false, bump = false } = {}) {
           im.decoding = 'async';
           im.onload = () => resolve(im);
           im.onerror = () => resolve(null);
-          im.src = imgSrc(`art/tex/${name}.png`);
+          im.src = imgSrc(`art/tex/${PHONE ? 'sm/' : ''}${name}.png`);
         });
       } else img = await loadPhoto(name, bump);
       if (!img) return null;

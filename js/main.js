@@ -49,9 +49,33 @@ function save() {
 }
 
 // ---------- layout ----------
-function resize() {
+// Phones fire a burst of resize events as the browser's bars slide in and out. Each real resize
+// rebuilds the finishing pass's buffers, which flashes the picture, so wait for the burst to settle
+// and skip it when the size hasn't actually changed.
+let sized = '';
+let resizeTimer = 0;
+function resizeNow() {
+  const key = `${window.innerWidth}x${window.innerHeight}`;
+  if (key === sized) return;
+  sized = key;
   scene.resize(window.innerWidth, window.innerHeight);
 }
+function resize() {
+  if (!sized) { resizeNow(); return; }
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(resizeNow, 180);
+}
+// If the phone runs short of graphics memory it can drop the 3D picture. The farm is saved after
+// every action, so quietly reload once rather than leave a broken screen.
+canvas.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault();
+  try {
+    const last = +sessionStorage.getItem('glowstead-reloaded') || 0;
+    if (Date.now() - last < 60000) return;
+    sessionStorage.setItem('glowstead-reloaded', String(Date.now()));
+  } catch { /* private mode */ }
+  setTimeout(() => location.reload(), 300);
+});
 
 // ---------- input: drag to look around (handled by the 3D camera), tap to act ----------
 let down = null;

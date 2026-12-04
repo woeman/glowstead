@@ -338,6 +338,14 @@ export function createScene(canvas) {
   let back = null;
   const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
   function glideTo(toT, toP, dur = 0.9) {
+    // Glide only to a spot the camera is allowed to rest on, or it snaps when the glide ends.
+    const lift = Math.max(0, 0.3 - toT.y);
+    toT = toT.clone();
+    toT.y += lift;
+    toP = toP.clone();
+    toP.y += lift;
+    toT.x = THREE.MathUtils.clamp(toT.x, BOUND.x0, BOUND.x1);
+    toT.z = THREE.MathUtils.clamp(toT.z, BOUND.z0, BOUND.z1);
     glide = { fT: controls.target.clone(), fP: camera.position.clone(), toT, toP, start: performance.now(), dur: dur * 1000 };
   }
   function focusOn(kind, i) {
@@ -351,8 +359,25 @@ export function createScene(canvas) {
     const dir = camera.position.clone().sub(controls.target).setY(0).normalize();
     const close = home.portrait ? (kind === 'reactor' ? 7 : 6.2) : (kind === 'reactor' ? 6 : 5);
     const toP = at.clone().addScaledVector(dir, close * 0.82).add(new THREE.Vector3(0, close * 0.55, 0));
-    // On phones the sheet covers the bottom of the screen, so aim a bit below the bed to lift it up.
-    const toT = at.clone().add(new THREE.Vector3(0, home.portrait ? -1.1 : -0.3, 0));
+    // On phones the sheet covers the bottom half of the screen, so the bed has to sit in the top
+    // half. Aim at a spot on the ground just in front of it, found by trying the finished view (with
+    // the lens shift) until the bed lands where we want it. The aim stays inside the bounds the
+    // camera is held to, so nothing jumps when the glide ends.
+    const toT = at.clone();
+    toT.y = Math.max(0.3, at.y - 0.3);
+    if (home.portrait) {
+      const want = 0.42; // screen height above the centre, -1 to 1
+      const probe = camera.clone();
+      for (let k = 0; k < 6; k++) {
+        probe.position.copy(toP);
+        probe.lookAt(toT);
+        probe.updateMatrixWorld();
+        const y = at.clone().project(probe).y;
+        toT.addScaledVector(dir, (want - y) * 1.6);
+      }
+      toT.x = THREE.MathUtils.clamp(toT.x, BOUND.x0, BOUND.x1);
+      toT.z = THREE.MathUtils.clamp(toT.z, BOUND.z0, BOUND.z1);
+    }
     glideTo(toT, toP);
   }
   function unfocus() {
@@ -470,7 +495,7 @@ export function createScene(canvas) {
     beds.update(t, { state, now: info.now, night, dormant, selected: info.selected, wind });
     buildings.update(t, { night, wind });
     people.update(t, { night });
-    junk.update(t, { night, wind, dormant });
+    junk.update(t, { night, wind, dormant, cam: camera.position });
     diner.update(t, { night, dust: w.dust });
     yard.update(t, { night });
 

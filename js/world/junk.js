@@ -466,7 +466,7 @@ export function createJunk(scene, T) {
   scene.children.forEach((c) => { if (c.isGroup && c.userData.junk) statics.push(c); });
   statics.forEach(bakeGroup);
 
-  function update(t, { night, wind, dormant }) {
+  function update(t, { night, wind, dormant, cam }) {
     for (const f of animated) f(t);
     // Blink: a slow double flash, like the real thing.
     for (const b of blinkers) {
@@ -493,13 +493,23 @@ export function createJunk(scene, T) {
     const z = a[1] + (b[1] - a[1]) * e;
     const y = 2.1 + Math.sin(t * 2.3) * 0.06 + Math.sin(e * Math.PI) * 0.4;
     drone.position.set(x + Math.sin(t * 1.3) * 0.05 * wind, y, z);
+    // Keep clear of the camera: when you come in close to the beds, the drone climbs up out of
+    // the picture instead of buzzing across the lens.
+    let lifted = 0;
+    if (cam) {
+      const d = Math.hypot(cam.x - drone.position.x, cam.z - drone.position.z);
+      const k = Math.min(1, Math.max(0, (5 - d) / 2.5));
+      const kk = k * k * (3 - 2 * k);
+      drone.position.y += (Math.max(y, cam.y + 2.5) - y) * kk;
+      lifted = kk;
+    }
     drone.rotation.z = (b[0] - a[0]) * -0.05 * Math.sin(e * Math.PI);
     drone.rotation.x = (b[1] - a[1]) * 0.05 * Math.sin(e * Math.PI);
     drone.rotation.y = t * 0.2;
     drone.userData.led.material.emissiveIntensity = (Math.sin(t * 6) > 0 ? 3 : 0.5) * (0.4 + night);
     // A fine mist while it hovers over a bed.
     const hovering = k < 0.5;
-    spray.visible = hovering;
+    spray.visible = hovering && lifted < 0.3;
     if (hovering) {
       for (let i = 0; i < SPN; i++) {
         const life = ((t * 1.6 + i / SPN) % 1);
