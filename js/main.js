@@ -7,7 +7,7 @@ import {
 } from './state.js';
 import { createScene } from './scene3d.js';
 import { randomBulletin } from './gags.js';
-import { renderPaper, editionDay } from './paper.js';
+import { renderPaper, editionDay, PAPERS } from './paper.js';
 import { PHONE } from './world/quality.js';
 
 const $ = (id) => document.getElementById(id);
@@ -97,7 +97,10 @@ const poke = () => { lastInput = Math.max(lastInput, performance.now()); };
 for (const ev of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart', 'touchmove']) window.addEventListener(ev, poke, { passive: true, capture: true });
 function frame(ms) {
   const idle = PHONE && !verandah && performance.now() - lastInput > 4000 && !scene.busy();
-  if (idle && ms - lastDrawn < 28) {
+  // While a newspaper covers the screen, the farm behind it barely needs drawing: give the phone
+  // all its time for smooth scrolling.
+  const reading = !$('paper').hidden;
+  if ((idle && ms - lastDrawn < 28) || (reading && ms - lastDrawn < 500)) {
     requestAnimationFrame(frame);
     return;
   }
@@ -116,7 +119,7 @@ function frame(ms) {
     if (k >= 1) stopVerandah();
     else hour = (verandah.fromHour + k * 24) % 24;
   }
-  scene.render({ time: ms, hour, state, now: t, selected, wakeAt, full: !idle });
+  scene.render({ time: ms, hour, state, now: t, selected, wakeAt, full: !idle && !reading });
   placeTags();
   requestAnimationFrame(frame);
 }
@@ -812,11 +815,25 @@ function paperUnread() {
   try { read = Number(store.getItem(PAPER_KEY)) || 0; } catch (e) { /* no storage */ }
   return read < editionDay();
 }
+// Three papers reach the farm. The news stand along the top switches between them, and the
+// game remembers which one you last read.
+const WHICH_KEY = 'glowstead-paper-which';
+let whichPaper = 'courier';
+try { whichPaper = store.getItem(WHICH_KEY) || 'courier'; } catch (e) { /* no storage */ }
+if (!PAPERS.some((p) => p.id === whichPaper)) whichPaper = 'courier';
+function showPaper(which) {
+  whichPaper = which;
+  try { store.setItem(WHICH_KEY, which); } catch (e) { /* no storage */ }
+  const harvested = Object.values(state.crate || {}).reduce((a, n) => a + n, 0);
+  $('paperScroll').innerHTML = renderPaper({ which, weather: scene.weather().kind, farm: { harvested, fuelH: state.fuel } });
+  $('paperScroll').scrollTop = 0;
+  $('paper').dataset.paper = which;
+  $('paperTabs').innerHTML = PAPERS.map((p) => `<button class="pt pt-${p.id}" data-p="${p.id}" aria-pressed="${p.id === which}">${p.short}</button>`).join('');
+  $('paperTabs').querySelectorAll('button').forEach((b) => { b.onclick = () => { if (b.dataset.p !== whichPaper) { haptic(5); showPaper(b.dataset.p); } }; });
+}
 function openPaper() {
   closeSheet();
-  const harvested = Object.values(state.crate || {}).reduce((a, n) => a + n, 0);
-  $('paperScroll').innerHTML = renderPaper({ weather: scene.weather().kind, farm: { harvested, fuelH: state.fuel } });
-  $('paperScroll').scrollTop = 0;
+  showPaper(whichPaper);
   $('paper').hidden = false;
   try { store.setItem(PAPER_KEY, String(editionDay())); } catch (e) { /* no storage */ }
   $('paperDot').hidden = true;

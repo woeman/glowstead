@@ -10,7 +10,7 @@ const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 const dataUrl = (text) => `data:text/javascript;base64,${Buffer.from(text).toString('base64')}`;
 
 // Our own modules: point relative imports at bare names the import map knows.
-const ours = ['js/crops.js', 'js/weather.js', 'js/gags.js', 'js/paper.js', 'js/paper.js', 'js/state.js', 'js/scene3d.js', 'js/main.js',
+const ours = [...readdirSync(new URL('../js/', import.meta.url)).filter((f) => f.endsWith('.js')).map((f) => `js/${f}`),
   ...readdirSync(new URL('../js/world/', import.meta.url)).filter((f) => f.endsWith('.js')).map((f) => `js/world/${f}`)];
 const imports = {};
 for (const f of ours) {
@@ -30,7 +30,7 @@ for (const dir of readdirSync(new URL('../vendor/addons/', import.meta.url))) {
 // Pictures and fonts, inlined so the preview needs nothing else.
 const b64 = (f) => readFileSync(new URL(`../${f}`, import.meta.url)).toString('base64');
 const assets = {};
-for (const f of readdirSync(new URL('../art/ads/', import.meta.url)).filter((x) => x.endsWith('.jpg'))) assets[`art/ads/${f}`] = `data:image/jpeg;base64,${b64(`art/ads/${f}`)}`;
+for (const dir of ['art/ads', 'art/paper']) for (const f of readdirSync(new URL(`../${dir}/`, import.meta.url)).filter((x) => x.endsWith('.jpg'))) assets[`${dir}/${f}`] = `data:image/jpeg;base64,${b64(`${dir}/${f}`)}`;
 const css = read('style.css').replace(/url\((vendor\/fonts\/[^)]+\.woff2)\)/g, (_, f) => `url(data:font/woff2;base64,${b64(f)})`);
 
 let html = read('index.html')

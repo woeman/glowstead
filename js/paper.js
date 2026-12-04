@@ -7,6 +7,9 @@
 // "Commonwealth Funnies" comics in Glowstead's own world (Bellwether Holdings and friends).
 // The original pictures carry another game's marks, so they are not shipped; only the jokes are.
 import { ADS } from './world/posters.js';
+import { DAY, seeded, pickN, esc, imgSrc } from './paper-util.js';
+import { renderShout } from './paper-shout.js';
+import { renderHours } from './paper-hours.js';
 
 // ---------------- Pools ----------------
 
@@ -172,18 +175,6 @@ const WX = {
 };
 
 // ---------------- Building an edition ----------------
-const DAY = 86400000;
-function seeded(n) {
-  let s = (n * 2654435761) >>> 0;
-  return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
-}
-function pickN(R, arr, n) {
-  const a = arr.slice();
-  const out = [];
-  for (let i = 0; i < n && a.length; i++) out.push(a.splice(Math.floor(R() * a.length), 1)[0]);
-  return out;
-}
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // The correspondent's quirks: the odd glitch, repeated word or lost citation.
 function quirk(R, text) {
@@ -216,7 +207,7 @@ function edition(dayIndex, { latest, weather, farm }) {
   const notices = pickN(R, NOTICES, 3);
   const st = STRIPS[(dayIndex * 5 + 3) % STRIPS.length];
   const ad = ADS[(dayIndex + 2) % ADS.length];
-  const src = (typeof window !== 'undefined' && window.__glowAssets && window.__glowAssets[ad.file]) || ad.file;
+  const src = imgSrc(ad.file);
   // One item each day is about the reader's own farm.
   let farmItem = '';
   if (latest && farm) {
@@ -256,7 +247,7 @@ function edition(dayIndex, { latest, weather, farm }) {
 }
 
 // The whole paper: masthead, then today's edition and six back issues.
-export function renderPaper({ weather, farm, now = Date.now() } = {}) {
+function renderCourier({ weather, farm, now = Date.now() } = {}) {
   const today = Math.floor(now / DAY);
   const eds = [];
   for (let k = 0; k < 7; k++) eds.push(edition(today - k, { latest: k === 0, weather, farm }));
@@ -269,6 +260,18 @@ export function renderPaper({ weather, farm, now = Date.now() } = {}) {
     ${eds.join('<div class="np-rule"></div>')}
     <footer class="np-foot">Written, typeset, printed and delivered by DISPATCH. If you are reading this, please consider writing in. Anyone.</footer>
   </div>`;
+}
+
+// The three papers that reach the farm. Each comes out every day with a week of back issues.
+export const PAPERS = [
+  { id: 'courier', name: 'The Inland Courier', short: 'Courier' },
+  { id: 'shout', name: 'The Spinifex Shout', short: 'Shout' },
+  { id: 'hours', name: 'The Small Hours', short: 'Small Hours' },
+];
+export function renderPaper({ which = 'courier', ...opts } = {}) {
+  if (which === 'shout') return renderShout(opts);
+  if (which === 'hours') return renderHours(opts);
+  return renderCourier(opts);
 }
 
 // Has a new edition come out since the player last looked?

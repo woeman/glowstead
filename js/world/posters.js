@@ -9,6 +9,11 @@ export const ADS = [
   { file: 'art/ads/harbour-glimpses.jpg', name: 'Port Jackson Realty', line: 'Harbour glimpses. Two bedrooms. Shared periscope.' },
   { file: 'art/ads/mallee-flywire.jpg', name: 'Mallee Flywire', line: 'Now load-bearing.' },
   { file: 'art/ads/sunland-plaza.jpg', name: 'Sunland Plaza', line: 'See the Great Barrier Reef. Level 2, opposite the food court.' },
+  { file: 'art/ads/long-paddock-mobile.jpg', name: 'Long Paddock Mobile', line: 'We now cover six states. One square metre in each.' },
+  { file: 'art/ads/magpie-mutual.jpg', name: 'Magpie Mutual', line: 'Home loans. Miss a repayment? Look up.' },
+  { file: 'art/ads/border-fry.jpg', name: 'Border Fry', line: 'Potato cakes or scallops. Same spud, different jurisdiction.' },
+  { file: 'art/ads/nullarbor-bullet.jpg', name: 'The Nullarbor Bullet', line: 'Book now. Track to follow.' },
+  { file: 'art/ads/barra-box.jpg', name: 'Barra-Box', line: 'Dingo-proof lid. We’re working on the handle.' },
 ];
 
 // The single-file preview swaps in inlined copies of the pictures.

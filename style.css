@@ -783,3 +783,151 @@ svg { stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round
   .np-bub { font-size: 11.5px; padding: 4px 6px; }
   .np-scene { font-size: 10.5px; }
 }
+
+/* ---------- The news stand: three papers ---------- */
+@font-face { font-family: 'Typewriter'; src: url(vendor/fonts/special-elite.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Deco'; src: url(vendor/fonts/limelight.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Deco Thin'; src: url(vendor/fonts/poiret-one.woff2) format('woff2'); font-display: swap; }
+.paper-tabs {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 23;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid #000;
+  border-radius: 4px;
+  background: #1e1a14;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.pt {
+  min-width: 82px;
+  min-height: 34px;
+  padding: 6px 10px 5px;
+  border: 1px solid #000;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #3c382f, #24211b);
+  color: #b8a888;
+  font: 13px/1 var(--mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.pt[aria-pressed="true"] { color: #1a1612; background: #ece2c8; }
+.pt-shout[aria-pressed="true"] { background: #f4e25a; color: #c0201a; font-weight: 700; }
+.pt-hours[aria-pressed="true"] { background: #14161e; color: #d8b060; box-shadow: inset 0 0 0 1px #d8b060; }
+.paper-wrap .paper-scroll { top: calc(env(safe-area-inset-top) + 56px); }
+.paper-wrap[data-paper="hours"] { background: radial-gradient(ellipse at center, rgba(10, 12, 24, 0.7), rgba(3, 4, 8, 0.92)); }
+
+/* ---------- The Spinifex Shout: a photocopied outback tabloid ---------- */
+.sh {
+  --sh-ink: #1c1a18;
+  --sh-red: #c8261c;
+  --sh-yel: #f4e25a;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 14px 14px 26px;
+  color: var(--sh-ink);
+  font: 15px/1.4 'Typewriter', 'Courier New', monospace;
+  background:
+    radial-gradient(circle at 20% 15%, rgba(0, 0, 0, 0.06), transparent 25%),
+    radial-gradient(circle at 80% 60%, rgba(0, 0, 0, 0.07), transparent 22%),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.08), transparent 6%, transparent 94%, rgba(0, 0, 0, 0.1)),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0.1 0 0 0 0 0.1 0 0 0 0 0.1 0 0 0 0.16 0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23f)'/%3E%3C/svg%3E"),
+    #e9e4d6;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+}
+.sh h1, .sh h2, .sh h3, .sh h4 { margin: 0; }
+.sh p { margin: 0 0 8px; }
+.sh-mast { text-align: center; background: var(--sh-red); color: #fff; padding: 10px 8px 8px; transform: rotate(-0.6deg); box-shadow: 3px 3px 0 var(--sh-ink); }
+.sh-mast h1 { font: 700 clamp(40px, 12.5vw, 80px)/0.9 'Plate', 'Arial Narrow', sans-serif; letter-spacing: -0.01em; text-transform: uppercase; }
+.sh-mast h1 em { font-style: normal; color: var(--sh-yel); display: inline-block; transform: rotate(-3deg); }
+.sh-ears { display: flex; justify-content: space-between; font: 700 13px 'Plate', sans-serif; letter-spacing: 0.08em; }
+.sh-ears span { background: var(--sh-yel); color: var(--sh-red); padding: 2px 8px; transform: rotate(3deg); }
+.sh-ears span:last-child { transform: rotate(-4deg); }
+.sh-motto { font: 700 11px/1.2 'Plate', sans-serif; letter-spacing: 0.1em; margin-top: 6px; }
+.sh-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; margin: 16px 0 10px; padding: 4px 6px; background: var(--sh-ink); color: var(--sh-yel); font: 700 12px 'Plate', sans-serif; letter-spacing: 0.1em; }
+.sh-kicker { display: inline-block; background: var(--sh-yel); padding: 2px 8px; font: 700 13px 'Plate', sans-serif; letter-spacing: 0.08em; transform: rotate(-1.2deg); }
+.sh-lead h2 { font: 700 clamp(34px, 10vw, 62px)/0.92 'Plate', 'Arial Narrow', sans-serif; text-transform: uppercase; margin: 6px 0; color: var(--sh-ink); }
+.sh-by { font-size: 12.5px; color: var(--sh-red); text-transform: uppercase; }
+.sh-grid { display: grid; grid-template-columns: 1fr; gap: 12px; margin-top: 12px; }
+@media (min-width: 620px) { .sh-grid { grid-template-columns: 1fr 1.1fr; } .sh-grid-b { grid-template-columns: 1.1fr 1fr; } }
+.sh-ad { margin: 0; padding: 6px 6px 4px; background: #fff; box-shadow: 2px 3px 0 rgba(0, 0, 0, 0.35); transform: rotate(var(--tilt, 0deg)); position: relative; }
+.sh-ad::before, .sh-crime figure::before { content: ''; position: absolute; top: -8px; left: 40%; width: 70px; height: 18px; background: rgba(235, 225, 170, 0.75); transform: rotate(-4deg); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); }
+.sh-ad img { display: block; width: 100%; filter: grayscale(0.25) contrast(1.08); }
+.sh-ad figcaption { font-size: 12.5px; text-align: center; margin-top: 4px; }
+.sh-short h4 { font: 700 19px/1 'Plate', sans-serif; text-transform: uppercase; color: var(--sh-red); margin-bottom: 2px; }
+.sh-short { border-bottom: 2px dashed rgba(0, 0, 0, 0.3); padding-bottom: 6px; margin-bottom: 8px; }
+.sh-box { border: 3px solid var(--sh-ink); padding: 6px 8px 2px; background: rgba(255, 255, 255, 0.35); margin-bottom: 10px; }
+.sh-box h4, .sh-tip h4 { font: 700 16px 'Plate', sans-serif; letter-spacing: 0.08em; margin-bottom: 4px; }
+.sh-row { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px dotted rgba(0, 0, 0, 0.4); padding: 2px 0; font-size: 13.5px; }
+.sh-row b { font-weight: 400; color: var(--sh-red); text-align: right; }
+.sh-servo { background: var(--sh-yel); }
+.sh-crime { margin-top: 14px; padding: 10px; background: var(--sh-ink); color: #eee8da; }
+.sh-crimebar { font: 700 14px 'Plate', sans-serif; letter-spacing: 0.2em; color: var(--sh-yel); margin-bottom: 8px; }
+.sh-crime figure { margin: 6px 0 10px; padding: 5px; background: #fff; transform: rotate(var(--tilt, 0deg)); position: relative; }
+.sh-crime img { display: block; width: 100%; filter: grayscale(1) contrast(1.25) brightness(1.05); }
+.sh-crime h3 { font: 700 clamp(24px, 7vw, 36px)/0.95 'Plate', sans-serif; text-transform: uppercase; color: #fff; margin-bottom: 6px; }
+.sh-foot { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 12px; }
+@media (min-width: 620px) { .sh-foot { grid-template-columns: 1fr 1fr; } }
+.sh-tip { background: var(--sh-red); color: #fff; padding: 8px 10px 4px; transform: rotate(0.8deg); }
+.sh-box p { font-size: 13.5px; margin-bottom: 5px; }
+.sh-staple { height: 26px; margin: 18px 0 8px; border-top: 4px double var(--sh-ink); position: relative; }
+.sh-staple::after { content: ''; position: absolute; left: 50%; top: 6px; width: 40px; height: 4px; margin-left: -20px; background: linear-gradient(90deg, #888, #ddd, #888); border-radius: 2px; }
+.sh-end { margin-top: 16px; padding: 10px; border: 3px dashed var(--sh-red); font-size: 13px; text-align: center; }
+
+/* ---------- The Small Hours: an art deco society journal from a city whose lights stay on ---------- */
+.sm {
+  --sm-gold: #d8b060;
+  --sm-gold-hi: #f2d898;
+  --sm-ink: #e8e0cc;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 22px 18px 30px;
+  color: var(--sm-ink);
+  font: 16px/1.5 'Courier Body', Georgia, serif;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 60px, rgba(216, 176, 96, 0.035) 60px 61px),
+    radial-gradient(ellipse at 50% 0%, rgba(216, 176, 96, 0.16), transparent 50%),
+    linear-gradient(180deg, #161a26, #0e1018 40%, #12141c);
+  border: 1px solid rgba(216, 176, 96, 0.5);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.7), inset 0 0 0 6px #0e1018, inset 0 0 0 7px rgba(216, 176, 96, 0.55);
+}
+.sm h1, .sm h2, .sm h4 { margin: 0; font-weight: 400; }
+.sm p { margin: 0 0 10px; }
+.sm-mast { text-align: center; padding: 10px 0 14px; border-bottom: 1px solid var(--sm-gold); position: relative; overflow: hidden; }
+.sm-sun { position: absolute; left: 50%; top: -120px; width: 300px; height: 300px; margin-left: -150px; background: repeating-conic-gradient(from 90deg, rgba(216, 176, 96, 0.22) 0 4deg, transparent 4deg 12deg); border-radius: 50%; -webkit-mask: radial-gradient(circle, transparent 30%, #000 31%, transparent 70%); mask: radial-gradient(circle, transparent 30%, #000 31%, transparent 70%); }
+.sm-over, .sm-under { position: relative; font: 13px/1.3 'Deco Thin', sans-serif; letter-spacing: 0.28em; text-transform: uppercase; color: var(--sm-gold); }
+.sm-mast h1 { position: relative; font: clamp(40px, 12vw, 76px)/1 'Deco', serif; letter-spacing: 0.04em; color: var(--sm-gold-hi); text-shadow: 0 0 18px rgba(216, 176, 96, 0.35); margin: 10px 0 8px; }
+.sm-dateline { display: flex; justify-content: center; align-items: center; gap: 12px; margin: 18px 0 14px; font: 13px 'Deco Thin', sans-serif; letter-spacing: 0.22em; text-transform: uppercase; color: var(--sm-gold); }
+.sm-dia { font-size: 9px; }
+.sm-plate { margin: 0 0 18px; }
+.sm-frame { padding: 6px; border: 1px solid var(--sm-gold); box-shadow: inset 0 0 0 3px #0e1018, inset 0 0 0 4px rgba(216, 176, 96, 0.5); }
+.sm-frame img { display: block; width: 100%; height: auto; }
+.sm-tall .sm-frame { max-width: 360px; margin: 0 auto; }
+.sm-plate figcaption { margin-top: 8px; font-style: italic; font-size: 15px; text-align: center; color: #cfc6b0; }
+.sm-plate figcaption b { display: block; font: normal 18px 'Deco', serif; letter-spacing: 0.06em; color: var(--sm-gold-hi); margin-bottom: 2px; }
+.sm-feature h2 { font: clamp(26px, 7vw, 38px)/1.1 'Deco', serif; color: var(--sm-gold-hi); text-align: center; letter-spacing: 0.02em; }
+.sm-by { text-align: center; font: 12px 'Deco Thin', sans-serif; letter-spacing: 0.24em; text-transform: uppercase; color: var(--sm-gold); margin: 6px 0 12px !important; }
+.sm-body { text-align: justify; hyphens: auto; -webkit-hyphens: auto; }
+.sm-body::first-letter { float: left; font: 3.4em/0.82 'Deco', serif; color: var(--sm-gold-hi); margin: 6px 8px 0 0; }
+.sm-pair { display: grid; grid-template-columns: 1fr; gap: 14px; margin: 18px 0; }
+@media (min-width: 620px) { .sm-pair { grid-template-columns: 1fr 1fr; } }
+.sm-box { padding: 12px 14px 6px; border: 1px solid rgba(216, 176, 96, 0.6); background: rgba(216, 176, 96, 0.04); }
+.sm-box h4, .sm-library h4 { font: 18px 'Deco', serif; letter-spacing: 0.08em; text-align: center; color: var(--sm-gold-hi); margin-bottom: 8px; }
+.sm-box p { font-size: 15px; }
+.sm-orn { text-align: center; color: var(--sm-gold); margin: -4px 0 6px; }
+.sm-desk dl { margin: 0; }
+.sm-desk dt { font: 11.5px 'Deco Thin', sans-serif; letter-spacing: 0.2em; text-transform: uppercase; color: var(--sm-gold); margin-top: 6px; }
+.sm-desk dd { margin: 2px 0 6px; font-style: italic; font-size: 15px; }
+.sm-library { border-top: 1px solid var(--sm-gold); padding-top: 14px; }
+.sm-libnote { text-align: center; font-style: italic; font-size: 14px; color: #a8a090; }
+.sm-rule { text-align: center; margin: 22px 0 6px; color: var(--sm-gold); font-size: 10px; letter-spacing: 0.6em; border-top: 1px solid rgba(216, 176, 96, 0.4); padding-top: 10px; }
+.sm-end { margin-top: 18px; text-align: center; font-style: italic; font-size: 14px; color: #b8b0a0; border-top: 1px solid var(--sm-gold); padding-top: 12px; }
+.pt { white-space: nowrap; }
+@media (max-width: 420px) {
+  .pt { min-width: 0; padding: 6px 9px 5px; font-size: 12px; }
+  .sm-dateline { gap: 8px; font-size: 11.5px; letter-spacing: 0.14em; }
+  .sm-over, .sm-under { letter-spacing: 0.18em; font-size: 12px; }
+}
