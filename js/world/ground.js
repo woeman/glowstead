@@ -1,6 +1,7 @@
 // The land: red dirt plains, the healed green paddock, rocks, grass that moves in the wind,
 // spinifex and saltbush, dead gums and far-off mesas.
 import * as THREE from 'three';
+import { dress, loadPhoto, cardsFor } from './phototex.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, fbm, contactShadow, canvasTex } from './util.js';
 import { SCENERY } from './quality.js';
@@ -134,6 +135,35 @@ function windMaterial(params, windU) {
   return m;
 }
 
+// A 1 px mid-grey, for photo slots in a shader before the photo arrives.
+let grey = null;
+function greyTex() {
+  if (!grey) { grey = new THREE.DataTexture(new Uint8Array([107, 107, 107, 255]), 1, 1); grey.needsUpdate = true; }
+  return grey;
+}
+// A seamless photo as a repeating texture (null if it can't load).
+function photoTex(name) {
+  return loadPhoto(name).then((img) => {
+    if (!img) return null;
+    const t = new THREE.Texture(img);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 4;
+    t.needsUpdate = true;
+    return t;
+  });
+}
+// A soft round fade, white in the middle to black at the rim, as an alpha map for ground decals.
+function radialFade() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(64, 64, 10, 64, 64, 64);
+  gr.addColorStop(0, '#fff'); gr.addColorStop(0.55, '#ddd'); gr.addColorStop(1, '#000');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+}
+
 export function createGround(scene, T, layout) {
   const R = rng(1234);
   const windU = { uTime: { value: 0 }, uWind: { value: 1 } };
@@ -180,10 +210,18 @@ export function createGround(scene, T, layout) {
   const groundMat = new THREE.MeshStandardMaterial({ map: T.dirt.map, bumpMap: T.dirt.bump, bumpScale: 1.2, vertexColors: true, roughness: 0.96, metalness: 0 });
   // Up close the dirt gets a second, finer layer of detail, and dry patches crack into a claypan,
   // the way it does in the reference pictures. Both are worked out per pixel from world position.
+  // Will's claypan and gibber photos, mixed in once they load (a 1 px grey stands in till then).
+  const tClay = { value: greyTex() };
+  const tGibber = { value: greyTex() };
+  const photoOn = { value: 0 };
+  Promise.all([photoTex('claypan'), photoTex('gibber')]).then(([a, b]) => { if (a && b) { tClay.value = a; tGibber.value = b; photoOn.value = 1; } });
   groundMat.onBeforeCompile = (sh) => {
     sh.uniforms.tCracks = { value: T.cracks };
+    sh.uniforms.tClay = tClay;
+    sh.uniforms.tGibber = tGibber;
+    sh.uniforms.photoOn = photoOn;
     sh.vertexShader = 'varying vec2 vWXZ;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWXZ = (modelMatrix * vec4(transformed, 1.0)).xz;');
-    sh.fragmentShader = 'uniform sampler2D tCracks; varying vec2 vWXZ;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+    sh.fragmentShader = 'uniform sampler2D tCracks; uniform sampler2D tClay; uniform sampler2D tGibber; uniform float photoOn; varying vec2 vWXZ;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       vec3 fine = texture2D(map, vWXZ * 0.42).rgb;
       diffuseColor.rgb *= mix(vec3(1.0), fine * 1.12, 0.55);
       vec4 ck = texture2D(tCracks, vWXZ * 0.16);
@@ -192,7 +230,15 @@ export function createGround(scene, T, layout) {
       float crack = (1.0 - ck.r) * patchy * dry;
       // Each clay plate is slightly domed: lighter in the middle, darker near the cracks.
       diffuseColor.rgb *= 1.0 + (ck.b - 0.5) * 0.18 * patchy * dry;
-      diffuseColor.rgb *= 1.0 - crack * 0.5;`);
+      diffuseColor.rgb *= 1.0 - crack * 0.5 * (1.0 - photoOn * 0.6);
+      // The photos: real claypan plates in the dry patches, and a gibber plain further out.
+      // Only their light and shade is used, so the ground keeps its own reds.
+      float clay = dot(texture2D(tClay, vWXZ * 0.45).rgb, vec3(0.3, 0.59, 0.11)) / 0.18;
+      float gib = dot(texture2D(tGibber, vWXZ * 0.6).rgb, vec3(0.3, 0.59, 0.11)) / 0.114;
+      float far = smoothstep(16.0, 30.0, length(vWXZ - vec2(1.5, -0.5))) * smoothstep(0.35, 0.65, texture2D(tCracks, vWXZ * 0.006 + 0.3).g);
+      float clayK = patchy * dry * photoOn;
+      diffuseColor.rgb *= mix(1.0, clamp(clay, 0.2, 1.8), clayK * 0.75);
+      diffuseColor.rgb *= mix(1.0, clamp(gib, 0.15, 2.0), far * dry * photoOn * 0.8);`);
   };
   const ground = new THREE.Mesh(geo, groundMat);
   ground.receiveShadow = true;
@@ -362,6 +408,7 @@ export function createGround(scene, T, layout) {
     bn.setXYZ(i, tmpN.x, tmpN.y, tmpN.z);
   }
   const bushMat = new THREE.MeshStandardMaterial({ map: leafTex, alphaTest: 0.45, side: THREE.DoubleSide, color: '#c8d2bc', roughness: 0.9 });
+  dress(bushMat, 'saltbush', { png: true, tint: '#f4f6f0' });
   const BUSH = 64;
   const bushes = new THREE.InstancedMesh(bushGeo, bushMat, BUSH);
   for (let i = 0; i < BUSH; i++) {
@@ -406,11 +453,74 @@ export function createGround(scene, T, layout) {
   flowers.count = fn;
   scene.add(flowers);
 
+  // ---- Photo tufts: real grass, dry grass, spinifex and paper daisies, as crossed picture cards ----
+  // Scattered among the modelled clumps, so close up the ground has real seed heads and petals.
+  // Each kind stays hidden until its picture loads. Cheap: four triangles each, one draw per kind.
+  const crossGeo = (w, h, n = 2) => {
+    const parts = [];
+    for (let k = 0; k < n; k++) {
+      const pg = new THREE.PlaneGeometry(w, h).translate(0, h / 2 - 0.01, 0);
+      pg.rotateY((k / n) * Math.PI);
+      parts.push(pg);
+    }
+    const gg = mergeGeometries(parts);
+    const nn = gg.attributes.normal;
+    for (let i = 0; i < nn.count; i++) nn.setXYZ(i, nn.getX(i) * 0.3, 0.95, nn.getZ(i) * 0.3);
+    return gg;
+  };
+  const tufts = (name, geo, count, where, scale, tint) => {
+    const mat = windMaterial({ vertexColors: false }, windU);
+    // Both sides of a card are lit as if facing up, so the back of a card doesn't turn dark.
+    const wind = mat.onBeforeCompile;
+    mat.onBeforeCompile = (sh) => {
+      wind(sh);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize(vNormal);');
+    };
+    cardsFor(mat, name, [], { tint, alphaTest: 0.4 });
+    const mesh = new THREE.InstancedMesh(geo, mat, count);
+    let n = 0;
+    let guard = 0;
+    while (n < count && guard++ < count * 60) {
+      const p2 = where();
+      if (!p2) continue;
+      const [x, z] = p2;
+      const sc = scale * (0.7 + R() * 0.6);
+      m4.compose(v.set(x, heightAt(x, z), z), q.setFromEuler(e.set(0, R() * 6, 0)), s3.set(sc, sc * (0.85 + R() * 0.3), sc));
+      mesh.setMatrixAt(n++, m4);
+    }
+    mesh.count = n;
+    mesh.castShadow = false;
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+  };
+  const inPaddock = (lo, hi, rx = 12.5, rz = 7.5) => () => {
+    const a = R() * Math.PI * 2;
+    const rr = Math.sqrt(R());
+    const x = 1.5 + Math.cos(a) * rx * rr;
+    const z = -0.2 + Math.sin(a) * rz * rr;
+    const h = healedAt(x, z);
+    return h >= lo && h <= hi && isClear(x, z, layout) ? [x, z] : null;
+  };
+  tufts('grass-green', crossGeo(0.34, 0.3), Math.round(520 * SCENERY.grass), inPaddock(0.55, 1), 1, '#e4ecd8');
+  tufts('grass-dry', crossGeo(0.36, 0.32), Math.round(360 * SCENERY.grass), inPaddock(0.05, 0.6, 16, 11), 1.1, '#f0e8d8');
+  tufts('daisies', crossGeo(0.26, 0.26), Math.round(160 * SCENERY.grass), inPaddock(0.6, 1, 12, 7), 1, '#ffffff');
+  tufts('spinifex', crossGeo(0.8, 0.52, 4), 160, () => {
+    const a = R() * Math.PI * 2;
+    const d = 9 + R() * 40;
+    const x = 1 + Math.cos(a) * d * 1.3;
+    const z = Math.sin(a) * d - 8;
+    return healedAt(x, z) <= 0.2 && isClear(x, z, layout) ? [x, z] : null;
+  }, 0.9, '#f4ecdc');
+
   // ---- Gum trees: smooth, continuous limbs that taper from a flared, buttressed base ----
   // Each limb is one bent tube (no joins to show), thinner and with fewer sides the further out it
   // goes. Most of the gums are long dead and bleached; the one beside the cottage is hanging on,
   // with a thin crown of drooping grey-green leaves.
   const barkMat = new THREE.MeshStandardMaterial({ map: T.bark.map, bumpMap: T.bark.bump, bumpScale: 1.5, color: '#efe6da', roughness: 0.85 });
+  // Living gums get Will's ghost gum bark photo, the dead ones his bleached dead-wood photo.
+  const liveBarkMat = barkMat.clone();
+  dress(liveBarkMat, 'ghost-bark', { repeat: [2, 2], bumpScale: 1.5, roughness: 0.7 });
+  dress(barkMat, 'dead-wood', { repeat: [2, 2], bumpScale: 2 });
   // Gum leaves: long, sickle-shaped, hanging in loose sprays, drawn on a see-through sheet.
   const gumLeafTex = canvasTex(256, 256, (g, w, h) => {
     g.clearRect(0, 0, w, h);
@@ -439,6 +549,10 @@ export function createGround(scene, T, layout) {
     for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(w / 2, 0); g.quadraticCurveTo(LR() * w, h * 0.3, LR() * w, h * 0.6); g.stroke(); }
   });
   const leafMat = new THREE.MeshStandardMaterial({ map: gumLeafTex, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.75, color: '#dfe4d0' });
+  dress(leafMat, 'gum-spray', { png: true, tint: '#f2f4ea' });
+  // Fallen leaves, twigs and bark under each gum: a disc of Will's leaf-litter photo that fades out.
+  const litterMat = new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false, alphaMap: radialFade(), roughness: 1, color: '#ffffff', opacity: 0, polygonOffset: true, polygonOffsetFactor: -2 });
+  photoTex('leaf-litter').then((t) => { if (t) { t.repeat.set(2, 2); litterMat.map = t; litterMat.opacity = 0.95; litterMat.needsUpdate = true; } });
 
   function limb(parts, pts, r0, r1, radial, flare) {
     const curve = new THREE.CatmullRomCurve3(pts);
@@ -496,7 +610,7 @@ export function createGround(scene, T, layout) {
       }
     }
     branch(new THREE.Vector3(0, -0.3, 0), new THREE.Vector3((Rt() - 0.5) * 0.25, 1, (Rt() - 0.5) * 0.25).normalize(), 2.9, 0.26, 0);
-    const tree = new THREE.Mesh(mergeGeometries(parts.map((g) => g.index ? g.toNonIndexed() : g)), barkMat);
+    const tree = new THREE.Mesh(mergeGeometries(parts.map((g) => g.index ? g.toNonIndexed() : g)), alive ? liveBarkMat : barkMat);
     tree.position.set(x, heightAt(x, z), z);
     tree.scale.setScalar(s);
     tree.rotation.y = Rt() * 6;
@@ -526,6 +640,11 @@ export function createGround(scene, T, layout) {
       scene.add(crown);
     }
     contactShadow(scene, x, z, 1.3 * s, 1.3 * s, 0.5);
+    const lit = new THREE.Mesh(new THREE.CircleGeometry(2.4 * s, 20).rotateX(-Math.PI / 2), litterMat);
+    lit.position.set(x, heightAt(x, z) + 0.02, z);
+    lit.receiveShadow = true;
+    lit.userData.keep = true;
+    scene.add(lit);
   }
   gum(-10.5, 4.5, 1.25, 11, true);
   gum(19, 3, 1.05, 12);
@@ -536,6 +655,7 @@ export function createGround(scene, T, layout) {
 
   // ---- Far-off mesas, flat-topped and banded, softened by haze ----
   const mesaMat = new THREE.MeshStandardMaterial({ color: '#b07a5e', roughness: 1 });
+  dress(mesaMat, 'red-rock', { repeat: [6, 1], tint: '#d8b8a4' });
   for (let i = 0; i < 18; i++) {
     const a = -Math.PI * 0.97 + (i / 17) * Math.PI * 0.94 + (R() - 0.5) * 0.08;
     const dist = 150 + R() * 50;

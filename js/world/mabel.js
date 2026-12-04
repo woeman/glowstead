@@ -2,6 +2,7 @@
 // a louvred vent that glows when she runs, two fuel gauges, a red valve wheel and pipes into the ground.
 import * as THREE from 'three';
 import { contactShadow, bakeGroup } from './util.js';
+import { dress } from './phototex.js';
 
 const R_BODY = 0.82;
 const BASE = 0.14; // top of the concrete pad
@@ -40,6 +41,11 @@ export function createMabel(scene, T, at) {
   const ventMat = new THREE.MeshStandardMaterial({ color: '#201610', emissive: '#ff9a3a', emissiveIntensity: 2, roughness: 0.5 });
   const dialMat = new THREE.MeshStandardMaterial({ map: T.dial, roughness: 0.5, emissive: '#ffd9a0', emissiveMap: T.dial, emissiveIntensity: 0 });
   const glass = new THREE.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: 0.18, roughness: 0.04, metalness: 0.1, envMapIntensity: 2.2, depthWrite: false });
+  // Old copper for the two big pipes; the brass and red paint take their photos once they load.
+  const copper = new THREE.MeshStandardMaterial({ color: '#a8643e', roughness: 0.45, metalness: 0.85 });
+  dress(copper, 'copper', { repeat: [4, 0.22], tint: '#f0d8c8', bumpScale: 1, roughness: 0.42 });
+  dress(brass, 'brass', { tint: '#f4e4c4', roughness: 0.32 });
+  dress(redPaint, 'red-drum', { tint: '#f0d0c8', bumpScale: 0.8 });
   const needleMat = new THREE.MeshStandardMaterial({ color: '#b2281e', roughness: 0.5 });
 
   // ---- Concrete pad, a little cracked ----
@@ -224,7 +230,7 @@ export function createMabel(scene, T, at) {
     path.add(new THREE.LineCurve3(new THREE.Vector3(0, y, -0.02), new THREE.Vector3(0, y, reach - bend)));
     path.add(new THREE.QuadraticBezierCurve3(new THREE.Vector3(0, y, reach - bend), new THREE.Vector3(0, y, reach), new THREE.Vector3(0, y - bend, reach)));
     path.add(new THREE.LineCurve3(new THREE.Vector3(0, y - bend, reach), new THREE.Vector3(0, -0.25, reach)));
-    add(new THREE.Mesh(new THREE.TubeGeometry(path, 40, r, 14), steel), side);
+    add(new THREE.Mesh(new THREE.TubeGeometry(path, 40, r, 14), copper), side);
     flange(r, 0, y, 0.04, 'z');
     flange(r, 0, y, reach * 0.5, 'z');
     flange(r, 0, 0.08, reach, 'y');

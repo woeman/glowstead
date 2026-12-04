@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, fbm, canvasTex } from './util.js';
 import { heightAt } from './ground.js';
+import { underpaint, weatherOver, dress } from './phototex.js';
 
 // The road's path: from behind the farm, past the billboard, off to the horizon.
 export const ROAD = [
@@ -119,12 +120,25 @@ export function createDistance(scene, T) {
   roadGeo.setIndex(ri);
   roadGeo.computeVertexNormals();
   const road = new THREE.Mesh(roadGeo, new THREE.MeshStandardMaterial({ map: roadTex, transparent: true, roughness: 1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+  // Real cracked bitumen under the painted lines, keeping the painted fade at the road's edges.
+  underpaint(roadTex, 'asphalt', (c, img, w, h) => {
+    const t = document.createElement('canvas');
+    t.width = w; t.height = h;
+    const g = t.getContext('2d');
+    g.drawImage(c.canvas, 0, 0);
+    weatherOver(g, img, w, h, 0.75);
+    c.save();
+    c.globalCompositeOperation = 'source-in';
+    c.drawImage(t, 0, 0);
+    c.restore();
+  });
   road.receiveShadow = true;
   road.renderOrder = 1;
   scene.add(road);
 
   // ---- Telegraph poles beside the road, shrinking into the distance, wires sagging between ----
   const poleMat = new THREE.MeshStandardMaterial({ map: T.oldWood.map, color: '#6a5444', roughness: 1 });
+  dress(poleMat, 'pole', { repeat: [1, 3], tint: '#a89888' });
   const poleGeo = mergeGeometries([
     new THREE.CylinderGeometry(0.1, 0.13, 7, 6).translate(0, 3.5, 0),
     new THREE.BoxGeometry(1.5, 0.1, 0.1).translate(0, 6.6, 0),

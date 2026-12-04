@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { CROPS } from '../crops.js';
 import { isRipe } from '../state.js';
 import { rng, contactShadow, bakeGroup } from './util.js';
+import { heightAt } from './ground.js';
 import { PHONE } from './quality.js';
 import { imgSrc } from '../paper-util.js';
 
@@ -185,7 +186,14 @@ export function createBeds(scene, T, positions) {
     cupGeo.computeVertexNormals();
   }
   const cardMat = (map) => new THREE.MeshStandardMaterial({ map, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.7 });
-  const P = { ready: false, seedling: null, potatoFlower: null, gourdFlower: null };
+  const P = { ready: false, seedling: null, potatoFlower: null, gourdFlower: null, tendril: null };
+  // Materials whose glow pictures light up at night: [material, by day, extra at night].
+  const glowing = [];
+  const glowCard = (map, emap, day, night) => {
+    const m = cardMat(map);
+    if (emap) { m.emissiveMap = emap; m.emissive.set('#ffffff'); glowing.push([m, day, night]); }
+    return m;
+  };
   const cropMats = {};
   for (const [id, c] of Object.entries(CROPS)) {
     cropMats[id] = {
@@ -355,6 +363,17 @@ export function createBeds(scene, T, positions) {
         }
         g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.003, 3), M.stalk));
       }
+      if (P.tendril && f > 0.2) {
+        // Photo tendrils with glowing nodes, curling up off the vine.
+        for (let k = 0; k < 2; k++) {
+          const c = new THREE.Mesh(cardGeo, P.tendril);
+          const a = r() * Math.PI * 2, rr = 0.22 + r() * 0.12 * s;
+          c.scale.set(0.07 * s, 0.14 * s, 1);
+          c.position.set(Math.cos(a) * rr, 0, Math.sin(a) * rr);
+          c.rotation.set((r() - 0.5) * 0.5, r() * Math.PI, (r() - 0.5) * 0.6);
+          g.add(c);
+        }
+      }
       if (f > 0.3) {
         const gd = new THREE.Mesh(gourdGeo, M.fruit);
         const gs = Math.min(1, (f - 0.25) * 1.4) * 1.35;
@@ -374,8 +393,64 @@ export function createBeds(scene, T, positions) {
     return g;
   }
 
+  let M_LANTERN_GLOW = false;
+  // Blue glowing mushrooms in the shade along the beds' timber edges, and fallen gum leaves with
+  // lime veins on the paddock: one draw call each, glowing softly at night.
+  function scatterGround(mu, muG, gl, glG) {
+    const r = rng(808);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s3 = new THREE.Vector3();
+    const cross = (w, h) => {
+      const a = new THREE.PlaneGeometry(w, h).translate(0, h / 2 - 0.005, 0);
+      const b = a.clone().rotateY(Math.PI / 2);
+      const pa = a.attributes.position.array, pb = b.attributes.position.array;
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute([...pa, ...pb], 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute([...a.attributes.uv.array, ...b.attributes.uv.array], 2));
+      geo.setAttribute('normal', new THREE.Float32BufferAttribute(new Array(pa.length + pb.length).fill(0).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+      geo.setIndex([...a.index.array, ...Array.from(b.index.array, (i) => i + pa.length / 3)]);
+      return geo;
+    };
+    const place = (geo, mat, n, at) => {
+      const mesh = new THREE.InstancedMesh(geo, mat, n);
+      for (let i = 0; i < n; i++) { at(i, v, e, s3); m4.compose(v, q.setFromEuler(e), s3); mesh.setMatrixAt(i, m4); }
+      mesh.castShadow = false;
+      mesh.receiveShadow = true;
+      mesh.userData.keep = true;
+      scene.add(mesh);
+    };
+    const muMat = glowCard(mu, muG, 0.12, 2.4);
+    place(cross(0.22, 0.22), muMat, beds.length * 2, (i, p, rot, sc) => {
+      const bg = beds[i >> 1].g;
+      const side = r() < 0.5 ? -1 : 1;
+      const along = (r() - 0.5) * BED_W * 0.9;
+      const lx = r() < 0.5 ? along : side * (BED_W / 2 + 0.07);
+      const lz = lx === along ? side * (BED_D / 2 + 0.07) : (r() - 0.5) * BED_D * 0.8;
+      p.set(bg.position.x + lx, 0, bg.position.z + lz);
+      p.y = heightAt(p.x, p.z) - 0.01;
+      rot.set(0, r() * 6, 0);
+      sc.setScalar(0.7 + r() * 0.7);
+    });
+    if (gl) {
+      const glMat = glowCard(gl, glG, 0.02, 0.9);
+      const flat = new THREE.PlaneGeometry(0.06, 0.12).rotateX(-Math.PI / 2);
+      place(flat, glMat, 70, (i, p, rot, sc) => {
+        const a = r() * Math.PI * 2, rr = Math.sqrt(r());
+        p.set(1.5 + Math.cos(a) * 11 * rr, 0, -0.2 + Math.sin(a) * 6.5 * rr);
+        p.y = heightAt(p.x, p.z) + 0.012;
+        rot.set((r() - 0.5) * 0.2, r() * 6, (r() - 0.5) * 0.2);
+        sc.setScalar(0.8 + r() * 0.6);
+      });
+    }
+  }
+
   // Load the photos, then rebuild every bed's plants with them.
   (async () => {
+    const G = (n, o = {}) => photo(`art/tex/${n}-glow.jpg`, { small: false, ...o });
+    const [lbG, fpG, fgG, gsG, td, tdG, mu, muG, gl, glG] = await Promise.all([
+      G('leaf-beet'), G('flower-potato'), G('flower-gourd'), G('gourd-skin', { repeat: [2, 1] }),
+      photo('art/tex/tendril.png'), G('tendril'), photo('art/tex/mushrooms.png'), G('mushrooms'),
+      photo('art/tex/gum-leaf.png'), G('gum-leaf'),
+    ]);
     const [lb, lp, lg, fp, fg, sd, bs, bst, gs, gst, soil, soilB] = await Promise.all([
       photo('art/tex/leaf-beet.png'), photo('art/tex/leaf-potato.png'), photo('art/tex/leaf-gourd.png'),
       photo('art/tex/flower-potato.png'), photo('art/tex/flower-gourd.png'), photo('art/tex/seedling.png'),
@@ -397,8 +472,13 @@ export function createBeds(scene, T, positions) {
     leafPhoto('sparkbeet', lb, 0.5);
     leafPhoto('duskspud', lp, 0.75);
     leafPhoto('lantern', lg, 1.0, '#a9b89f'); // the pumpkin leaf's silver patches read too pale in full sun
-    if (fp) P.potatoFlower = cardMat(fp);
-    if (fg) P.gourdFlower = cardMat(fg);
+    // The glow pack: veins, petal edges and throats that shine after dark.
+    if (lbG && lb) { const m = cropMats.sparkbeet.leaf; m.emissiveMap = lbG; m.emissive.set('#ffffff'); glowing.push([m, 0.08, 3.2]); }
+    if (fp) P.potatoFlower = glowCard(fp, fpG, 0.1, 2.2);
+    if (fg) P.gourdFlower = glowCard(fg, fgG, 0.08, 1.8);
+    if (td) P.tendril = glowCard(td, tdG, 0.1, 2.4);
+    if (gs && gsG) { const m = cropMats.lantern.fruit; m.emissiveMap = gsG; m.emissive.set('#ffffff'); M_LANTERN_GLOW = true; }
+    if (mu) scatterGround(mu, muG, gl, glG);
     if (sd) P.seedling = cardMat(sd);
     const skin = (m, tex) => { if (!tex) return; m.map = tex; m.color.set('#ffffff'); m.needsUpdate = true; };
     skin(cropMats.sparkbeet.fruit, bs);
@@ -453,9 +533,12 @@ export function createBeds(scene, T, positions) {
     for (const [id, M] of Object.entries(cropMats)) {
       // The gourd glows from inside, so it needs less to look lit.
       const k = id === 'lantern' ? 0.3 : id === 'duskspud' ? 0.55 : 1;
-      M.fruit.emissiveIntensity = k * (dormant ? 0.1 : 1) * (0.06 + 1.5 * night);
+      M.fruit.emissiveIntensity = id === 'lantern' && M_LANTERN_GLOW
+        ? (dormant ? 0.1 : 1) * (0.15 + 2.6 * night) // the amber veins
+        : k * (dormant ? 0.1 : 1) * (0.06 + 1.5 * night);
       M.stalk.emissiveIntensity = (dormant ? 0 : 1) * night * 0.25;
     }
+    for (const [m, day, nightGlow] of glowing) m.emissiveIntensity = (dormant ? 0.15 : 1) * (day + nightGlow * night) * (0.92 + 0.08 * Math.sin(t * 1.7));
     selectMat.opacity = 0.6 + 0.35 * Math.sin(t * 4);
   }
 

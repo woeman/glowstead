@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { rng, canvasTex, corrugatedSheet, contactShadow, bakeShallow } from './util.js';
 import { heightAt } from './ground.js';
 import { createHomestead } from './homestead.js';
+import { dress } from './phototex.js';
 
 // Scale a geometry's UVs so a texture keeps its real-world size.
 function uvScale(geo, sx, sy) {
@@ -48,6 +49,9 @@ export function createBuildings(scene, T, L) {
   const trim = new THREE.MeshStandardMaterial({ color: '#4f8478', roughness: 0.75, map: T.oldWood.map, bumpMap: T.oldWood.bump, bumpScale: 1 });
   const ironMat = new THREE.MeshStandardMaterial({ map: T.iron.map, bumpMap: T.iron.bump, bumpScale: 1, roughness: 0.6, metalness: 0.55, side: THREE.DoubleSide });
   const rustIron = new THREE.MeshStandardMaterial({ map: T.iron.map, bumpMap: T.iron.bump, bumpScale: 1, color: '#c08060', roughness: 0.8, metalness: 0.4, side: THREE.DoubleSide });
+  // Real corrugated iron once the photo loads (sheets and the tank only; drums and blades keep the painted metal).
+  dress(ironMat, 'corrugated', { tint: '#e8e8e4', bumpScale: 1 });
+  dress(rustIron, 'corrugated', { tint: '#d8a888', bumpScale: 1 });
   const timber = new THREE.MeshStandardMaterial({ map: T.oldWood.map, bumpMap: T.oldWood.bump, bumpScale: 2, color: '#c8b8a0', roughness: 0.95 });
   const darkTimber = new THREE.MeshStandardMaterial({ map: T.oldWood.map, bumpMap: T.oldWood.bump, bumpScale: 2, color: '#7a6450', roughness: 0.95 });
   const rubber = new THREE.MeshStandardMaterial({ color: '#1e1c1b', roughness: 0.85 });
@@ -101,6 +105,7 @@ export function createBuildings(scene, T, L) {
     tp.push(new THREE.Vector2(0.98 + Math.sin((y / 0.076) * Math.PI * 2) * 0.016, y));
   }
   const tankMat = new THREE.MeshStandardMaterial({ map: T.iron.map, bumpMap: T.iron.bump, bumpScale: 1, color: '#d0b8a0', roughness: 0.7, metalness: 0.5 });
+  dress(tankMat, 'corrugated', { repeat: [1, 1], tint: '#f0e4d8', bumpScale: 1 });
   mesh(uvScale(new THREE.LatheGeometry(tp, 48), 6, 2), tankMat, tank, 0, SH + 0.1, 0);
   const lid = mesh(new THREE.ConeGeometry(1.02, 0.3, 48, 1, true), tankMat, tank, 0, SH + 0.1 + TH + 0.15, 0);
   lid.material = tankMat;
@@ -324,6 +329,7 @@ export function createBuildings(scene, T, L) {
   for (const [x, z, lying, planted] of L.tyres) tyre(x, z, lying, planted);
 
   const drumMats = ['#7a4a30', '#4f7a70', '#8a8478', '#a85a30'].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, metalness: 0.5, map: T.iron.map, bumpMap: T.iron.bump, bumpScale: 0.8 }));
+  dress([drumMats[0], drumMats[3]], 'red-drum', { tint: '#f0d8cc', bumpScale: 0.8 });
   const drumGeo = new THREE.CylinderGeometry(0.29, 0.29, 0.88, 24);
   const ringGeo = new THREE.TorusGeometry(0.295, 0.012, 6, 28);
   ringGeo.rotateX(Math.PI / 2);

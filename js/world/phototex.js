@@ -81,3 +81,94 @@ export function streakUnder(c, img, w, h) {
   c.drawImage(tmp, 0, 0, w, h);
   c.restore();
 }
+
+// Dress a material in one of Will's photos once it loads: a seamless surface (name.jpg, with
+// name-bump.jpg if bumpScale is given) or a cut-out (name.png, with see-through edges). The
+// painted look stays until then, and stays for good if the photo can't load.
+const texCache = new Map();
+function photoTexture(name, { png = false, bump = false } = {}) {
+  const key = `${name}|${png}|${bump}`;
+  if (!texCache.has(key)) {
+    texCache.set(key, (async () => {
+      let img;
+      if (png) {
+        img = await new Promise((resolve) => {
+          const im = new Image();
+          im.decoding = 'async';
+          im.onload = () => resolve(im);
+          im.onerror = () => resolve(null);
+          im.src = imgSrc(`art/tex/${name}.png`);
+        });
+      } else img = await loadPhoto(name, bump);
+      if (!img) return null;
+      const t = new THREE.Texture(img);
+      t.colorSpace = bump ? THREE.NoColorSpace : THREE.SRGBColorSpace;
+      t.wrapS = t.wrapT = png ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
+      t.anisotropy = 4;
+      t.needsUpdate = true;
+      return t;
+    })());
+  }
+  return texCache.get(key);
+}
+export async function dress(mats, name, { repeat = [1, 1], rotate = 0, tint = '#ffffff', bumpScale = 0, png = false, alphaTest = 0.45, roughness } = {}) {
+  const list = (Array.isArray(mats) ? mats : [mats]).filter(Boolean);
+  if (!list.length) return;
+  const [base, bump] = await Promise.all([photoTexture(name, { png }), bumpScale ? photoTexture(name, { bump: true }) : null]);
+  if (!base) return;
+  const use = (t) => {
+    if (!t) return null;
+    if (repeat[0] === 1 && repeat[1] === 1 && !rotate) return t;
+    const c = t.clone();
+    c.repeat.set(...repeat);
+    c.rotation = rotate;
+    c.needsUpdate = true;
+    return c;
+  };
+  const map = use(base);
+  const bmap = use(bump);
+  for (const m of list) {
+    m.map = map;
+    if (bmap) { m.bumpMap = bmap; m.bumpScale = bumpScale; }
+    m.color.set(tint);
+    if (png) { m.alphaTest = alphaTest; m.side = THREE.DoubleSide; }
+    if (roughness !== undefined) m.roughness = roughness;
+    m.needsUpdate = true;
+  }
+}
+
+// Lay a photo's light and shade over a painted canvas (multiply, keeping the average brightness),
+// so a texture with a careful layout (stripes, panels) picks up the photo's real stains and wear.
+export function weatherOver(c, img, w, h, amount = 0.8) {
+  const t = document.createElement('canvas');
+  t.width = w; t.height = h;
+  const g = t.getContext('2d');
+  g.drawImage(img, 0, 0, w, h);
+  const d = g.getImageData(0, 0, w, h);
+  const p = d.data;
+  let sum = 0;
+  for (let i = 0; i < p.length; i += 4) sum += p[i] * 0.3 + p[i + 1] * 0.59 + p[i + 2] * 0.11;
+  const mean = sum / (p.length / 4) || 1;
+  for (let i = 0; i < p.length; i += 4) {
+    const l = (p[i] * 0.3 + p[i + 1] * 0.59 + p[i + 2] * 0.11) / mean;
+    const v = Math.max(0, Math.min(255, 255 * (1 - amount + amount * l * 0.8)));
+    p[i] = p[i + 1] = p[i + 2] = v;
+    p[i + 3] = 255;
+  }
+  g.putImageData(d, 0, 0);
+  c.save();
+  c.globalCompositeOperation = 'multiply';
+  c.drawImage(t, 0, 0);
+  c.restore();
+}
+
+// Show a set of photo cards (leaves, flowers) only once their photo has loaded, hiding the painted
+// stand-ins at the same moment. The cards' material starts invisible.
+export function cardsFor(cardMat, name, standIns = [], opts = {}) {
+  cardMat.visible = false;
+  return dress(cardMat, name, { png: true, ...opts }).then(() => {
+    if (!cardMat.map) return;
+    cardMat.visible = true;
+    for (const m of standIns) m.visible = false;
+  });
+}

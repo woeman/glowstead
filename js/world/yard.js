@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { rng, canvasTex, contactShadow, bakeGroup } from './util.js';
 import { heightAt } from './ground.js';
 import { SCENERY } from './quality.js';
-import { underpaint } from './phototex.js';
+import { underpaint, dress, cardsFor } from './phototex.js';
 
 // The path's centre line, from the paddock's back fence to the roadhouse. Also read by ground.js,
 // so rocks and spinifex keep off it.
@@ -72,6 +72,18 @@ export function createYard(scene, T) {
   const dab = (geo, i, x, y, z, parent, cast) => add(paint(geo, i), palMat, x, y, z, parent, cast);
   const bulbMat = new THREE.MeshStandardMaterial({ color: '#e8d8b0', emissive: '#ffb45a', emissiveIntensity: 0.05, roughness: 0.2, metalness: 0.1 });
   const emberMat = new THREE.MeshStandardMaterial({ color: '#5a4c46', emissive: '#ff5a1a', emissiveIntensity: 0.1, roughness: 1 });
+  // Photo materials (each swaps in its picture once it loads; until then they look much the same).
+  dress(stone, 'river-rocks', { repeat: [0.6, 0.6], tint: '#e8dccc', bumpScale: 1.5 });
+  const vinylMat = new THREE.MeshStandardMaterial({ color: '#b04a3a', roughness: 0.55 });
+  dress(vinylMat, 'vinyl', { tint: '#f0dcd0', bumpScale: 1, roughness: 0.5 });
+  const vineMat = new THREE.MeshStandardMaterial({ map: palTex, roughness: 0.7, flatShading: true });
+  const grapeMat = new THREE.MeshStandardMaterial({ map: palTex, roughness: 0.4, flatShading: true });
+  const vineCard = new THREE.MeshStandardMaterial({ roughness: 0.75, side: THREE.DoubleSide });
+  const grapeCard = new THREE.MeshStandardMaterial({ roughness: 0.4, side: THREE.DoubleSide });
+  cardsFor(vineCard, 'grape-leaf', [vineMat], { tint: '#d8e0c8' });
+  cardsFor(grapeCard, 'grapes', [grapeMat]);
+  const leafCardGeo = new THREE.PlaneGeometry(0.26, 0.26);
+  const bunchCardGeo = new THREE.PlaneGeometry(0.16, 0.2);
   const lanternMat = new THREE.MeshStandardMaterial({ color: '#f8e8c0', emissive: '#ffb050', emissiveIntensity: 0, roughness: 0.2, transparent: true, opacity: 0.85 });
 
   // ---- The path: flagstones set in pale gravel ----
@@ -313,19 +325,19 @@ export function createYard(scene, T) {
     contactShadow(f, 1.25, -0.6, 0.3, 0.3, 0.4);
     contactShadow(f, -1.1, -0.85, 0.3, 0.3, 0.4);
 
-    // An old vinyl lounge, sun-faded mustard, dragged out years ago and never taken back in.
+    // An old vinyl lounge, sun-faded red, dragged out years ago and never taken back in.
     const lounge = new THREE.Group();
     lounge.position.set(-0.2, 0, 1.55);
     lounge.rotation.y = Math.PI + 0.1;
     f.add(lounge);
-        dab(new THREE.BoxGeometry(1.75, 0.28, 0.78), VINYL, 0, 0.3, 0, lounge);
+        add(new THREE.BoxGeometry(1.75, 0.28, 0.78), vinylMat, 0, 0.3, 0, lounge);
     for (const x of [-0.42, 0.42]) {
-      const cu = dab(new THREE.BoxGeometry(0.82, 0.14, 0.66), VINYL, x, 0.51, 0.04, lounge);
+      const cu = add(new THREE.BoxGeometry(0.82, 0.14, 0.66), vinylMat, x, 0.51, 0.04, lounge);
       cu.rotation.z = (x < 0 ? 1 : -1) * 0.02;
     }
-    const back = dab(new THREE.BoxGeometry(1.75, 0.55, 0.18), VINYL, 0, 0.66, -0.32, lounge);
+    const back = add(new THREE.BoxGeometry(1.75, 0.55, 0.18), vinylMat, 0, 0.66, -0.32, lounge);
     back.rotation.x = -0.14;
-    for (const x of [-0.94, 0.94]) dab(new THREE.BoxGeometry(0.16, 0.5, 0.78), VINYL, x, 0.45, 0, lounge);
+    for (const x of [-0.94, 0.94]) add(new THREE.BoxGeometry(0.16, 0.5, 0.78), vinylMat, x, 0.45, 0, lounge);
     for (const x of [-0.8, 0.8]) for (const z of [-0.3, 0.3]) add(new THREE.CylinderGeometry(0.03, 0.02, 0.16, 5), wire, x, 0.08, z, lounge, false);
     contactShadow(lounge, 0, 0, 1.0, 0.5, 0.55);
   }
@@ -363,6 +375,13 @@ export function createYard(scene, T) {
       c.fillRect(w * 0.7, 0, w * 0.3, h * 0.25);
       c.globalCompositeOperation = 'source-over';
     });
+    // Will's shade-cloth photo replaces the painted weave, keeping the ragged holes.
+    underpaint(clothTex, 'shade-cloth', (c, img, w, h) => {
+      c.save();
+      c.globalCompositeOperation = 'source-atop';
+      for (let x = 0; x < w; x += 128) for (let y = 0; y < h; y += 128) c.drawImage(img, x, y, 128, 128);
+      c.restore();
+    });
     const cloth = add(new THREE.PlaneGeometry(W + 0.2, D + 0.2, 6, 4), new THREE.MeshStandardMaterial({ map: clothTex, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 1 }), 0, 2.62, 0, p);
     cloth.rotation.x = -Math.PI / 2;
     const cp = cloth.geometry.attributes.position;
@@ -371,17 +390,25 @@ export function createYard(scene, T) {
     // The grapevine: up two posts and along the front beam and rafters, in small leafy clusters.
     const cluster = new THREE.IcosahedronGeometry(0.13, 1);
     const vineAt = (x, y, z, k) => {
-      const cm = dab(cluster, k % 3 ? LEAF : LEAF_DARK, x, y, z, p, small);
+      const cm = add(paint(cluster, k % 3 ? LEAF : LEAF_DARK), vineMat, x, y, z, p, small);
       cm.scale.set(0.8 + R() * 0.9, 0.5 + R() * 0.4, 0.7 + R() * 0.7);
       cm.rotation.set(R() * 3, R() * 3, R() * 3);
+      // Photo leaves, three to a cluster, turned every which way.
+      for (let j = 0; j < 3; j++) {
+        const lc = add(leafCardGeo, vineCard, x + (R() - 0.5) * 0.18, y + (R() - 0.5) * 0.1, z + (R() - 0.5) * 0.18, p, false);
+        lc.rotation.set(-0.9 + R() * 1.8, R() * 6.3, R() * 1.2 - 0.6);
+        lc.scale.setScalar(0.8 + R() * 0.5);
+      }
     };
     for (let k = 0; k < 26; k++) vineAt(-W / 2 + R() * W, 2.5 + (R() - 0.4) * 0.22, D / 2 + (R() - 0.5) * 0.35, k);
     for (let k = 0; k < 10; k++) vineAt(-W / 2 + R() * W * 0.5, 2.62, D / 2 - R() * D * 0.7, k);
     for (const x of [-W / 2, W / 2]) for (let k = 0; k < 7; k++) vineAt(x + (R() - 0.5) * 0.12, 0.25 + k * 0.32, D / 2 + 0.05, k);
     // Bunches of grapes hanging under the front beam.
     for (let k = 0; k < 6; k++) {
-      const gb = dab(new THREE.ConeGeometry(0.06, 0.16, 6), GRAPE, -W / 2 + 0.3 + R() * (W - 0.6), 2.3, D / 2 + (R() - 0.5) * 0.2, p, false);
+      const gx = -W / 2 + 0.3 + R() * (W - 0.6), gz = D / 2 + (R() - 0.5) * 0.2;
+      const gb = add(paint(new THREE.ConeGeometry(0.06, 0.16, 6), GRAPE), grapeMat, gx, 2.3, gz, p, false);
       gb.rotation.x = Math.PI;
+      for (const ry of [0, Math.PI / 2]) add(bunchCardGeo, grapeCard, gx, 2.31, gz, p, false).rotation.y = ry + R() * 0.4;
     }
     // The table: an old panelled door, flaking teal paint, on two trestles.
     const doorTex = canvasTex(256, 128, (c, w, h) => {

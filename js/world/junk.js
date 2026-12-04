@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { rng, fbm, canvasTex, corrugatedSheet, contactShadow, bakeGroup } from './util.js';
 import { heightAt } from './ground.js';
+import { underpaint, weatherOver, dress } from './phototex.js';
 
 // Paint gone to rust: a base colour worn through in patches, with streaks running down.
 function rustPaint(R, base, { size = 512, wear = 0.5, label = null } = {}) {
@@ -82,11 +83,15 @@ export function createJunk(scene, T) {
   const rubber = M({ color: '#1c1b1a', roughness: 0.95, metalness: 0 });
   const glassDark = M({ color: '#1a1c1e', roughness: 0.1, metalness: 0.4, envMapIntensity: 1.5 });
   const chrome = M({ color: '#c8c8c0', roughness: 0.3, metalness: 0.9 });
+  // The photos' real stains and wear, laid over the painted layouts (which keep their lettering).
+  const weather = (tex, name, amount = 0.7) => underpaint(tex, name, (c, img, w, h) => weatherOver(c, img, w, h, amount));
+  dress(rubber, 'tyre', { repeat: [4, 1], tint: '#5a5856', bumpScale: 1.5 });
   const rustMat = M({ map: T.iron.map, color: '#a06a50', roughness: 0.9, metalness: 0.4 });
 
   // ---------------- A rusted old ute, nose down in the dirt, one wheel gone ----------------
   {
     const paint = M({ map: rustPaint(R, '#7f98a6', { wear: 0.7 }), roughness: 0.8, metalness: 0.3 });
+    weather(paint.map, 'rusty-paint');
     const ute = group(-9.5, -7.5, 0.9, 0.12);
     ute.rotation.z = 0.06;
     ute.rotation.x = -0.04;
@@ -128,6 +133,7 @@ export function createJunk(scene, T) {
     const gp = group(x, z, ry, sink);
     gp.rotation.z = tilt;
     const paint = M({ map: rustPaint(R, colour, { wear: 0.45, label }), roughness: 0.75, metalness: 0.4, side: THREE.DoubleSide });
+    weather(paint.map, 'container', 0.6);
     const L = 6.06;
     const H = 2.6;
     const W = 2.44;
@@ -180,6 +186,7 @@ export function createJunk(scene, T) {
     }
     ribs.wrapS = ribs.wrapT = THREE.RepeatWrapping;
     const shell = M({ map: shellTex, bumpMap: ribs, bumpScale: 1.0, roughness: 0.55, metalness: 0.35 });
+    weather(shellTex, 'caravan', 0.6);
     const stripe = M({ color: '#3f7468', roughness: 0.6 });
     const body = new THREE.Group();
     body.position.y = 0.55;
@@ -272,6 +279,7 @@ export function createJunk(scene, T) {
   {
     const bw = group(-12.3, -1.4, 1.2, 0);
     const red = M({ map: rustPaint(R, '#b8382a', { size: 256, wear: 0.4 }), roughness: 0.6, metalness: 0.4 });
+    weather(red.map, 'red-drum', 0.6);
     add(new THREE.BoxGeometry(0.7, 1.6, 0.5), red, bw, 0, 0.8, 0);
     const top = add(new THREE.CylinderGeometry(0.32, 0.32, 0.12, 20, 1, false, 0, Math.PI), red, bw, 0, 1.6, 0);
     top.rotation.set(Math.PI / 2, 0, Math.PI / 2);
@@ -313,6 +321,7 @@ export function createJunk(scene, T) {
     const bus = group(-44, -52, 0.9, 1.3);
     bus.rotation.z = 0.12;
     const paint = M({ map: rustPaint(R, '#d8a838', { wear: 0.65 }), roughness: 0.8 });
+    weather(paint.map, 'rusty-paint');
     add(new THREE.BoxGeometry(11, 3, 2.6), paint, bus, 0, 1.5, 0);
     for (let k = 0; k < 7; k++) add(new THREE.BoxGeometry(1.2, 0.9, 2.64), glassDark, bus, -4.5 + k * 1.45, 2.2, 0);
   }
@@ -329,6 +338,7 @@ export function createJunk(scene, T) {
       g.strokeStyle = '#c0c8cc'; g.lineWidth = 8; g.strokeRect(0, 0, w, h);
     });
     const panelMat = M({ map: sol, roughness: 0.18, metalness: 0.6, envMapIntensity: 1.6 });
+    weather(sol, 'solar', 0.5);
     const arr = group(-17.5, -7, 0.5, 0);
     for (let row = 0; row < 2; row++) {
       for (let k = 0; k < 4; k++) {

@@ -8,7 +8,16 @@ import * as THREE from 'three';
 import { rng, canvasTex, contactShadow } from './util.js';
 import { heightAt } from './ground.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { underpaint, streakUnder } from './phototex.js';
+import { underpaint, streakUnder, dress, weatherOver, cardsFor } from './phototex.js';
+
+// A cut-out photo card: a plane standing on its base, or hanging from its top.
+function card(mat, parent, w, h, x, y, z, ry = 0, hang = false) {
+  const g = new THREE.PlaneGeometry(w, h);
+  g.translate(0, hang ? -h / 2 : h / 2, 0);
+  const m = mesh(g, mat, parent, x, y, z, false);
+  m.rotation.y = ry;
+  return m;
+}
 
 function uvScale(geo, sx, sy) {
   const uv = geo.attributes.uv;
@@ -328,6 +337,7 @@ export function createHomestead(scene, T, at) {
     for (let i = 0; i < 300; i++) { g.fillStyle = `rgba(110,50,25,${Math.random() * 0.35})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 1); }
   });
   stripes.wrapS = stripes.wrapT = THREE.RepeatWrapping;
+  underpaint(stripes, 'awning', (c, img, w, h) => weatherOver(c, img, w, h, 0.7));
   // The front door: four panels, deep heritage green, worn at the handle.
   const doorTex = canvasTex(256, 512, (g, w, h) => {
     const R2 = rng(99);
@@ -446,6 +456,7 @@ export function createHomestead(scene, T, at) {
   const stoneMat = new THREE.MeshStandardMaterial({ map: stone.map, bumpMap: stone.bump, bumpScale: 1.6, roughness: 0.92 });
   const brickMat = new THREE.MeshStandardMaterial({ map: brick.map, bumpMap: brick.bump, bumpScale: 2, roughness: 0.9 });
   const ironTrim = new THREE.MeshStandardMaterial({ color: '#2e4a40', roughness: 0.55, metalness: 0.5 });
+  dress(ironTrim, 'cast-iron', { tint: '#86a898', bumpScale: 1.5 });
   const cream = new THREE.MeshStandardMaterial({ color: '#e6dcc4', roughness: 0.75 });
   const timber = new THREE.MeshStandardMaterial({ map: T.oldWood.map, bumpMap: T.oldWood.bump, bumpScale: 2, color: '#b8a488', roughness: 0.95 });
   const slate = new THREE.MeshStandardMaterial({ color: '#a8988a', roughness: 0.85, map: T.concrete.map });
@@ -453,6 +464,7 @@ export function createHomestead(scene, T, at) {
   const bracketMat = new THREE.MeshStandardMaterial({ map: bracketTex, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.5, metalness: 0.4 });
   const stripeMat = new THREE.MeshStandardMaterial({ map: stripes, roughness: 0.55, metalness: 0.35, side: THREE.DoubleSide });
   const doorMat = new THREE.MeshStandardMaterial({ map: doorTex, roughness: 0.7 });
+  underpaint(doorTex, 'green-door', (c, img, w, h) => weatherOver(c, img, w, h, 0.8));
   const winMat = new THREE.MeshStandardMaterial({ map: sashTex(false), emissiveMap: sashGlow, emissive: '#ffb860', emissiveIntensity: 0, roughness: 0.25, metalness: 0.1 });
   const winMat2 = new THREE.MeshStandardMaterial({ map: sashTex(true), emissiveMap: sashGlow, emissive: '#ffb860', emissiveIntensity: 0, roughness: 0.25, metalness: 0.1 });
   // Plain old glass for the fanlight and sidelights: sky at the top, a glint, the dark hall behind.
@@ -563,10 +575,14 @@ export function createHomestead(scene, T, at) {
     mesh(new THREE.BoxGeometry(ww + 0.35, 0.09, 0.22), stoneMat, g, 0, wy - wh / 2 - 0.08, 0.1);
     mesh(new THREE.BoxGeometry(ww, 0.2, 0.22), timber, g, 0, wy - wh / 2 - 0.25, 0.14);
     for (let k = 0; k < 7; k++) mesh(new THREE.SphereGeometry(0.07 + R() * 0.04, 6, 5), k % 2 ? leafMat : geranium, g, -ww / 2 + 0.1 + k * (ww - 0.2) / 6, wy - wh / 2 - 0.1, 0.16 + R() * 0.04, false);
+    // Will's geranium photo, a row of sprigs standing in the box (shown once it has loaded).
+    for (let k = 0; k < 4; k++) card(geraniumCard, g, 0.34, 0.34, -ww / 2 + 0.15 + k * (ww - 0.3) / 3, wy - wh / 2 - 0.17, 0.2 + (k % 2) * 0.03, (R() - 0.5) * 0.4);
     return g;
   };
   const leafMat = new THREE.MeshStandardMaterial({ color: '#4a6a30', roughness: 0.85 });
   const geranium = new THREE.MeshStandardMaterial({ color: '#d0403a', roughness: 0.7, emissive: '#400808', emissiveIntensity: 0.2 });
+  const geraniumCard = new THREE.MeshStandardMaterial({ roughness: 0.7 });
+  cardsFor(geraniumCard, 'geranium', [leafMat, geranium]);
   sash(-2.6, fz, 0, winMat);
   sash(2.6, fz, 0, winMat2);
   // Side windows.
@@ -703,6 +719,8 @@ export function createHomestead(scene, T, at) {
   }
 
   // ---------------- Tall brick chimneys with corbelled tops and pots ----------------
+  const potMat = new THREE.MeshStandardMaterial({ color: '#b0603e', roughness: 0.8 });
+  dress(potMat, 'terracotta', { repeat: [2, 1], bumpScale: 1 });
   for (const [x, z] of [[-W / 2 + 0.6, -0.4], [W / 2 - 0.6, 0.5]]) {
     const h = apexY + 0.9;
     mesh(uvScale(new THREE.BoxGeometry(0.85, h, 0.75), 1.4, h / 1.1), brickMat, house, x, h / 2, z);
@@ -711,7 +729,7 @@ export function createHomestead(scene, T, at) {
     mesh(uvScale(new THREE.BoxGeometry(1.05, 0.12, 0.95), 1.4, 0.15), brickMat, house, x, h - 0.12, z);
     mesh(new THREE.BoxGeometry(1.0, 0.06, 0.9), stoneMat, house, x, h - 0.03, z);
     for (const dz of [-0.17, 0.17]) {
-      const pot = mesh(new THREE.CylinderGeometry(0.1, 0.13, 0.42, 12), new THREE.MeshStandardMaterial({ color: '#b0603e', roughness: 0.8 }), house, x, h + 0.21, z + dz);
+      const pot = mesh(new THREE.CylinderGeometry(0.1, 0.13, 0.42, 12), potMat, house, x, h + 0.21, z + dz);
       void pot;
     }
   }
@@ -796,6 +814,14 @@ export function createHomestead(scene, T, at) {
   // Roses either side of the door and along the front, still flowering out of spite.
   const roseLeaf = new THREE.MeshStandardMaterial({ color: '#3e5a2c', roughness: 0.85 });
   const rose = new THREE.MeshStandardMaterial({ color: '#e07080', roughness: 0.7 });
+  const roseLeafCard = new THREE.MeshStandardMaterial({ roughness: 0.8 });
+  const roseCard = new THREE.MeshStandardMaterial({ roughness: 0.7 });
+  const wistCard = new THREE.MeshStandardMaterial({ roughness: 0.7, emissive: '#2a1a40', emissiveIntensity: 0.25 });
+  const wistLeafCard = new THREE.MeshStandardMaterial({ roughness: 0.8 });
+  // The photo leaves replace both the rose and the wisteria blobs, so swap them all together.
+  cardsFor(roseLeafCard, 'rose-leaves', [roseLeaf]);
+  cardsFor(roseCard, 'rose-flowers', [rose]);
+  cardsFor(wistLeafCard, 'wisteria-leaves');
   for (const x of [-1.25, 1.25, -4.4, 4.5]) {
     for (let k = 0; k < 9; k++) {
       const bx = x + (R() - 0.5) * 0.5;
@@ -804,9 +830,13 @@ export function createHomestead(scene, T, at) {
       mesh(new THREE.SphereGeometry(0.12 + R() * 0.08, 7, 6), roseLeaf, house, bx, by, bz, false);
       if (R() < 0.7) mesh(new THREE.SphereGeometry(0.045, 6, 5), rose, house, bx + 0.05, by + 0.08, bz + 0.08, false);
     }
+    // The photo version: crossed cards of rose leaves with flowering sprays through them.
+    for (let k = 0; k < 3; k++) card(roseLeafCard, house, 0.75, 0.85, x + (k - 1) * 0.2, FLOOR, D / 2 + 0.4, k * 1.1 + R() * 0.3);
+    for (let k = 0; k < 2; k++) card(roseCard, house, 0.5, 0.5, x + (k - 0.5) * 0.3, FLOOR + 0.45 + R() * 0.2, D / 2 + 0.5, (R() - 0.5) * 0.8);
   }
   // Wisteria climbing the left end of the verandah and spilling along the frieze.
   const wist = new THREE.MeshStandardMaterial({ color: '#a088d0', roughness: 0.7, emissive: '#2a1a40', emissiveIntensity: 0.25 });
+  cardsFor(wistCard, 'wisteria', [wist]);
   const vine = new THREE.MeshStandardMaterial({ color: '#5a4a38', roughness: 0.9 });
   const vineCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(-W / 2 + 0.15, FLOOR, FZ - 0.05),
@@ -819,16 +849,20 @@ export function createHomestead(scene, T, at) {
   for (let k = 0; k < 26; k++) {
     const p = vineCurve.getPointAt(0.35 + R() * 0.65);
     mesh(new THREE.SphereGeometry(0.16 + R() * 0.1, 7, 6), roseLeaf, house, p.x + (R() - 0.5) * 0.3, p.y + (R() - 0.5) * 0.2, p.z + 0.05 + R() * 0.15, false);
+    if (k % 2 === 0) card(wistLeafCard, house, 0.55, 0.55, p.x + (R() - 0.5) * 0.3, p.y + 0.15, p.z + 0.1, (R() - 0.5) * 0.6, true);
     if (R() < 0.75) {
       // Hanging flower racemes.
       const len = 0.25 + R() * 0.3;
-      const fl = mesh(new THREE.ConeGeometry(0.06, len, 6), wist, house, p.x + (R() - 0.5) * 0.4, p.y - len / 2 - 0.05, p.z + 0.12 + R() * 0.1, false);
+      const fx = p.x + (R() - 0.5) * 0.4, fz2 = p.z + 0.12 + R() * 0.1;
+      const fl = mesh(new THREE.ConeGeometry(0.06, len, 6), wist, house, fx, p.y - len / 2 - 0.05, fz2, false);
       fl.rotation.x = Math.PI;
+      card(wistCard, house, len * 0.4, len * 1.25, fx, p.y - 0.02, fz2 + 0.02, (R() - 0.5) * 0.6, true);
     }
   }
 
   // ---------------- A picket fence and a flagstone path to the gate ----------------
   const picket = new THREE.MeshStandardMaterial({ color: '#e4dccb', roughness: 0.8, map: T.oldWood.map });
+  dress(picket, 'white-paint', { repeat: [0.5, 1], bumpScale: 1.5 });
   const PF = FZ + 1.8;
   for (const side of [-1, 1]) {
     for (let k = 0; k < 18; k++) {
