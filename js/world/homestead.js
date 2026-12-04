@@ -285,11 +285,11 @@ export function createHomestead(scene, T, at) {
   // Cast-iron lace frieze: scrolls, roundels and a scalloped fringe.
   const lace = canvasTex(256, 128, (g, w, h) => {
     g.clearRect(0, 0, w, h);
-    g.strokeStyle = '#e8e2d2';
-    g.fillStyle = '#e8e2d2';
-    g.lineWidth = 6;
+    g.strokeStyle = '#ffffff';
+    g.fillStyle = '#ffffff';
+    g.lineWidth = 7;
     g.beginPath(); g.moveTo(0, 5); g.lineTo(w, 5); g.moveTo(0, h - 22); g.lineTo(w, h - 22); g.stroke();
-    g.lineWidth = 3.5;
+    g.lineWidth = 4.5;
     for (let k = 0; k < 2; k++) {
       const cx = w * (k + 0.5) / 2;
       const cy = (h - 22) / 2 + 3;
@@ -318,10 +318,10 @@ export function createHomestead(scene, T, at) {
   // A lace corner bracket for the top of each post.
   const bracketTex = canvasTex(128, 128, (g, w) => {
     g.clearRect(0, 0, w, w);
-    g.strokeStyle = '#e8e2d2';
-    g.lineWidth = 5;
+    g.strokeStyle = '#ffffff';
+    g.lineWidth = 7;
     g.beginPath(); g.moveTo(4, 4); g.lineTo(w - 4, 4); g.moveTo(4, 4); g.lineTo(4, w - 4); g.stroke();
-    g.lineWidth = 3.5;
+    g.lineWidth = 5;
     g.beginPath(); g.moveTo(w - 6, 6); g.quadraticCurveTo(10, 10, 6, w - 6); g.stroke();
     g.beginPath(); g.arc(34, 34, 12, 0, Math.PI * 2); g.stroke();
     g.beginPath(); g.moveTo(46, 30); g.bezierCurveTo(70, 18, 90, 28, 96, 12); g.stroke();
@@ -460,8 +460,9 @@ export function createHomestead(scene, T, at) {
   const cream = new THREE.MeshStandardMaterial({ color: '#e6dcc4', roughness: 0.75 });
   const timber = new THREE.MeshStandardMaterial({ map: T.oldWood.map, bumpMap: T.oldWood.bump, bumpScale: 2, color: '#b8a488', roughness: 0.95 });
   const slate = new THREE.MeshStandardMaterial({ color: '#a8988a', roughness: 0.85, map: T.concrete.map });
-  const laceMat = new THREE.MeshStandardMaterial({ map: lace, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.5, metalness: 0.4 });
-  const bracketMat = new THREE.MeshStandardMaterial({ map: bracketTex, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.5, metalness: 0.4 });
+  // Painted the same Brunswick green as the posts, as the lace on these cottages usually is.
+  const laceMat = new THREE.MeshStandardMaterial({ color: '#4e7262', map: lace, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.5, metalness: 0.4 });
+  const bracketMat = new THREE.MeshStandardMaterial({ color: '#4e7262', map: bracketTex, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.5, metalness: 0.4 });
   const stripeMat = new THREE.MeshStandardMaterial({ map: stripes, roughness: 0.55, metalness: 0.35, side: THREE.DoubleSide });
   const doorMat = new THREE.MeshStandardMaterial({ map: doorTex, roughness: 0.7 });
   underpaint(doorTex, 'green-door', (c, img, w, h) => weatherOver(c, img, w, h, 0.8));
@@ -777,15 +778,23 @@ export function createHomestead(scene, T, at) {
     mesh(new THREE.CylinderGeometry(0.05, 0.05, postH, 10), ironTrim, house, x, FLOOR + postH / 2, FZ - 0.12);
     mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.28, 10), ironTrim, house, x, FLOOR + 0.14, FZ - 0.12);
     mesh(new THREE.CylinderGeometry(0.11, 0.07, 0.14, 10), ironTrim, house, x, FLOOR + postH - 0.07, FZ - 0.12);
-    for (const s of [-1, 1]) {
-      if ((x === postXs[0] && s < 0) || (x === postXs[5] && s > 0)) continue;
-      const b = mesh(new THREE.PlaneGeometry(0.5, 0.5), bracketMat, house, x + s * 0.25, FLOOR + postH - 0.36, FZ - 0.12, false);
-      b.scale.x = -s;
+  }
+  // The lace, as it hangs on a real bullnose verandah: a frieze panel filling each bay between two
+  // posts, tucked right up under the beam, and a pair of corner brackets under each frieze, their
+  // straight edges against the post and the frieze, so every piece is held up by something.
+  const FH = 0.42; // frieze depth
+  const friezeTop = FLOOR + postH - 0.04;
+  for (let k = 0; k < postXs.length - 1; k++) {
+    const x0 = postXs[k] + 0.05, x1 = postXs[k + 1] - 0.05;
+    mesh(uvScale(new THREE.PlaneGeometry(x1 - x0, FH), Math.max(1, Math.round((x1 - x0) / 0.8)), 1), laceMat, house, (x0 + x1) / 2, friezeTop - FH / 2, FZ - 0.12, false);
+    // A thin iron rail along the frieze's lower edge, which the brackets hang from.
+    mesh(new THREE.BoxGeometry(x1 - x0, 0.03, 0.03), ironTrim, house, (x0 + x1) / 2, friezeTop - FH, FZ - 0.12, false);
+    for (const [px, s] of [[x0, 1], [x1, -1]]) {
+      const BS = 0.46;
+      const b = mesh(new THREE.PlaneGeometry(BS, BS), bracketMat, house, px + s * BS / 2, friezeTop - FH - BS / 2, FZ - 0.12, false);
+      b.scale.x = s; // the bracket's straight upright edge sits against the post
     }
   }
-  // Lace frieze along the top between the posts.
-  const frieze = mesh(uvScale(new THREE.PlaneGeometry(W - 0.3, 0.36), (W - 0.3) / 0.75, 1), laceMat, house, 0, FLOOR + postH - 0.2, FZ - 0.12, false);
-  void frieze;
   mesh(new THREE.BoxGeometry(W - 0.2, 0.12, 0.12), ironTrim, house, 0, FLOOR + postH + 0.02, FZ - 0.12);
   // The curved, candy-striped roof, springing from just under the main eave.
   const vr = mesh(bullnose(W + 0.2, VD + 0.05, TOP - (FLOOR + postH) - 0.1), stripeMat, house, 0, TOP - 0.15, D / 2);

@@ -18,8 +18,8 @@ const GradeShader = {
     time: { value: 0 },
     exposure: { value: 0.95 },
     sharpen: { value: 0.35 },
-    vignette: { value: 0.32 },
-    grain: { value: 0.04 },
+    vignette: { value: 0.38 },
+    grain: { value: 0.055 },
     warm: { value: 1 },
     contrast: { value: 1.08 },
     saturation: { value: 1.0 },
@@ -59,9 +59,15 @@ const GradeShader = {
       c = mix(vec3(l), c, saturation);
       // Warm highlights, cool shadows.
       c += warm * (vec3(0.025, 0.01, -0.02) * smoothstep(0.45, 1.0, l) + vec3(-0.012, 0.0, 0.02) * (1.0 - smoothstep(0.0, 0.4, l)));
-      // Dusty 80s film stock: lifted, warm blacks and a slightly faded top end.
-      c = mix(vec3(0.045, 0.03, 0.02), vec3(0.97, 0.95, 0.9), c);
-      c = mix(c, c * vec3(1.04, 0.98, 0.9), 0.5);
+      // Faded 80s film stock, like a print left in a servo window for a few summers: milky, warm
+      // blacks with a hint of teal in the deep shadows, creamy highlights that never reach white,
+      // softer colour that leans to peach and dusty orange, and a fine veil of red dust over it all.
+      float lf = dot(c, vec3(0.299, 0.587, 0.114));
+      c = mix(vec3(lf), c, 0.84);
+      c = mix(vec3(0.075, 0.07, 0.065), vec3(0.94, 0.9, 0.82), c);
+      c += vec3(-0.012, 0.006, 0.014) * (1.0 - smoothstep(0.05, 0.35, lf));
+      c *= mix(vec3(1.0), vec3(1.05, 0.99, 0.88), smoothstep(0.2, 0.8, lf));
+      c = mix(c, vec3(0.83, 0.68, 0.54), 0.07 + 0.05 * smoothstep(0.35, 1.0, 1.0 - vUv.y * 0.6));
       // Dormant farm: the colour drains out, with a faint sepia, like an old photo.
       if (dormant > 0.0) {
         float g = dot(c, vec3(0.299, 0.587, 0.114));
@@ -72,6 +78,10 @@ const GradeShader = {
       vec2 d = vUv - 0.5;
       c *= 1.0 - vignette * smoothstep(0.25, 0.85, dot(d, d) * 2.2);
       c += (hash(vUv * 731.0) - 0.5) * grain;
+      // The odd fleck of dust on the film, a different few each frame.
+      vec2 cell = floor(vUv * vec2(420.0, 260.0));
+      float fleck = step(0.99965, fract(sin(dot(cell, vec2(41.7, 289.3)) + floor(time * 9.0) * 7.13) * 43758.5453));
+      c = mix(c, c * 0.55 + vec3(0.02), fleck * 0.6);
       gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
     }`,
 };
@@ -138,8 +148,8 @@ export function createPost(renderer, scene, camera) {
     const u = grade.uniforms;
     u.time.value = t % 100;
     u.warm.value = 1 - night * 0.6;
-    u.sharpen.value = 0.35 * (1 - dust * 0.6);
-    u.contrast.value = 1.1 - dust * 0.05;
+    u.sharpen.value = 0.22 * (1 - dust * 0.6);
+    u.contrast.value = 1.06 - dust * 0.05;
     u.saturation.value = 0.98 - dust * 0.1;
     u.dormant.value = dormantK;
     composer.render();
