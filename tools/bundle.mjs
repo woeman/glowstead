@@ -32,7 +32,8 @@ const b64 = (f) => readFileSync(new URL(`../${f}`, import.meta.url)).toString('b
 const assets = {};
 for (const dir of ['art/ads', 'art/paper', 'art/tex', 'art/tex/sm']) for (const f of readdirSync(new URL(`../${dir}/`, import.meta.url)).filter((x) => x.endsWith('.jpg'))) assets[`${dir}/${f}`] = `data:image/jpeg;base64,${b64(`${dir}/${f}`)}`;
 for (const f of readdirSync(new URL('../art/models/', import.meta.url))) assets[`art/models/${f}`] = `data:${f.endsWith('.json') ? 'application/json' : 'application/octet-stream'};base64,${b64(`art/models/${f}`)}`;
-const css = read('style.css').replace(/url\((vendor\/fonts\/[^)]+\.woff2)\)/g, (_, f) => `url(data:font/woff2;base64,${b64(f)})`);
+const css = read('style.css').replace(/url\((vendor\/fonts\/[^)]+\.woff2)\)/g, (_, f) => `url(data:font/woff2;base64,${b64(f)})`)
+  .replace(/url\('(art\/tex\/[^']+\.jpg)'\)/g, (_, f) => `url(data:image/jpeg;base64,${b64(f)})`);
 
 let html = read('index.html')
   .replace(/<link rel="(manifest|icon|apple-touch-icon)"[^>]*>\n?/g, '')
