@@ -624,30 +624,52 @@ svg { stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round
 @media (prefers-reduced-motion: reduce) {
   .tag.ripe::before { animation: none; }
   .float { animation-duration: 0.01s; }
+  .boot-art { animation: none; }
 }
 
 /* ---------- start-up screen: the homestead's old terminal warming up ---------- */
 .boot {
   position: fixed;
   inset: 0;
-  display: grid;
-  place-items: center;
-  padding: 20px;
-  background: radial-gradient(ellipse at center, #1c1208, #070402 75%);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: #120a05;
+  overflow: hidden;
   z-index: 40;
   transition: opacity 0.7s ease;
 }
 .boot.done { opacity: 0; pointer-events: none; }
-.boot-screen {
-  width: min(420px, 100%);
-  padding: 22px 20px 20px;
-  font-size: 15px;
-  line-height: 1.45;
-  animation: flicker 2.4s steps(1) infinite;
+/* Will's concept painting of the homestead at golden hour, faded like an old print, drifting slowly closer. */
+.boot-art {
+  position: absolute;
+  inset: 0;
+  background: url('art/boot/homestead.jpg') 58% 40% / cover no-repeat;
+  filter: sepia(0.22) saturate(0.85) contrast(0.92) brightness(0.96);
+  animation: bootDrift 14s ease-out forwards;
 }
-.boot-head { font-family: var(--stencil); font-size: 19px; letter-spacing: 0.1em; color: var(--amber-hot); margin-bottom: 14px; }
-.boot-head span { font-family: var(--mono); font-size: 12px; opacity: 0.7; margin-left: 6px; }
-.boot-line { opacity: 0.85; margin-bottom: 14px; }
+.boot-art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(to bottom, rgba(18, 10, 5, 0) 45%, rgba(18, 10, 5, 0.55) 72%, rgba(12, 7, 3, 0.92) 100%),
+    radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.45) 100%);
+}
+@keyframes bootDrift { from { transform: scale(1.04); } to { transform: scale(1.14) translateY(-1.5%); } }
+.boot-screen {
+  position: relative;
+  width: min(460px, 100%);
+  padding: 0 22px calc(34px + env(safe-area-inset-bottom));
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: center;
+  color: #e8d8b8;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8);
+}
+.boot-title { font-family: var(--stencil); font-size: clamp(38px, 4vw, 58px); letter-spacing: 0.16em; color: var(--amber-hot); margin-bottom: 8px; text-shadow: 0 0 18px rgba(255, 170, 60, 0.35), 0 2px 8px rgba(0, 0, 0, 0.9); }
+.boot-line { font-family: var(--mono); font-size: 12px; letter-spacing: 0.08em; opacity: 0.8; margin-bottom: 10px; }
+.boot-msg { font-family: var(--mono); font-size: 12px; opacity: 0.85; }
 .boot-dots::after { content: ''; animation: dots 1.2s steps(4) infinite; }
 .boot-msg b { color: var(--amber-hot); }
 @keyframes dots { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }

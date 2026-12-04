@@ -434,11 +434,13 @@ export function createBeds(scene, T, positions) {
     });
     if (gl) {
       const glMat = glowCard(gl, glG, 0.02, 0.9);
+      glMat.polygonOffset = true;
+      glMat.polygonOffsetFactor = -2; // lying flat on the dirt: keep them from flickering into it
       const flat = new THREE.PlaneGeometry(0.06, 0.12).rotateX(-Math.PI / 2);
       place(flat, glMat, 70, (i, p, rot, sc) => {
         const a = r() * Math.PI * 2, rr = Math.sqrt(r());
         p.set(1.5 + Math.cos(a) * 11 * rr, 0, -0.2 + Math.sin(a) * 6.5 * rr);
-        p.y = heightAt(p.x, p.z) + 0.012;
+        p.y = heightAt(p.x, p.z) + 0.02;
         rot.set((r() - 0.5) * 0.2, r() * 6, (r() - 0.5) * 0.2);
         sc.setScalar(0.8 + r() * 0.6);
       });

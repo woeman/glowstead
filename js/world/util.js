@@ -139,13 +139,33 @@ export function bakeContactShadows(scene) {
     return g;
   });
   aoAll.length = 0;
-  const merged = new THREE.Mesh(mergeGeometries(geos), aoMat);
+  const merged = new THREE.Mesh(fixNormals(mergeGeometries(geos)), aoMat);
   merged.renderOrder = 1;
   scene.add(merged);
 }
 
 // Merge loose static meshes that share a material into one mesh each, to save draw calls.
 // Only touches plain meshes sitting directly in the scene (fence posts, tyres, drums, mesas and so on).
+// A normal of zero length (from a sliver of a triangle) or not-a-number makes the lighting
+// produce broken pixels on some graphics cards, and the glow then spreads them into a full-screen
+// flash. Point any such normal straight up instead.
+export function fixNormals(geo) {
+  const n = geo && geo.attributes && geo.attributes.normal;
+  if (!n) return geo;
+  const a = n.array;
+  let bad = 0;
+  for (let i = 0; i < a.length; i += 3) {
+    const l = a[i] * a[i] + a[i + 1] * a[i + 1] + a[i + 2] * a[i + 2];
+    if (!(l > 1e-10) || !Number.isFinite(l)) { a[i] = 0; a[i + 1] = 1; a[i + 2] = 0; bad++; }
+  }
+  if (bad) n.needsUpdate = true;
+  return geo;
+}
+export function fixAllNormals(root) {
+  const seen = new Set();
+  root.traverse((o) => { if (o.geometry && !seen.has(o.geometry)) { seen.add(o.geometry); fixNormals(o.geometry); } });
+}
+
 export function bakeStatic(scene) {
   scene.updateMatrixWorld(true);
   const buckets = new Map();
@@ -165,7 +185,7 @@ export function bakeStatic(scene) {
       g.morphAttributes = {};
       return g.applyMatrix4(o.matrixWorld);
     });
-    const geo = mergeGeometries(geos);
+    const geo = fixNormals(mergeGeometries(geos));
     if (!geo) continue;
     const m = new THREE.Mesh(geo, list[0].material);
     m.castShadow = list[0].castShadow;
@@ -207,7 +227,7 @@ export function bakeGroup(root) {
       if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
       return g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
     });
-    const geo = mergeGeometries(geos);
+    const geo = fixNormals(mergeGeometries(geos));
     if (!geo) continue;
     for (const o of list) o.parent.remove(o);
     const m = new THREE.Mesh(geo, mat);
@@ -240,7 +260,7 @@ export function bakeShallow(root) {
         if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
         return g.applyMatrix4(o.matrix);
       });
-      const geo = mergeGeometries(geos);
+      const geo = fixNormals(mergeGeometries(geos));
       if (!geo) continue;
       for (const o of list) gp.remove(o);
       const m = new THREE.Mesh(geo, list[0].material);
