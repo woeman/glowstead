@@ -12,7 +12,7 @@ import { createMabel } from './world/mabel.js';
 import { createBeds } from './world/beds.js';
 import { createBuildings } from './world/buildings.js';
 import { createCharacters } from './world/characters.js';
-import { rng, bakeContactShadows, bakeStatic, bakeGroup } from './world/util.js';
+import { rng, bakeContactShadows, bakeStatic, bakeGroup, fixAllNormals } from './world/util.js';
 import { createDistance } from './world/distance.js';
 import { weatherAt } from './weather.js';
 import { createPost } from './world/post.js';
@@ -180,6 +180,7 @@ export function createScene(canvas) {
   const yard = createYard(scene, T);
   bakeContactShadows(scene);
   bakeStatic(scene);
+  fixAllNormals(scene);
   // Will's photo textures take over from the painted ones as each arrives.
   swapPair(scene, T.houseStone, 'sandstone');
   swapPair(scene, T.houseBrick, 'brick');

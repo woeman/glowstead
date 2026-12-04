@@ -49,9 +49,8 @@ function save() {
 }
 
 // ---------- layout ----------
-// Phones fire a burst of resize events as the browser's bars slide in and out. Each real resize
-// rebuilds the finishing pass's buffers, which flashes the picture, so wait for the burst to settle
-// and skip it when the size hasn't actually changed.
+// Phones fire bursts of resize events (the browser's bars, the keyboard, turning the phone). Each
+// real resize rebuilds the finishing pass's buffers, so skip any that don't change the size.
 let sized = '';
 let resizeTimer = 0;
 function resizeNow() {
@@ -61,9 +60,10 @@ function resizeNow() {
   scene.resize(window.innerWidth, window.innerHeight);
 }
 function resize() {
+  // At most once per frame, so a burst of events costs one rebuild and the picture never stretches.
   if (!sized) { resizeNow(); return; }
-  clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(resizeNow, 180);
+  if (resizeTimer) return;
+  resizeTimer = requestAnimationFrame(() => { resizeTimer = 0; resizeNow(); });
 }
 // If the phone runs short of graphics memory it can drop the 3D picture. The farm is saved after
 // every action, so quietly reload once rather than leave a broken screen.

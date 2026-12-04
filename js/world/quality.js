@@ -51,7 +51,8 @@ function store(v) {
 // step up turns out to be too much, it goes back and stops trying.
 export function createGovernor(apply) {
   const saved = load();
-  let level = saved ? Math.max(BEST, Math.min(LEVELS.length - 1, saved.level)) : START;
+  // Phones don't step up while running, so each start tries one rung better than last time.
+  let level = saved ? Math.max(BEST, Math.min(LEVELS.length - 1, saved.level - (PHONE ? 1 : 0))) : START;
   let ceiling = saved ? Math.max(BEST, Math.min(level, saved.ceiling ?? BEST)) : BEST;
   let samples = [];
   let last = 0;
@@ -61,6 +62,7 @@ export function createGovernor(apply) {
   let probeGood = 0;
   let force = null;
   let wasFull = false;
+  let slowRuns = 0;
   apply(LEVELS[level], level);
 
   function set(l, why) {
@@ -68,7 +70,7 @@ export function createGovernor(apply) {
     level = l;
     samples = [];
     calm = 0;
-    cooldown = 45;
+    cooldown = PHONE ? 120 : 45;
     apply(LEVELS[level], level, why);
     store({ phone: PHONE, level, ceiling });
   }
@@ -87,7 +89,14 @@ export function createGovernor(apply) {
     const median = sorted[sorted.length >> 1];
     const slow = samples.filter((d) => d > 24).length / samples.length;
     samples = [];
-    if ((median > 21 || slow > 0.22) && level < LEVELS.length - 1) {
+    const isSlow = median > 21 || slow > 0.22;
+    slowRuns = isSlow ? slowRuns + 1 : 0;
+    // Every change of rung rebuilds the picture's buffers, which flashes on phones, so a phone only
+    // steps down after two slow stretches in a row (not for one busy moment, like a camera glide),
+    // and never steps back up while it's running: it tries a better rung next time it starts.
+    if (isSlow && PHONE && slowRuns < 2) return;
+    if (isSlow && level < LEVELS.length - 1) {
+      slowRuns = 0;
       // A step up that didn't hold: go back and don't try again.
       if (probing === level) ceiling = level + 1;
       probing = -1;
@@ -97,7 +106,7 @@ export function createGovernor(apply) {
     if (probing === level && slow < 0.05 && ++probeGood >= 4) probing = -1;
     if (median < 17.6 && slow < 0.04) calm++;
     else calm = 0;
-    if (calm >= 6 && level > ceiling) {
+    if (calm >= 6 && level > ceiling && !PHONE) {
       probing = level - 1;
       probeGood = 0;
       set(level - 1, 'smooth');

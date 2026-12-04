@@ -14,13 +14,15 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Glowstead">
   <link rel="preload" href="vendor/fonts/saira-stencil.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="art/boot/homestead.jpg" as="image">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <div id="boot" class="boot">
-    <div class="boot-screen crt">
-      <div class="boot-head">MABEL HOMESTEAD SYSTEMS <span>MK II</span></div>
-      <div class="boot-line">WARMING VALVES<span class="boot-dots"></span></div>
+    <div class="boot-art" aria-hidden="true"></div>
+    <div class="boot-screen">
+      <div class="boot-title">GLOWSTEAD</div>
+      <div class="boot-line">WARMING MABEL'S VALVES<span class="boot-dots"></span></div>
       <div id="bootMsg" class="boot-msg"></div>
     </div>
   </div>
@@ -78,7 +80,7 @@
     </div>
   </aside>
 
-  <button id="version" class="version" aria-label="Version">v0.9.6</button>
+  <button id="version" class="version" aria-label="Version">v0.9.7</button>
   <input id="importFile" type="file" accept=".json,application/json" hidden>
 
   <script type="importmap">

@@ -41,7 +41,11 @@ const GradeShader = {
       c = clamp(O * c, 0.0, 1.0);
       return mix(pow(c, vec3(0.41666)) * 1.055 - vec3(0.055), c * 12.92, vec3(lessThanEqual(c, vec3(0.0031308))));
     }
-    vec3 px(vec2 uv){ return aces(texture2D(tDiffuse, uv).rgb); }
+    // Any broken pixel (not a number, or infinitely bright, which a GPU can make from a tiny
+    // degenerate triangle) becomes black instead of being spread over the screen by the glow.
+    float ok(float v){ return (v >= 0.0 && v < 6.0e4) ? v : 0.0; }
+    vec3 safe(vec3 c){ return vec3(ok(c.r), ok(c.g), ok(c.b)); }
+    vec3 px(vec2 uv){ return aces(safe(texture2D(tDiffuse, uv).rgb)); }
     void main(){
     #if FINE == 1
       // A touch of lens fringing towards the edges, like old anamorphic glass.
@@ -80,8 +84,8 @@ const GradeShader = {
       c += (hash(vUv * 731.0) - 0.5) * grain;
       // The odd fleck of dust on the film, a different few each frame.
       vec2 cell = floor(vUv * vec2(420.0, 260.0));
-      float fleck = step(0.99965, fract(sin(dot(cell, vec2(41.7, 289.3)) + floor(time * 9.0) * 7.13) * 43758.5453));
-      c = mix(c, c * 0.55 + vec3(0.02), fleck * 0.6);
+      float fleck = step(0.99965, fract(sin(dot(cell, vec2(41.7, 289.3)) + floor(time * 4.0) * 7.13) * 43758.5453));
+      c = mix(c, c * 0.7 + vec3(0.02), fleck * 0.45);
       gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
     }`,
 };
@@ -91,6 +95,15 @@ export function createPost(renderer, scene, camera) {
   const composer = new EffectComposer(renderer, target);
   composer.addPass(new RenderPass(scene, camera));
   const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.55, 0.55, 0.92);
+  // Same guard where the glow picks out the bright parts: one broken or blinding pixel (a
+  // glint off chrome, say) fed into the glow blurs out across the picture and makes it flash, so
+  // each pixel's share of the glow is capped too.
+  {
+    const m = bloom.materialHighPassFilter;
+    m.fragmentShader = m.fragmentShader.replace('vec4 texel = texture2D( tDiffuse, vUv );',
+      'vec4 texel = texture2D( tDiffuse, vUv );\n\t\t\ttexel.rgb = vec3((texel.r >= 0.0 && texel.r < 6.0e4) ? min(texel.r, 24.0) : 0.0, (texel.g >= 0.0 && texel.g < 6.0e4) ? min(texel.g, 24.0) : 0.0, (texel.b >= 0.0 && texel.b < 6.0e4) ? min(texel.b, 24.0) : 0.0);');
+    m.needsUpdate = true;
+  }
   composer.addPass(bloom);
   const grade = new ShaderPass(GradeShader);
   composer.addPass(grade);
