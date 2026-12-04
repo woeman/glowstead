@@ -79,79 +79,191 @@ export function createHomestead(scene, T, at) {
   // ---------------- Textures ----------------
   // Sandstone: rough rectangular courses of honey, ochre and cream stone with deep lime pointing,
   // darker at the base where the red dust splashes up.
-  const stone = paintPair(512, 512, 31, (g, r, bump) => {
-    g.fillStyle = bump ? '#202020' : '#8a7458';
-    g.fillRect(0, 0, 512, 512);
-    let y = 0;
-    while (y < 512) {
-      const ch = 30 + r() * 26;
-      let x = -r() * 60;
-      while (x < 512) {
-        const cw = 44 + r() * 70;
-        const k = r();
-        if (bump) {
-          const v = 150 + r() * 90;
-          g.fillStyle = `rgb(${v},${v},${v})`;
-        } else {
-          const base = k < 0.5 ? [192, 156, 108] : k < 0.8 ? [178, 136, 90] : [204, 176, 132];
-          const j = (r() - 0.5) * 18;
-          g.fillStyle = `rgb(${base[0] + j},${base[1] + j},${base[2] + j * 0.8})`;
-        }
-        // Each stone slightly rounded and uneven.
+  const stone = paintPair(1024, 1024, 31, (g, r, bump) => {
+    const S = 1024;
+    // Deep lime pointing, gritty and a little sandy.
+    g.fillStyle = bump ? '#1a1a1a' : '#8e7a5e';
+    g.fillRect(0, 0, S, S);
+    for (let i = 0; i < 6000; i++) {
+      const v = bump ? 30 + r() * 40 : 0;
+      g.fillStyle = bump ? `rgb(${v},${v},${v})` : `rgba(${120 + r() * 80},${100 + r() * 60},${70 + r() * 50},0.5)`;
+      g.fillRect(r() * S, r() * S, 1 + r() * 2, 1 + r() * 2);
+    }
+    // One stone: a rounded, slightly lumpy block, lit from above like a real rough face.
+    const one = (ix, iy, iw, ih) => {
+      const rr = Math.min(iw, ih) * (0.18 + r() * 0.2);
+      const path = () => {
         g.beginPath();
-        const ix = x + 3 + r() * 2;
-        const iy = y + 3 + r() * 2;
-        const iw = cw - 6 - r() * 3;
-        const ih = ch - 6 - r() * 3;
-        const rr = 4 + r() * 6;
-        g.moveTo(ix + rr, iy);
-        g.lineTo(ix + iw - rr, iy + (r() - 0.5) * 2);
-        g.quadraticCurveTo(ix + iw, iy, ix + iw, iy + rr);
-        g.lineTo(ix + iw + (r() - 0.5) * 2, iy + ih - rr);
-        g.quadraticCurveTo(ix + iw, iy + ih, ix + iw - rr, iy + ih);
-        g.lineTo(ix + rr, iy + ih + (r() - 0.5) * 2);
-        g.quadraticCurveTo(ix, iy + ih, ix, iy + ih - rr);
-        g.lineTo(ix + (r() - 0.5) * 2, iy + rr);
+        g.moveTo(ix + rr, iy + (r() - 0.5) * 3);
+        g.quadraticCurveTo(ix + iw * 0.5, iy - 2 + r() * 4, ix + iw - rr, iy + (r() - 0.5) * 3);
+        g.quadraticCurveTo(ix + iw, iy, ix + iw + (r() - 0.5) * 3, iy + rr);
+        g.quadraticCurveTo(ix + iw + 2 - r() * 4, iy + ih * 0.5, ix + iw + (r() - 0.5) * 3, iy + ih - rr);
+        g.quadraticCurveTo(ix + iw, iy + ih, ix + iw - rr, iy + ih + (r() - 0.5) * 3);
+        g.quadraticCurveTo(ix + iw * 0.5, iy + ih + 2 - r() * 4, ix + rr, iy + ih + (r() - 0.5) * 3);
+        g.quadraticCurveTo(ix, iy + ih, ix + (r() - 0.5) * 3, iy + ih - rr);
+        g.quadraticCurveTo(ix - 2 + r() * 4, iy + ih * 0.5, ix + (r() - 0.5) * 3, iy + rr);
         g.quadraticCurveTo(ix, iy, ix + rr, iy);
+        g.closePath();
+      };
+      const k = r();
+      if (bump) {
+        // Domed: high in the middle, falling off to the joints.
+        path();
+        const v = 150 + r() * 60;
+        const gr = g.createRadialGradient(ix + iw * 0.45, iy + ih * 0.4, 2, ix + iw / 2, iy + ih / 2, Math.max(iw, ih) * 0.62);
+        gr.addColorStop(0, `rgb(${v + 12},${v + 12},${v + 12})`);
+        gr.addColorStop(0.82, `rgb(${v},${v},${v})`);
+        gr.addColorStop(1, `rgb(${v - 50},${v - 50},${v - 50})`);
+        g.fillStyle = gr;
         g.fill();
-        // Tooling marks and pitting.
-        for (let p = 0; p < 18; p++) {
-          const v = bump ? 90 + r() * 80 : 0;
-          g.fillStyle = bump ? `rgba(${v},${v},${v},0.5)` : `rgba(${80 + r() * 60},${60 + r() * 40},${30 + r() * 30},${0.12 + r() * 0.14})`;
-          g.fillRect(ix + r() * iw, iy + r() * ih, 1 + r() * 3, 1 + r() * 3);
+        // Pitting and chisel marks.
+        for (let p = 0; p < iw * ih * 0.012; p++) {
+          const q = 60 + r() * 120;
+          g.fillStyle = `rgba(${q},${q},${q},0.6)`;
+          g.fillRect(ix + r() * iw, iy + r() * ih, 1 + r() * 4, 1 + r() * 2);
         }
+        return;
+      }
+      // Honey, ochre, cream and the odd iron-red or grey-blue stone, as quarried stone varies.
+      const base = k < 0.4 ? [196, 158, 106] : k < 0.68 ? [180, 134, 86] : k < 0.88 ? [210, 182, 136] : k < 0.95 ? [168, 104, 70] : [150, 146, 132];
+      const j = (r() - 0.5) * 22;
+      path();
+      const gr = g.createLinearGradient(ix, iy, ix + iw * 0.3, iy + ih);
+      gr.addColorStop(0, `rgb(${base[0] + j + 22},${base[1] + j + 20},${base[2] + j * 0.8 + 14})`);
+      gr.addColorStop(0.55, `rgb(${base[0] + j},${base[1] + j},${base[2] + j * 0.8})`);
+      gr.addColorStop(1, `rgb(${base[0] + j - 30},${base[1] + j - 30},${base[2] + j * 0.8 - 26})`);
+      g.fillStyle = gr;
+      g.fill();
+      g.save();
+      path();
+      g.clip();
+      // Bedding lines: the layers the sandstone was laid down in, running across each stone.
+      const tilt = (r() - 0.5) * 0.15;
+      for (let y = iy; y < iy + ih; y += 3 + r() * 6) {
+        g.strokeStyle = r() < 0.5 ? 'rgba(120,80,40,0.08)' : 'rgba(250,230,190,0.07)';
+        g.lineWidth = 1 + r() * 1.5;
+        g.beginPath();
+        g.moveTo(ix, y);
+        g.lineTo(ix + iw, y + iw * tilt);
+        g.stroke();
+      }
+      // Iron staining, lichen and pitting.
+      for (let p = 0; p < 3; p++) {
+        if (r() < 0.5) continue;
+        const sg = g.createRadialGradient(ix + r() * iw, iy + r() * ih, 1, ix + iw / 2, iy + ih / 2, iw * 0.4);
+        sg.addColorStop(0, r() < 0.6 ? 'rgba(150,80,40,0.28)' : 'rgba(150,150,110,0.3)');
+        sg.addColorStop(1, 'rgba(150,80,40,0)');
+        g.fillStyle = sg;
+        g.fillRect(ix, iy, iw, ih);
+      }
+      for (let p = 0; p < iw * ih * 0.01; p++) {
+        g.fillStyle = `rgba(${70 + r() * 50},${50 + r() * 30},${30 + r() * 20},${0.15 + r() * 0.25})`;
+        g.fillRect(ix + r() * iw, iy + r() * ih, 1 + r() * 2.5, 1 + r() * 2.5);
+      }
+      // A shadow under the lower edge where it meets the pointing.
+      const sh = g.createLinearGradient(0, iy + ih * 0.7, 0, iy + ih);
+      sh.addColorStop(0, 'rgba(40,24,12,0)');
+      sh.addColorStop(1, 'rgba(40,24,12,0.38)');
+      g.fillStyle = sh;
+      g.fillRect(ix, iy + ih * 0.7, iw, ih * 0.32);
+      g.restore();
+    };
+    // Roughly coursed rubble: courses of uneven height, stones of every width, the odd tall one
+    // spanning two courses and little gallet chips knocked into the wider joints.
+    let y = 0;
+    while (y < S) {
+      const ch = 70 + r() * 64;
+      let x = -r() * 120;
+      while (x < S) {
+        const cw = 110 + r() * 200;
+        const tall = r() < 0.1 && y + ch * 2 < S;
+        const gap = 6 + r() * 5;
+        one(x + gap / 2, y + gap / 2 + (r() - 0.5) * 3, cw - gap, (tall ? ch * 2 : ch) - gap);
+        if (r() < 0.35) one(x + cw - 6 - r() * 6, y + ch * (0.2 + r() * 0.5), 10 + r() * 8, 8 + r() * 6);
         x += cw;
       }
       y += ch;
     }
     if (!bump) {
-      // Lichen and old whitewash ghosts.
-      for (let i = 0; i < 40; i++) {
-        g.fillStyle = r() < 0.5 ? `rgba(160,150,110,${0.1 + r() * 0.12})` : `rgba(240,230,210,${0.06 + r() * 0.1})`;
-        g.beginPath();
-        g.arc(r() * 512, r() * 512, 4 + r() * 18, 0, Math.PI * 2);
-        g.fill();
+      // Ghosts of old whitewash and patches of lime render that have hung on.
+      for (let i = 0; i < 8; i++) {
+        const px = r() * S;
+        const py = r() * S;
+        const pr = 40 + r() * 120;
+        const wg = g.createRadialGradient(px, py, 4, px, py, pr);
+        wg.addColorStop(0, `rgba(236,226,204,${0.12 + r() * 0.15})`);
+        wg.addColorStop(1, 'rgba(236,226,204,0)');
+        g.fillStyle = wg;
+        g.fillRect(px - pr, py - pr, pr * 2, pr * 2);
+      }
+      // Rain streaks: darker runs washing down the face.
+      for (let i = 0; i < 26; i++) {
+        const px = r() * S;
+        const len = 80 + r() * 300;
+        const sg = g.createLinearGradient(0, 0, 0, len);
+        sg.addColorStop(0, 'rgba(70,50,32,0.16)');
+        sg.addColorStop(1, 'rgba(70,50,32,0)');
+        g.fillStyle = sg;
+        g.save();
+        g.translate(px, r() * S);
+        g.fillRect(0, 0, 4 + r() * 10, len);
+        g.restore();
       }
     }
   });
   stone.map.anisotropy = 8;
 
   // Red brick for the quoins, dressings and chimneys: soft old reds, some burnt nearly purple.
-  const brick = paintPair(256, 256, 77, (g, r, bump) => {
-    g.fillStyle = bump ? '#303030' : '#c8b8a0';
-    g.fillRect(0, 0, 256, 256);
-    const bh = 16;
-    for (let y = 0, row = 0; y < 256; y += bh, row++) {
-      for (let x = (row % 2) * -24; x < 256; x += 48) {
+  const brick = paintPair(512, 512, 77, (g, r, bump) => {
+    g.fillStyle = bump ? '#282828' : '#c4b49a';
+    g.fillRect(0, 0, 512, 512);
+    const bh = 32;
+    for (let y = 0, row = 0; y < 512; y += bh, row++) {
+      for (let x = (row % 2) * -48; x < 512; x += 96) {
+        const bx = x + 3 + (r() - 0.5) * 1.5;
+        const by = y + 3;
+        const bw = 90;
+        const bhh = bh - 6;
         if (bump) {
-          const v = 170 + r() * 70;
+          const v = 160 + r() * 70;
           g.fillStyle = `rgb(${v},${v},${v})`;
-        } else {
-          const rr = 150 + r() * 50;
-          const burnt = r() < 0.15;
-          g.fillStyle = burnt ? `rgb(${rr * 0.6},${rr * 0.28},${rr * 0.28})` : `rgb(${rr},${rr * 0.42 + r() * 14},${rr * 0.3})`;
+          g.fillRect(bx, by, bw, bhh);
+          // Chipped arrises: knocked corners sit lower.
+          for (let k = 0; k < 3; k++) {
+            g.fillStyle = 'rgb(80,80,80)';
+            const cx = r() < 0.5 ? bx : bx + bw - 6;
+            g.fillRect(cx, by + (r() < 0.5 ? 0 : bhh - 5), 4 + r() * 6, 3 + r() * 3);
+          }
+          continue;
         }
-        g.fillRect(x + 2, y + 2, 44, bh - 3);
+        const rr = 150 + r() * 50;
+        const burnt = r() < 0.15;
+        const pale = r() < 0.1;
+        const c0 = burnt ? [rr * 0.6, rr * 0.28, rr * 0.28] : pale ? [rr * 1.08, rr * 0.62, rr * 0.45] : [rr, rr * 0.42 + r() * 14, rr * 0.3];
+        const gr = g.createLinearGradient(bx, by, bx, by + bhh);
+        gr.addColorStop(0, `rgb(${c0[0] + 18},${c0[1] + 12},${c0[2] + 10})`);
+        gr.addColorStop(1, `rgb(${c0[0] - 22},${c0[1] - 14},${c0[2] - 10})`);
+        g.fillStyle = gr;
+        g.fillRect(bx, by, bw, bhh);
+        // Firing marks, specks of grit and the odd spall.
+        for (let p = 0; p < 40; p++) {
+          g.fillStyle = `rgba(${r() < 0.5 ? '60,20,15' : '230,170,130'},${0.1 + r() * 0.2})`;
+          g.fillRect(bx + r() * bw, by + r() * bhh, 1 + r() * 3, 1 + r() * 2);
+        }
+        if (r() < 0.12) {
+          g.fillStyle = 'rgba(200,120,90,0.6)';
+          g.beginPath(); g.ellipse(bx + r() * bw, by + r() * bhh, 6 + r() * 8, 3 + r() * 5, 0, 0, Math.PI * 2); g.fill();
+        }
+        // Salt bloom: the white efflorescence old bricks get out here.
+        if (r() < 0.18) {
+          const sg = g.createRadialGradient(bx + bw / 2, by + bhh, 2, bx + bw / 2, by + bhh, bw * 0.5);
+          sg.addColorStop(0, 'rgba(240,236,224,0.45)');
+          sg.addColorStop(1, 'rgba(240,236,224,0)');
+          g.fillStyle = sg;
+          g.fillRect(bx, by, bw, bhh);
+        }
+        g.fillStyle = 'rgba(30,14,8,0.25)';
+        g.fillRect(bx, by + bhh - 2, bw, 2);
       }
     }
   });
@@ -212,20 +324,62 @@ export function createHomestead(scene, T, at) {
   });
   stripes.wrapS = stripes.wrapT = THREE.RepeatWrapping;
   // The front door: four panels, deep heritage green, worn at the handle.
-  const doorTex = canvasTex(128, 256, (g, w, h) => {
+  const doorTex = canvasTex(256, 512, (g, w, h) => {
+    const R2 = rng(99);
     g.fillStyle = '#2f4a3a';
     g.fillRect(0, 0, w, h);
-    g.strokeStyle = '#1a2a20';
-    g.lineWidth = 4;
-    for (const [x, y, ww, hh] of [[14, 14, 44, 100], [70, 14, 44, 100], [14, 130, 44, 110], [70, 130, 44, 110]]) {
-      g.strokeRect(x, y, ww, hh);
-      g.strokeStyle = 'rgba(255,255,255,0.12)';
-      g.strokeRect(x + 4, y + 4, ww - 8, hh - 8);
-      g.strokeStyle = '#1a2a20';
+    // Brush marks running with the grain.
+    for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(${R2() < 0.5 ? '20,36,28' : '70,100,84'},${0.15 + R2() * 0.2})`; g.fillRect(R2() * w, R2() * h, 1, 20 + R2() * 70); }
+    // Four raised-and-fielded panels: each with a light top-left bevel and dark bottom-right.
+    for (const [x, y, ww, hh] of [[26, 28, 90, 200], [140, 28, 90, 200], [26, 262, 90, 222], [140, 262, 90, 222]]) {
+      g.fillStyle = '#1a2a20';
+      g.fillRect(x - 4, y - 4, ww + 8, hh + 8);
+      g.fillStyle = '#466a56';
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + ww, y); g.lineTo(x + ww - 14, y + 14); g.lineTo(x + 14, y + 14); g.lineTo(x + 14, y + hh - 14); g.lineTo(x, y + hh); g.fill();
+      g.fillStyle = '#1e3228';
+      g.beginPath(); g.moveTo(x + ww, y); g.lineTo(x + ww, y + hh); g.lineTo(x, y + hh); g.lineTo(x + 14, y + hh - 14); g.lineTo(x + ww - 14, y + hh - 14); g.lineTo(x + ww - 14, y + 14); g.fill();
+      g.fillStyle = '#34503f';
+      g.fillRect(x + 14, y + 14, ww - 28, hh - 28);
     }
-    for (let i = 0; i < 200; i++) { g.fillStyle = `rgba(200,180,140,${Math.random() * 0.2})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 1 + Math.random() * 4); }
+    // Paint flaking off to old grey timber and a cream undercoat, mostly low down and near the handle.
+    for (let i = 0; i < 60; i++) {
+      const low = R2() < 0.8;
+      const x = low ? R2() * w : 180 + R2() * 60;
+      const y = low ? h * (0.82 + R2() * 0.18) : h * (0.44 + R2() * 0.14);
+      g.fillStyle = R2() < 0.6 ? 'rgba(140,120,96,0.8)' : 'rgba(220,210,180,0.6)';
+      g.beginPath(); g.ellipse(x, y, 2 + R2() * 7, 1 + R2() * 3, R2() * 3, 0, Math.PI * 2); g.fill();
+    }
+    // Red dust kicked up along the bottom rail.
+    const dg = g.createLinearGradient(0, h, 0, h * 0.8);
+    dg.addColorStop(0, 'rgba(170,90,50,0.55)');
+    dg.addColorStop(1, 'rgba(170,90,50,0)');
+    g.fillStyle = dg;
+    g.fillRect(0, h * 0.8, w, h * 0.2);
+    // Brass: a knob worn bright, a keyhole escutcheon, a letter slot and a lion-ish knocker ring.
+    g.fillStyle = '#8a6a30';
+    g.beginPath(); g.arc(210, 268, 12, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#e8c870';
+    g.beginPath(); g.arc(207, 265, 7, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#8a6a30';
+    g.fillRect(204, 290, 12, 22);
+    g.fillStyle = '#1a1208';
+    g.fillRect(208, 296, 4, 10);
+    g.fillStyle = '#a8843a';
+    g.fillRect(88, 238, 80, 16);
+    g.fillStyle = '#1a1208';
+    g.fillRect(94, 243, 68, 6);
+    g.strokeStyle = '#c8a050';
+    g.lineWidth = 5;
+    g.beginPath(); g.arc(128, 160, 18, 0, Math.PI * 2); g.stroke();
     g.fillStyle = '#c8a050';
-    g.beginPath(); g.arc(104, 134, 5, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(128, 138, 8, 0, Math.PI * 2); g.fill();
+    // A little enamel number plate.
+    g.fillStyle = '#e8e4d8';
+    g.fillRect(108, 70, 40, 30);
+    g.fillStyle = '#2a3a6a';
+    g.font = 'bold 24px Georgia, serif';
+    g.textAlign = 'center';
+    g.fillText('7', 128, 94);
   });
   // A sash window: two sashes of four panes, one pane boarded over.
   const sashTex = (boarded) => canvasTex(128, 192, (g, w, h) => {
@@ -284,7 +438,7 @@ export function createHomestead(scene, T, at) {
   });
 
   // ---------------- Materials ----------------
-  const stoneMat = new THREE.MeshStandardMaterial({ map: stone.map, bumpMap: stone.bump, bumpScale: 3, roughness: 0.92 });
+  const stoneMat = new THREE.MeshStandardMaterial({ map: stone.map, bumpMap: stone.bump, bumpScale: 1.6, roughness: 0.92 });
   const brickMat = new THREE.MeshStandardMaterial({ map: brick.map, bumpMap: brick.bump, bumpScale: 2, roughness: 0.9 });
   const ironTrim = new THREE.MeshStandardMaterial({ color: '#2e4a40', roughness: 0.55, metalness: 0.5 });
   const cream = new THREE.MeshStandardMaterial({ color: '#e6dcc4', roughness: 0.75 });
@@ -507,6 +661,29 @@ export function createHomestead(scene, T, at) {
   for (const [len, x, z, ry] of [[W + 2 * over, 0, hd, 0], [W + 2 * over, 0, -hd, 0], [D + 2 * over, hw, 0, Math.PI / 2], [D + 2 * over, -hw, 0, Math.PI / 2]]) {
     const gu = mesh(new THREE.BoxGeometry(len, 0.14, 0.14), ironTrim, house, x, eaveY - 0.05, z);
     gu.rotation.y = ry;
+  }
+  // Round downpipes at the corners, with a rain head and a bracket every metre or so.
+  for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+    const x = sx * (W / 2 + 0.16);
+    const z = sz * (D / 2 + 0.16);
+    const len = eaveY - 0.1;
+    mesh(new THREE.CylinderGeometry(0.045, 0.045, len, 8), ironTrim, house, x, len / 2 + 0.05, z, false);
+    mesh(new THREE.BoxGeometry(0.16, 0.16, 0.16), ironTrim, house, x, eaveY - 0.18, z, false);
+    for (let y = 0.9; y < len; y += 1.1) mesh(new THREE.BoxGeometry(0.12, 0.03, 0.12), ironTrim, house, x, y, z, false);
+  }
+  // Red dust splashed up the bottom of the walls by every storm since.
+  const splash = canvasTex(8, 128, (g, w, h) => {
+    const gr = g.createLinearGradient(0, h, 0, 0);
+    gr.addColorStop(0, 'rgba(150,70,36,0.6)');
+    gr.addColorStop(0.35, 'rgba(160,80,44,0.28)');
+    gr.addColorStop(1, 'rgba(160,80,44,0)');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, w, h);
+  });
+  const splashMat = new THREE.MeshStandardMaterial({ map: splash, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 });
+  for (const [len, x, z, ry] of [[W, 0, -D / 2 - 0.012, Math.PI], [D, W / 2 + 0.012, 0, Math.PI / 2], [D, -W / 2 - 0.012, 0, -Math.PI / 2], [W, 0, D / 2 + 0.012, 0]]) {
+    const sp = mesh(new THREE.PlaneGeometry(len, 0.9), splashMat, house, x, FLOOR + 0.45, z, false);
+    sp.rotation.y = ry;
   }
   // Rusty patch sheets where the old ones blew off.
   for (const [x, f, w, h] of [[-2.4, 0.3, 1.1, 1.3], [3.0, 0.55, 0.9, 1.1]]) {

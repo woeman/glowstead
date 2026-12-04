@@ -53,9 +53,96 @@ function stadiumShape(len, r) {
   return s;
 }
 
+
+// Forty-odd years of outback on stainless steel and enamel: panel seams with rows of rivets
+// (rust weeping from each), dents, chipped paint on the red stripe showing grey primer, grime
+// running down from the roof, and a galah's opinion here and there. Painted into the wall band's
+// colour (bump false) and, in matching places, its bump map (bump true).
+function weather(c, w, h, bump) {
+  let q = 4242;
+  const r = () => ((q = (q * 16807) % 2147483647) / 2147483647);
+  // Vertical panel seams every 128 px (half a metre), with rivets up the cream and the skirt.
+  for (let x = 64; x < w; x += 128) {
+    for (const [y0, y1] of [[0, 0.23], [0.7, 1.0]]) {
+      c.fillStyle = bump ? '#404040' : 'rgba(60,50,40,0.35)';
+      c.fillRect(x, y0 * h, 2, (y1 - y0) * h);
+      for (let y = y0 * h + 6; y < y1 * h - 4; y += 9) {
+        for (const dx of [-5, 6]) {
+          if (bump) { c.fillStyle = '#d0d0d0'; c.beginPath(); c.ellipse(x + dx, y, 3.5, 1.2, 0, 0, Math.PI * 2); c.fill(); continue; }
+          c.fillStyle = 'rgba(250,250,245,0.6)';
+          c.beginPath(); c.ellipse(x + dx, y, 3.2, 1.1, 0, 0, Math.PI * 2); c.fill();
+          if (r() < 0.35) {
+            const run = c.createLinearGradient(0, y, 0, y + 14 + r() * 26);
+            run.addColorStop(0, 'rgba(140,70,30,0.5)');
+            run.addColorStop(1, 'rgba(140,70,30,0)');
+            c.fillStyle = run;
+            c.fillRect(x + dx - 2, y, 4, 40);
+          }
+        }
+      }
+    }
+  }
+  // A horizontal seam along the cream band.
+  c.fillStyle = bump ? '#505050' : 'rgba(70,60,50,0.3)';
+  c.fillRect(0, h * 0.115, w, 1.5);
+  // Dents: a soft dark dish with a light lip, mostly low down where things get backed into.
+  for (let i = 0; i < 18; i++) {
+    const x = r() * w;
+    const y = h * (r() < 0.7 ? 0.72 + r() * 0.26 : 0.02 + r() * 0.2);
+    const rad = 5 + r() * 12;
+    const g = c.createRadialGradient(x - rad * 0.3, y - rad * 0.3, 0, x, y, rad);
+    if (bump) { g.addColorStop(0, 'rgba(40,40,40,0.8)'); g.addColorStop(1, 'rgba(128,128,128,0)'); }
+    else { g.addColorStop(0, 'rgba(40,30,20,0.18)'); g.addColorStop(0.7, 'rgba(255,255,255,0.08)'); g.addColorStop(1, 'rgba(255,255,255,0)'); }
+    c.fillStyle = g;
+    c.beginPath(); c.ellipse(x, y, rad * 3, rad, 0, 0, Math.PI * 2); c.fill();
+  }
+  // Chips in the red stripe and the cream, down to grey primer and bare metal.
+  for (let i = 0; i < 40; i++) {
+    const stripe = r() < 0.75;
+    const x = r() * w;
+    const y = stripe ? h - (0.3 + r() * 0.07) * h : r() * h * 0.23;
+    const cw = 3 + r() * 9;
+    const ch = 0.8 + r() * 1.6;
+    c.fillStyle = bump ? '#606060' : r() < 0.7 ? 'rgba(160,160,152,0.85)' : 'rgba(130,84,58,0.7)';
+    c.beginPath(); c.ellipse(x, y, cw, ch, (r() - 0.5) * 0.3, 0, Math.PI * 2); c.fill();
+  }
+  if (bump) return;
+  // Grime running down from the roof edge, heaviest at the seams.
+  for (let i = 0; i < 70; i++) {
+    const x = r() < 0.4 ? 64 + Math.floor(r() * 8) * 128 + (r() - 0.5) * 10 : r() * w;
+    const len = h * (0.05 + r() * 0.2);
+    const g = c.createLinearGradient(0, 0, 0, len);
+    g.addColorStop(0, 'rgba(80,60,40,0.3)');
+    g.addColorStop(1, 'rgba(80,60,40,0)');
+    c.fillStyle = g;
+    c.fillRect(x, 0, 2 + r() * 6, len);
+  }
+  // Sun-fade: the cream goes chalky towards the top.
+  const sf = c.createLinearGradient(0, 0, 0, h * 0.23);
+  sf.addColorStop(0, 'rgba(255,250,235,0.18)');
+  sf.addColorStop(1, 'rgba(255,250,235,0)');
+  c.fillStyle = sf;
+  c.fillRect(0, 0, w, h * 0.23);
+  // Galah droppings. They are loyal customers.
+  for (let i = 0; i < 12; i++) {
+    const x = r() * w;
+    const y = h * (0.02 + r() * 0.15);
+    c.fillStyle = 'rgba(240,238,228,0.75)';
+    c.beginPath(); c.ellipse(x, y, 3 + r() * 4, 1 + r() * 1, 0, 0, Math.PI * 2); c.fill();
+    c.fillRect(x - 1, y, 2, 2 + r() * 4);
+  }
+  // A thicker skirt of red dirt where the wind piles it against the base.
+  const dg = c.createLinearGradient(0, h, 0, h * 0.82);
+  dg.addColorStop(0, 'rgba(160,80,40,0.55)');
+  dg.addColorStop(1, 'rgba(160,80,40,0)');
+  c.fillStyle = dg;
+  c.fillRect(0, h * 0.82, w, h * 0.18);
+}
+
 // The window layout, shared between the painted band and its night-glow map.
 const WIN = [];
 let doorMat = null;
+let fridgeMat = null;
 
 export function createDiner(scene, T, at) {
   const g = new THREE.Group();
@@ -166,7 +253,17 @@ export function createDiner(scene, T, at) {
     for (let i = 0; i < 500; i++) { c.fillStyle = `rgba(150,80,40,${Math.random() * 0.18})`; c.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 3 + Math.random() * 14); }
     c.fillStyle = 'rgba(170,90,50,0.35)';
     c.fillRect(0, h - 0.1 * h, w, 0.1 * h);
+    weather(c, w, h, false);
   }, { repeat: [1, 1] });
+  const wallBump = canvasTex(1024, 256, (c, w, h) => {
+    c.fillStyle = '#808080';
+    c.fillRect(0, 0, w, h);
+    // The flutes on the skirt stand out in relief.
+    for (let x = 0; x < w; x += 8) { c.fillStyle = '#b0b0b0'; c.fillRect(x, h - 0.3 * h, 4, 0.3 * h); c.fillStyle = '#505050'; c.fillRect(x + 5, h - 0.3 * h, 2, 0.3 * h); }
+    weather(c, w, h, true);
+  }, { srgb: false });
+  wallBump.wrapS = THREE.RepeatWrapping;
+  wallBump.repeat.set(1 / 4, 1);
   wallTex.wrapS = THREE.RepeatWrapping;
   const wallGlow = canvasTex(1024, 256, (c, w, h) => {
     c.fillStyle = '#000';
@@ -190,7 +287,7 @@ export function createDiner(scene, T, at) {
   wallTex.repeat.set(1 / 4, 1);
   wallGlow.repeat.set(1 / 4, 1);
   void perimeter;
-  const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, emissiveMap: wallGlow, emissive: '#ffffff', emissiveIntensity: 0, roughness: 0.32, metalness: 0.55 });
+  const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, bumpMap: wallBump, bumpScale: 1.5, emissiveMap: wallGlow, emissive: '#ffffff', emissiveIntensity: 0, roughness: 0.32, metalness: 0.55 });
   add(wallGeo, wallMat, 0, 0.3, 0);
 
   // Plinth, roof slab with a chrome edge, and a raised sign parapet.
@@ -223,6 +320,20 @@ export function createDiner(scene, T, at) {
     c.fillText('ROADHOUSE', w * 0.83, h * 0.38);
     c.font = '600 26px "Arial Narrow", Arial, sans-serif';
     c.fillText('EAT · FUEL · REST', w * 0.83, h * 0.66);
+    // Sun-faded and dusty: chalky at the top, red dust along the bottom, scratches all over.
+    const fg = c.createLinearGradient(0, 0, 0, h);
+    fg.addColorStop(0, 'rgba(230,220,200,0.18)');
+    fg.addColorStop(0.6, 'rgba(230,220,200,0)');
+    fg.addColorStop(1, 'rgba(170,90,50,0.35)');
+    c.fillStyle = fg;
+    c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 160; i++) {
+      c.strokeStyle = `rgba(220,210,190,${Math.random() * 0.12})`;
+      c.lineWidth = 1;
+      const x = Math.random() * w;
+      const y = Math.random() * h;
+      c.beginPath(); c.moveTo(x, y); c.lineTo(x + (Math.random() - 0.5) * 40, y + (Math.random() - 0.5) * 8); c.stroke();
+    }
   });
   const signGlow = canvasTex(1024, 192, (c, w, h) => {
     c.fillStyle = '#000';
@@ -234,6 +345,11 @@ export function createDiner(scene, T, at) {
     c.shadowBlur = 18;
     c.fillStyle = '#ff6aa0';
     c.fillText('The Galah', w * 0.42, h * 0.5);
+    // The second 'a' in Galah blew its tube years ago. Nobody has the part.
+    c.shadowBlur = 0;
+    c.fillStyle = '#000';
+    c.fillRect(w * 0.545, h * 0.28, w * 0.05, h * 0.5);
+    c.shadowBlur = 18;
     c.font = '700 44px "Arial Narrow", Arial, sans-serif';
     c.shadowColor = '#3affe8';
     c.fillStyle = '#5afff0';
@@ -428,6 +544,97 @@ export function createDiner(scene, T, at) {
   add(new THREE.BoxGeometry(0.7, 0.4, 0.45), new THREE.MeshStandardMaterial({ color: '#2a6ab0', roughness: 0.6 }), -0.6, 0.5, RAD + 0.7);
   add(new THREE.BoxGeometry(0.74, 0.08, 0.49), new THREE.MeshStandardMaterial({ color: '#e8e4d8', roughness: 0.7 }), -0.6, 0.74, RAD + 0.7);
 
+  // On the roof: an evaporative cooler (the outback's answer to everything), a TV aerial
+  // that hasn't picked anything up in decades, and a vent pipe.
+  const galv = new THREE.MeshStandardMaterial({ color: '#a8aca8', roughness: 0.55, metalness: 0.7, map: T.steelRough });
+  const coolerTex = canvasTex(128, 128, (c, w, h) => {
+    c.fillStyle = '#b8b8b0';
+    c.fillRect(0, 0, w, h);
+    for (let y = 10; y < h - 10; y += 7) { c.fillStyle = '#6a6a64'; c.fillRect(12, y, w - 24, 3); }
+    for (let i = 0; i < 40; i++) { c.fillStyle = `rgba(150,80,40,${Math.random() * 0.3})`; c.fillRect(Math.random() * w, Math.random() * h, 2, 4 + Math.random() * 12); }
+  });
+  const coolerMat = new THREE.MeshStandardMaterial({ map: coolerTex, roughness: 0.6, metalness: 0.5 });
+  add(new THREE.BoxGeometry(1.1, 0.8, 1.1), coolerMat, -2.2, H + 0.95, -0.6);
+  add(new THREE.BoxGeometry(1.2, 0.08, 1.2), galv, -2.2, H + 1.39, -0.6);
+  add(new THREE.BoxGeometry(0.4, 0.5, 0.4), galv, -2.2, H + 0.5, -0.6);
+  add(new THREE.CylinderGeometry(0.03, 0.03, 2.4, 6), galv, 2.8, H + 1.6, -1.0, g, false);
+  for (const [y, l] of [[H + 2.3, 1.4], [H + 2.05, 1.1], [H + 1.8, 0.8]]) {
+    const el = add(new THREE.CylinderGeometry(0.012, 0.012, l, 4), galv, 2.8, y, -1.0, g, false);
+    el.rotation.z = Math.PI / 2;
+    el.rotation.y = 0.3;
+  }
+  add(new THREE.CylinderGeometry(0.07, 0.07, 0.8, 8), galv, 0.6, H + 0.75, -1.2, g, false);
+  add(new THREE.ConeGeometry(0.14, 0.14, 8), galv, 0.6, H + 1.2, -1.2, g, false);
+
+  // By the door: a glass-fronted drinks fridge humming against the wall, glowing at night,
+  // a stack of milk crates and a chalk A-frame board.
+  const fridgeTex = canvasTex(128, 256, (c, w, h) => {
+    c.fillStyle = '#c43a32';
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = '#f2ecd8';
+    c.font = 'bold 20px "Arial Narrow", Arial, sans-serif';
+    c.textAlign = 'center';
+    c.fillText('ICE COLD', w / 2, 26);
+    c.fillStyle = '#20343a';
+    c.fillRect(12, 40, w - 24, h - 70);
+    const cols = ['#e8c040', '#d04040', '#4a8ac0', '#60b060', '#e88040'];
+    for (let y = 56; y < h - 40; y += 36) {
+      c.fillStyle = '#9aa4a8';
+      c.fillRect(14, y + 24, w - 28, 3);
+      for (let x = 20; x < w - 24; x += 13) { c.fillStyle = cols[Math.floor(Math.random() * cols.length)]; c.fillRect(x, y, 9, 24); }
+    }
+    c.fillStyle = 'rgba(220,240,250,0.18)';
+    c.fillRect(12, 40, 30, h - 70);
+    c.fillStyle = '#f2ecd8';
+    c.font = 'bold 14px "Arial Narrow", Arial, sans-serif';
+    c.fillText('MOSTLY COLD', w / 2, h - 12);
+  });
+  const fridgeGlow = canvasTex(128, 256, (c, w, h) => {
+    c.fillStyle = '#000';
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = '#5a7a80';
+    c.fillRect(12, 40, w - 24, h - 70);
+  });
+  fridgeMat = new THREE.MeshStandardMaterial({ map: fridgeTex, emissiveMap: fridgeGlow, emissive: '#ffffff', emissiveIntensity: 0.05, roughness: 0.4, metalness: 0.2 });
+  const fr = add(new THREE.BoxGeometry(0.7, 1.75, 0.6), red, 2.55, 0.88, RAD + 0.4);
+  void fr;
+  add(new THREE.PlaneGeometry(0.66, 1.7), fridgeMat, 2.55, 0.88, RAD + 0.705, g, false);
+  const crateMat = new THREE.MeshStandardMaterial({ color: '#2a6aa8', roughness: 0.7 });
+  for (const [x, y, z, ry] of [[3.4, 0.17, RAD + 0.45, 0.1], [3.4, 0.51, RAD + 0.45, -0.05], [3.95, 0.17, RAD + 0.6, 0.4]]) {
+    const cr = add(new THREE.BoxGeometry(0.42, 0.32, 0.42), crateMat, x, y, z);
+    cr.rotation.y = ry;
+  }
+  const chalk = canvasTex(128, 192, (c, w, h) => {
+    c.fillStyle = '#7a5a3a';
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = '#20282a';
+    c.fillRect(8, 8, w - 16, h - 16);
+    c.fillStyle = 'rgba(240,240,230,0.85)';
+    c.textAlign = 'center';
+    c.font = 'bold 16px "Arial Narrow", Arial, sans-serif';
+    c.fillText('TODAY', w / 2, 34);
+    c.font = '14px Georgia, serif';
+    c.fillText('Pie', w / 2, 60);
+    c.font = 'bold 16px "Arial Narrow", Arial, sans-serif';
+    c.fillText('TOMORROW', w / 2, 96);
+    c.font = '14px Georgia, serif';
+    c.fillText('Also pie', w / 2, 122);
+    c.font = 'italic 11px Georgia, serif';
+    c.fillText('(probably)', w / 2, 146);
+    c.fillStyle = 'rgba(240,240,230,0.15)';
+    for (let i = 0; i < 30; i++) c.fillRect(10 + Math.random() * (w - 20), 10 + Math.random() * (h - 20), 6 + Math.random() * 18, 2);
+  });
+  const chalkMat = new THREE.MeshStandardMaterial({ map: chalk, roughness: 0.9 });
+  const af = new THREE.Group();
+  af.position.set(0.0, 0, RAD + 1.3);
+  af.rotation.y = 0.35;
+  g.add(af);
+  for (const s of [-1, 1]) {
+    const pnl = add(new THREE.BoxGeometry(0.55, 0.85, 0.03), chalkMat, 0, 0.42, s * 0.14, af);
+    pnl.rotation.x = s * 0.3;
+    if (s < 0) pnl.rotation.y = Math.PI;
+  }
+
   contactShadow(g, 0, 0.3, LEN / 2 + 3, RAD + 2.5, 0.5);
   contactShadow(g, LEN / 2 + 3.8, RAD + 1.4, 2.6, 1.8, 0.4);
 
@@ -447,6 +654,7 @@ export function createDiner(scene, T, at) {
     starMat.emissiveIntensity = 0.4 + n * 2.5;
     wallMat.emissiveIntensity = n * 1.1;
     doorMat.emissiveIntensity = n * 0.9;
+    fridgeMat.emissiveIntensity = 0.05 + n * 0.9;
     glow.intensity = n * 6;
   }
 

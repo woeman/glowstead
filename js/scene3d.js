@@ -20,6 +20,7 @@ import { PHONE, SCENERY, createGovernor } from './world/quality.js';
 import { createJunk } from './world/junk.js';
 import { createPosters } from './world/posters.js';
 import { createDiner } from './world/diner.js';
+import { createYard, YARD_PATH } from './world/yard.js';
 import { heightAt } from './world/ground.js';
 
 const BED_X = [-0.5, 2.0, 4.5];
@@ -35,9 +36,12 @@ const LAYOUT = {
   tank: { x: 5.6, z: -6.8 },
   mill: { x: 4.5, z: -12.5 },
   pole: { x: 17, z: 3 },
-  billboard: { x: -14, z: -14, ry: 0.35 },
-  hoarding: { x: -6.5, z: -15.5, ry: 0.26 },
-  diner: { x: -2, z: -31, ry: -0.12 },
+  // The billboards stand out along the road past the roadhouse, where billboards belong,
+  // and the yard runs straight from the paddock to the roadhouse's back step.
+  billboard: { x: -19.5, z: -27, ry: 0.5 },
+  hoarding: { x: -12, z: -50, ry: 0.2 },
+  diner: { x: -1.6, z: -26.2, ry: -0.08 },
+  yard: { path: YARD_PATH, spots: [[-3.0, -12.6, 2.9], [2.85, -16.6, 2.6], [-1.6, -26.2, 7.5]] },
   sign: { x: -4.9, z: 1.9 },
   shed: { x: -14, z: -4 },
   ruins: [{ x: -32, z: -36, ry: 0.3 }, { x: 26, z: -28, ry: -0.5 }],
@@ -127,7 +131,7 @@ export function createScene(canvas) {
   }
   setDragMode('move');
   // Keep the camera over the homestead: the point it looks at can't wander past the fence line.
-  const BOUND = { x0: -18, x1: 20, z0: -18, z1: 12 };
+  const BOUND = { x0: -18, x1: 20, z0: -24, z1: 12 };
   const clampV = new THREE.Vector3();
   function clampTarget() {
     clampV.copy(controls.target);
@@ -172,6 +176,7 @@ export function createScene(canvas) {
   const junk = createJunk(scene, T);
   const posters = createPosters(scene, LAYOUT, heightAt);
   const diner = createDiner(scene, T, LAYOUT.diner);
+  const yard = createYard(scene, T);
   bakeContactShadows(scene);
   bakeStatic(scene);
   const hitTargets = [...beds.hits, mabel.hit];
@@ -451,6 +456,7 @@ export function createScene(canvas) {
     people.update(t, { night });
     junk.update(t, { night, wind, dormant });
     diner.update(t, { night, dust: w.dust });
+    yard.update(t, { night });
 
     // Steam from the chimney, drifting with the wind.
     if (!dormant && t - lastPuff > 0.8) {

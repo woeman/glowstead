@@ -19,6 +19,18 @@ export function isClear(x, z, layout) {
   const lz = dx * s + dz * c;
   if (lx > -6.9 && lx < 6.9 && lz > -6.6 && lz < 8.2) return false;
   if (Math.hypot(x - tank.x, z - tank.z) < 1.6) return false;
+  // The back yard: keep the path and its outdoor rooms clear.
+  if (layout.yard) {
+    const P = layout.yard.path;
+    for (let i = 0; i < P.length - 1; i++) {
+      const [ax, az] = P[i];
+      const bx = P[i + 1][0] - ax;
+      const bz = P[i + 1][1] - az;
+      const t = Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz)));
+      if (Math.hypot(x - ax - bx * t, z - az - bz * t) < 1.7) return false;
+    }
+    for (const [cx, cz, r] of layout.yard.spots) if (Math.hypot(x - cx, z - cz) < r) return false;
+  }
   return true;
 }
 

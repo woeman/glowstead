@@ -141,14 +141,107 @@ function faceTex() {
   });
 }
 
+// Five seed packets painted side by side on one small sheet, so all of them share one material:
+// each a little printed illustration of its crop, the name in an old seed company's lettering.
+let packetTexCache = null;
+function packetTex() {
+  if (packetTexCache) return packetTexCache;
+  const P = [
+    ['#e8dcc0', '#c84a2a', 'TOMATO', 'tomato'],
+    ['#d8e0c0', '#3a7a3a', 'SILVERBEET', 'leaf'],
+    ['#f0d8a8', '#d88a20', 'PUMPKIN', 'pumpkin'],
+    ['#e0d0e0', '#8a3a7a', 'BEETROOT', 'beet'],
+    ['#e8e0b0', '#c8a020', 'SUNFLOWER', 'sun'],
+  ];
+  packetTexCache = canvasTex(320, 96, (g, w, h) => {
+    P.forEach(([bg, ink, name, kind], k) => {
+      const x = k * 64;
+      g.fillStyle = bg;
+      g.fillRect(x, 0, 64, h);
+      g.fillStyle = ink;
+      g.fillRect(x, 0, 64, 14);
+      g.fillStyle = '#f8f2e0';
+      g.font = 'bold 9px "Arial Narrow", Arial, sans-serif';
+      g.textAlign = 'center';
+      g.fillText(name, x + 32, 10, 60);
+      // The crop, drawn simply.
+      g.save();
+      g.translate(x + 32, 50);
+      if (kind === 'tomato' || kind === 'pumpkin' || kind === 'beet') {
+        g.fillStyle = ink;
+        g.beginPath(); g.ellipse(0, 4, kind === 'pumpkin' ? 20 : 15, kind === 'beet' ? 16 : 13, 0, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#3a6a2a';
+        g.beginPath(); g.moveTo(-6, -8); g.lineTo(0, -18); g.lineTo(6, -8); g.fill();
+        g.fillStyle = 'rgba(255,255,255,0.35)';
+        g.beginPath(); g.ellipse(-5, 0, 4, 3, 0, 0, Math.PI * 2); g.fill();
+      } else if (kind === 'leaf') {
+        g.fillStyle = '#3a7a3a';
+        for (const a of [-0.5, 0, 0.5]) { g.save(); g.rotate(a); g.beginPath(); g.ellipse(0, -8, 8, 18, 0, 0, Math.PI * 2); g.fill(); g.restore(); }
+        g.strokeStyle = '#e8e0c0'; g.lineWidth = 2;
+        g.beginPath(); g.moveTo(0, 14); g.lineTo(0, -20); g.stroke();
+      } else {
+        g.fillStyle = '#e8b820';
+        for (let a = 0; a < 12; a++) { g.save(); g.rotate((a / 12) * Math.PI * 2); g.beginPath(); g.ellipse(0, -13, 4, 9, 0, 0, Math.PI * 2); g.fill(); g.restore(); }
+        g.fillStyle = '#5a3a1a';
+        g.beginPath(); g.arc(0, 0, 8, 0, Math.PI * 2); g.fill();
+      }
+      g.restore();
+      g.fillStyle = '#3a2a1a';
+      g.font = '7px Georgia, serif';
+      g.fillText('BELLWETHER SEEDS', x + 32, 84, 60);
+      g.fillText('plant after the dust', x + 32, 92, 60);
+      // Dog-eared and grubby.
+      g.fillStyle = 'rgba(110,80,50,0.25)';
+      for (let i = 0; i < 6; i++) g.fillRect(x + Math.random() * 60, Math.random() * h, 3 + Math.random() * 6, 2 + Math.random() * 4);
+    });
+  });
+  return packetTexCache;
+}
+// Point a box's UVs at one packet (0 to 4) on the sheet.
+function packetUV(geo, k) {
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (k + uv.getX(i)) / 5, uv.getY(i));
+  return geo;
+}
+
+// Heavy canvas for the apron: a coarse weave, double-stitched seams round the edges, and soil
+// ground into the lap and knees from kneeling at the beds.
+let apronTexCache = null;
+function apronTex() {
+  if (apronTexCache) return apronTexCache;
+  apronTexCache = canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 2) { g.fillStyle = `rgba(0,0,0,${0.04 + Math.random() * 0.05})`; g.fillRect(0, y, w, 1); }
+    for (let x = 0; x < w; x += 2) { g.fillStyle = `rgba(0,0,0,${0.03 + Math.random() * 0.04})`; g.fillRect(x, 0, 1, h); }
+    for (let i = 0; i < 1800; i++) { const v = 190 + Math.random() * 65; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 1); }
+    // Stitching: dashed lines just inside the edges.
+    g.strokeStyle = 'rgba(230,220,180,0.9)';
+    g.lineWidth = 1.5;
+    g.setLineDash([4, 3]);
+    for (const d of [6, 11]) g.strokeRect(d, d, w - d * 2, h - d * 2);
+    g.setLineDash([]);
+    // Soil: dark smudges, heaviest low down.
+    for (let i = 0; i < 40; i++) {
+      const y = h * (0.4 + Math.random() * 0.6);
+      const gr = g.createRadialGradient(Math.random() * w, y, 1, Math.random() * w, y, 10 + Math.random() * 26);
+      gr.addColorStop(0, 'rgba(70,40,20,0.35)');
+      gr.addColorStop(1, 'rgba(70,40,20,0)');
+      g.fillStyle = gr;
+      g.fillRect(0, 0, w, h);
+    }
+  });
+  return apronTexCache;
+}
+
 // ---------------- The farmer ----------------
 function buildFarmer() {
   const skin = mat('#b07e62', 0.62);
   const face = mat('#ffffff', 0.62, { map: faceTex() });
   const shirt = cloth('#e4d9bc');
   const shirtDark = cloth('#cbbf9c');
-  const apron = cloth('#6f6a3e');
-  const apronDark = cloth('#59552f');
+  const apron = mat('#6f6a3e', 0.95, { map: apronTex() });
+  const apronDark = mat('#59552f', 0.95, { map: apronTex() });
   const trousers = cloth('#3f7f78', 0.92);
   const patchMat = cloth('#2f6560');
   const boots = mat('#5a4636', 0.75);
@@ -158,7 +251,9 @@ function buildFarmer() {
   const band = mat('#3a2c22', 0.7);
   const brass = mat('#b08a48', 0.3, { metalness: 0.85 });
   const lens = mat('#3a4a48', 0.05, { metalness: 0.6 });
-  const packetCols = ['#e8dcc0', '#d8c8a0', '#c8406a'].map((c) => mat(c, 0.8));
+  const packetMat = mat('#ffffff', 0.8, { map: packetTex() });
+  const leather = mat('#a87a4a', 0.75);
+  const button = mat('#e8e0d0', 0.4);
 
   const root = new THREE.Group();
   const hips = joint(root, 0, 0.93, 0);
@@ -202,10 +297,25 @@ function buildFarmer() {
     back.rotation.z = -s * 0.35;
   }
   part(new THREE.BoxGeometry(0.24, 0.11, 0.015), apronDark, torso, 0, 0.24, 0.152);
-  packetCols.forEach((m, k) => {
-    const p = part(new THREE.BoxGeometry(0.06, 0.08, 0.006), m, torso, -0.07 + k * 0.07, 0.3, 0.158);
+  [0, 1, 2].forEach((k) => {
+    const p = part(packetUV(new THREE.BoxGeometry(0.055, 0.085, 0.004), k), packetMat, torso, -0.07 + k * 0.07, 0.305 + (k === 1 ? 0.01 : 0), 0.158);
     p.rotation.z = (k - 1) * 0.12;
   });
+  // A pencil stub in the bib pocket.
+  const pencil = part(new THREE.CylinderGeometry(0.004, 0.004, 0.09, 6), mat('#d8a830', 0.6), torso, 0.1, 0.31, 0.156);
+  pencil.rotation.z = -0.2;
+  // Shirt buttons down the placket and a chest pocket peeking past the strap.
+  for (let k = 0; k < 2; k++) part(new THREE.CylinderGeometry(0.006, 0.006, 0.004, 8), button, torso, 0, 0.52 - k * 0.06, 0.128).rotation.x = Math.PI / 2;
+  // Work gloves tucked into the apron tie at her hip.
+  const glove = part(new THREE.BoxGeometry(0.07, 0.13, 0.02), leather, hips, 0.16, -0.08, 0.13);
+  glove.rotation.set(0.1, -0.7, 0.15);
+  const glove2 = part(new THREE.BoxGeometry(0.065, 0.12, 0.02), leather, hips, 0.175, -0.09, 0.11);
+  glove2.rotation.set(0.2, -0.9, -0.1);
+  // Secateurs in the skirt pocket: red handles poking out.
+  for (const s2 of [-1, 1]) {
+    const hdl = part(new THREE.CylinderGeometry(0.007, 0.007, 0.08, 6), mat('#b8302a', 0.5), hips, -0.04 + s2 * 0.008, -0.07, 0.215);
+    hdl.rotation.z = s2 * 0.12;
+  }
   part(new THREE.TorusGeometry(0.172, 0.014, 6, 24), band, torso, 0, 0.0, 0).scale.set(1.1, 0.76, 1);
   torso.children[torso.children.length - 1].rotation.x = Math.PI / 2;
   part(new THREE.BoxGeometry(0.05, 0.04, 0.01), brass, torso, 0, 0.0, 0.142);
@@ -213,7 +323,7 @@ function buildFarmer() {
   const skirt = part(new THREE.CylinderGeometry(0.205, 0.25, 0.44, 18, 2, true, -1.0, 2.0), apron, hips, 0, -0.21, 0.0);
   skirt.scale.set(1.04, 1, 0.82);
   part(new THREE.BoxGeometry(0.22, 0.12, 0.012), apronDark, hips, 0, -0.17, 0.205);
-  for (const [x, m] of [[-0.06, packetCols[0]], [0.05, packetCols[1]]]) part(new THREE.BoxGeometry(0.06, 0.07, 0.006), m, hips, x, -0.11, 0.212);
+  for (const [x, k] of [[-0.075, 3], [0.06, 4]]) part(packetUV(new THREE.BoxGeometry(0.055, 0.08, 0.004), k), packetMat, hips, x, -0.105, 0.212).rotation.z = x * 2;
   // Hip pads under the jeans so the legs join smoothly.
   part(new THREE.SphereGeometry(0.19, 16, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), trousers, hips, 0, 0.0, 0).scale.set(1.05, 0.55, 0.78);
 
@@ -230,6 +340,11 @@ function buildFarmer() {
     hand.scale.set(0.7, 1.15, 0.95);
     const thumb = part(new THREE.CapsuleGeometry(0.014, 0.04, 3, 6), skin, el, -s * 0.02, -0.275, 0.035);
     thumb.rotation.x = 0.6;
+    // Four fingers, gently curled.
+    for (let f = 0; f < 4; f++) {
+      const fg = part(new THREE.CapsuleGeometry(0.0095, 0.035, 3, 6), skin, el, (f - 1.5) * 0.016 * s * -1 + s * 0.004, -0.335, 0.018);
+      fg.rotation.x = 0.35 + f * 0.04;
+    }
     sh.rotation.z = s * 0.1;
     arms.push({ sh, el });
   }
@@ -263,6 +378,12 @@ function buildFarmer() {
   const crown = part(new THREE.LatheGeometry(crownProf, 22), hatMat, hat);
   crown.scale.set(1, 1, 0.92);
   part(new THREE.CylinderGeometry(0.113, 0.113, 0.03, 22, 1, true), band, hat, 0, 0.018, 0).scale.set(1, 1, 0.92);
+  // Rings of stitching round the brim, and a sweat-darkened band.
+  for (const r of [0.15, 0.2]) {
+    const st = part(new THREE.TorusGeometry(r, 0.0022, 3, 40), mat('#4a5434', 0.9), hat, 0, 0.012 - (r - 0.15) * 0.15, 0);
+    st.rotation.x = Math.PI / 2;
+    st.scale.set(1, 0.92, 1);
+  }
   // Goggles sitting on the front of the crown.
   for (const s of [-1, 1]) {
     const gg = part(new THREE.CylinderGeometry(0.03, 0.032, 0.035, 16), brass, hat, s * 0.04, 0.055, 0.1);
