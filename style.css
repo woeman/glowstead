@@ -122,9 +122,14 @@ svg { stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round
 .sheet, .card, .banner, .toast {
   position: relative;
   /* Scuffs on the old glass: a photo of scratched black steel, screened so only the light marks show. */
-  background: url('art/tex/wear.jpg') 0 0 / 420px 420px, var(--glass-bg);
-  background-blend-mode: screen, normal, normal, normal;
-  background-attachment: local, local, local, local;
+  background:
+    radial-gradient(120% 70% at 30% 0%, rgba(255, 236, 200, 0.07), transparent 55%),
+    var(--scan),
+    radial-gradient(ellipse at 50% 45%, rgba(28, 19, 9, 0.72), rgba(15, 10, 5, 0.86) 85%),
+    url('art/tex/wear.jpg') 0 0 / 420px 420px,
+    #160f07;
+  background-blend-mode: normal, normal, normal, screen, normal;
+  background-attachment: local, local, local, local, local;
   background-clip: padding-box;
   border: 11px solid var(--case);
   border-color: var(--case-hi) var(--case-2) var(--case-lo) var(--case);
@@ -925,6 +930,7 @@ svg { stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round
     radial-gradient(circle at 75% 92%, rgba(140, 90, 30, 0.16), transparent 16%),
     radial-gradient(ellipse at center, transparent 55%, rgba(120, 80, 30, 0.28) 100%),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.6 0.04' numOctaves='3' seed='3'/%3E%3CfeColorMatrix values='0 0 0 0 0.45 0 0 0 0 0.35 0 0 0 0 0.2 0 0 0 0.22 0'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23f)'/%3E%3C/svg%3E"),
+    url('art/tex/paper.jpg') center top / 760px auto repeat-y,
     var(--np-paper);
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(80, 50, 20, 0.25);
   font-variant-numeric: oldstyle-nums;
@@ -1052,6 +1058,7 @@ svg { stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round
     radial-gradient(circle at 80% 60%, rgba(0, 0, 0, 0.07), transparent 22%),
     linear-gradient(90deg, rgba(0, 0, 0, 0.08), transparent 6%, transparent 94%, rgba(0, 0, 0, 0.1)),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0.1 0 0 0 0 0.1 0 0 0 0 0.1 0 0 0 0.16 0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23f)'/%3E%3C/svg%3E"),
+    url('art/tex/paper-grey.jpg') center top / 760px auto repeat-y,
     #e9e4d6;
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
 }
