@@ -30,7 +30,7 @@ for (const dir of readdirSync(new URL('../vendor/addons/', import.meta.url))) {
 // Pictures and fonts, inlined so the preview needs nothing else.
 const b64 = (f) => readFileSync(new URL(`../${f}`, import.meta.url)).toString('base64');
 const assets = {};
-for (const dir of ['art/ads', 'art/paper']) for (const f of readdirSync(new URL(`../${dir}/`, import.meta.url)).filter((x) => x.endsWith('.jpg'))) assets[`${dir}/${f}`] = `data:image/jpeg;base64,${b64(`${dir}/${f}`)}`;
+for (const dir of ['art/ads', 'art/paper', 'art/tex', 'art/tex/sm']) for (const f of readdirSync(new URL(`../${dir}/`, import.meta.url)).filter((x) => x.endsWith('.jpg'))) assets[`${dir}/${f}`] = `data:image/jpeg;base64,${b64(`${dir}/${f}`)}`;
 const css = read('style.css').replace(/url\((vendor\/fonts\/[^)]+\.woff2)\)/g, (_, f) => `url(data:font/woff2;base64,${b64(f)})`);
 
 let html = read('index.html')

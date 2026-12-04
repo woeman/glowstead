@@ -21,6 +21,7 @@ import { createJunk } from './world/junk.js';
 import { createPosters } from './world/posters.js';
 import { createDiner } from './world/diner.js';
 import { createYard, YARD_PATH } from './world/yard.js';
+import { swapPair, underpaint } from './world/phototex.js';
 import { heightAt } from './world/ground.js';
 
 const BED_X = [-0.5, 2.0, 4.5];
@@ -179,6 +180,20 @@ export function createScene(canvas) {
   const yard = createYard(scene, T);
   bakeContactShadows(scene);
   bakeStatic(scene);
+  // Will's photo textures take over from the painted ones as each arrives.
+  swapPair(scene, T.houseStone, 'sandstone');
+  swapPair(scene, T.houseBrick, 'brick');
+  swapPair(scene, T.dirt, 'dirt');
+  swapPair(scene, T.soil, 'soil');
+  swapPair(scene, T.bark, 'bark');
+  swapPair(scene, T.concrete, 'concrete');
+  swapPair(scene, T.oldWood, 'timber');
+  // Mabel keeps her stencil and hazard plate, painted back over the riveted plate photo.
+  // The plate photo shows about a metre and a half of steel; her drum is seven metres round,
+  // so it is laid on in a grid of smaller copies.
+  const plates = (c, img, w, h) => { const s = h / 1.6; for (let x = 0; x < w; x += s) for (let y = 0; y < h; y += s) c.drawImage(img, x, y, s, s); };
+  underpaint(T.steel.map, 'steel', (c, img, w, h) => { plates(c, img, w, h); T.steel.marks(c, w, h); });
+  underpaint(T.steel.bump, 'steel', plates, true);
   const hitTargets = [...beds.hits, mabel.hit];
 
   // ---- Spores, moths and dust ----

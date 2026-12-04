@@ -212,6 +212,8 @@ export function createHomestead(scene, T, at) {
     }
   });
   stone.map.anisotropy = 8;
+  // Photo textures replace these once they load (phototex.js).
+  T.houseStone = stone;
 
   // Red brick for the quoins, dressings and chimneys: soft old reds, some burnt nearly purple.
   const brick = paintPair(512, 512, 77, (g, r, bump) => {
@@ -267,6 +269,8 @@ export function createHomestead(scene, T, at) {
       }
     }
   });
+
+  T.houseBrick = brick;
 
   // Cast-iron lace frieze: scrolls, roundels and a scalloped fringe.
   const lace = canvasTex(256, 128, (g, w, h) => {

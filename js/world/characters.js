@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { contactShadow, bakeShallow, canvasTex } from './util.js';
 import { SCENERY } from './quality.js';
+import { underpaint } from './phototex.js';
 
 function mat(color, rough = 0.85, extra = {}) {
   return new THREE.MeshStandardMaterial({ color, roughness: rough, ...extra });
@@ -242,6 +243,15 @@ function buildFarmer() {
   const shirtDark = cloth('#cbbf9c');
   const apron = mat('#6f6a3e', 0.95, { map: apronTex() });
   const apronDark = mat('#59552f', 0.95, { map: apronTex() });
+  // With the canvas photo underneath, the photo brings its own olive, so the tint goes pale.
+  underpaint(apronTex(), 'canvas', (c, img, w, h) => {
+    c.save();
+    c.globalCompositeOperation = 'multiply';
+    c.drawImage(img, 0, 0, w, h);
+    c.restore();
+    apron.color.set('#f2eee0');
+    apronDark.color.set('#c4c0ac');
+  });
   const trousers = cloth('#3f7f78', 0.92);
   const patchMat = cloth('#2f6560');
   const boots = mat('#5a4636', 0.75);

@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { canvasTex, contactShadow, bakeGroup } from './util.js';
 import { heightAt } from './ground.js';
+import { underpaint } from './phototex.js';
 
 // A wall that runs round a stadium-shaped footprint (two straights joined by half-circles),
 // with u measured along the wall in metres so a painted band texture wraps round it cleanly.
@@ -644,6 +645,28 @@ export function createDiner(scene, T, at) {
   g.add(glow);
 
   bakeGroup(g);
+
+  // Once the photos arrive: brushed stainless worked into the fluted skirt, and old chipped enamel
+  // into the cream band, over the painted layout. One texel here is 4 mm across but 12.5 mm high,
+  // so each photo is drawn squashed to a third of its height to come out the right shape.
+  underpaint(wallTex, 'stainless', (c, img, w, h) => {
+    c.save();
+    c.globalCompositeOperation = 'overlay';
+    c.globalAlpha = 0.75;
+    for (let x = 0; x < w; x += 300) for (let y = h * 0.7; y < h; y += 100) c.drawImage(img, x, y, 300, 100);
+    c.restore();
+  });
+  underpaint(wallTex, 'enamel', (c, img, w, h) => {
+    c.save();
+    c.beginPath();
+    c.rect(0, 0, w, h * 0.23);
+    c.rect(0, h * 0.63, w, h * 0.07);
+    c.clip();
+    c.globalCompositeOperation = 'multiply';
+    c.globalAlpha = 0.85;
+    for (let x = 0; x < w; x += 256) for (let y = 0; y < h; y += 80) c.drawImage(img, x, y, 256, 80);
+    c.restore();
+  });
 
   function update(t, { night, dust = 0 }) {
     const n = Math.max(0, night - 0.2);

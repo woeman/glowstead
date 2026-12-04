@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { rng, canvasTex, contactShadow, bakeGroup } from './util.js';
 import { heightAt } from './ground.js';
 import { SCENERY } from './quality.js';
+import { underpaint } from './phototex.js';
 
 // The path's centre line, from the paddock's back fence to the roadhouse. Also read by ground.js,
 // so rocks and spinifex keep off it.
@@ -137,6 +138,24 @@ export function createYard(scene, T) {
     }
   });
   pathTex.wrapT = THREE.RepeatWrapping;
+  // The photo of real flagstones takes over when it loads, faded out at the edges into the dirt.
+  underpaint(pathTex, 'flagstones', (c, img, w, h) => {
+    c.clearRect(0, 0, w, h);
+    for (let y = 0; y < h; y += w) c.drawImage(img, 0, y, w, w);
+    // Warmed and dulled with red dust, so it sits in the dirt instead of glaring.
+    c.globalCompositeOperation = 'multiply';
+    c.fillStyle = '#c4a088';
+    c.fillRect(0, 0, w, h);
+    c.globalCompositeOperation = 'destination-in';
+    const e = c.createLinearGradient(0, 0, w, 0);
+    e.addColorStop(0, 'rgba(0,0,0,0)');
+    e.addColorStop(0.1, 'rgba(0,0,0,1)');
+    e.addColorStop(0.9, 'rgba(0,0,0,1)');
+    e.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = e;
+    c.fillRect(0, 0, w, h);
+    c.globalCompositeOperation = 'source-over';
+  });
   const curve = new THREE.CatmullRomCurve3(YARD_PATH.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal');
   const len = curve.getLength();
   const N = 90;
@@ -383,6 +402,7 @@ export function createYard(scene, T) {
       for (let i = 0; i < 6; i++) { c.beginPath(); c.arc(R() * w, R() * h, 7, 0, Math.PI * 2); c.stroke(); }
     });
     const doorMat = new THREE.MeshStandardMaterial({ map: doorTex, roughness: 0.8 });
+    underpaint(doorTex, 'painted', (c, img, w, h) => c.drawImage(img, 0, 0, w, h));
     add(new THREE.BoxGeometry(2.05, 0.05, 0.86), doorMat, 0, 0.76, 0, p);
     for (const x of [-0.75, 0.75]) {
       for (const z of [-0.33, 0.33]) stick(new THREE.Vector3(x - 0.1, 0, z), new THREE.Vector3(x + 0.1, 0.74, z * 0.85), 0.03, greyTimber, p, small, true);

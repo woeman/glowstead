@@ -297,14 +297,22 @@ export function makeTextures(maxAniso = 8) {
       }
     }
     rustStreaks(g, w, h, R, 70, '135,62,28', 0.75);
-    // Stencilled nickname, a little worn.
-    g.save();
-    g.font = 'bold 60px "Courier New", monospace';
-    g.fillStyle = 'rgba(232,218,180,0.85)';
-    g.fillText('MABEL', w * 0.04, h * 0.56);
-    g.globalCompositeOperation = 'destination-out';
-    speckle(g, w * 0.3, h, R, 120, ['#000'], [1, 3], 0.6);
-    g.restore();
+    steelMarks(g, w, h);
+  });
+  // The stencil and hazard plate, kept separate so they can be painted back over a photo.
+  T.steel.marks = steelMarks;
+  function steelMarks(g, w, h) {
+    // Stencilled nickname, a little worn: painted on its own sheet so the wear only takes paint off.
+    const t = document.createElement('canvas');
+    t.width = w;
+    t.height = h;
+    const q = t.getContext('2d');
+    q.font = 'bold 60px "Courier New", monospace';
+    q.fillStyle = 'rgba(232,218,180,0.85)';
+    q.fillText('MABEL', w * 0.04, h * 0.56);
+    q.globalCompositeOperation = 'destination-out';
+    speckle(q, w * 0.3, h, R, 120, ['#000'], [1, 3], 0.6);
+    g.drawImage(t, 0, 0);
     // A hazard plate with a dry note, on the back.
     g.fillStyle = '#d8b030';
     g.fillRect(w * 0.55, h * 0.4, 150, 70);
@@ -313,7 +321,7 @@ export function makeTextures(maxAniso = 8) {
     g.font = 'bold 18px Georgia, serif';
     g.fillText('CAUTION:', w * 0.55 + 10, h * 0.4 + 36);
     g.fillText('MAY HUM', w * 0.55 + 10, h * 0.4 + 58);
-  });
+  }
 
   // A rough map to go with the steel: rust and chips are rough, paint is satin.
   T.steelRough = canvasTex(256, 128, (g, w, h) => {
