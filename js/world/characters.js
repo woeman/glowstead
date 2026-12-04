@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { contactShadow, bakeShallow, canvasTex } from './util.js';
 import { SCENERY } from './quality.js';
 import { underpaint } from './phototex.js';
+import { loadSculpt } from './sculpt.js';
+import { loadMeshy } from './meshy.js';
 
 function mat(color, rough = 0.85, extra = {}) {
   return new THREE.MeshStandardMaterial({ color, roughness: rough, ...extra });
@@ -417,6 +419,118 @@ function buildFarmer() {
   return { root, hips, torso, head, neck, arms, legs, can };
 }
 
+// ---------------- The sculpted farmer ----------------
+// The proper farmer: a smooth sculpted body, face and hands (tools/sculpt_farmer.mjs), with her
+// hat, goggles, eyes, seed packets, gloves, secateurs and watering can added here. The bones
+// carry the same names as the simple farmer's joints, so the same idle animation drives either.
+function irisTex() {
+  // Sphere UVs: u = 0.25, v = 0.5 looks forward (+z). Grey-green irises, a dark rim and a glint.
+  return canvasTex(128, 64, (g, w, h) => {
+    g.fillStyle = '#c9a89a';
+    g.fillRect(0, 0, w, h);
+    const cx = w * 0.25, cy = h * 0.5;
+    g.fillStyle = '#d6cbbd';
+    g.beginPath(); g.ellipse(cx, cy, 30, 22, 0, 0, Math.PI * 2); g.fill();
+    const gr = g.createRadialGradient(cx, cy, 1, cx, cy, 12.5);
+    gr.addColorStop(0, '#3a4a38');
+    gr.addColorStop(0.55, '#6f8466');
+    gr.addColorStop(0.85, '#55684e');
+    gr.addColorStop(1, '#2a3226');
+    g.fillStyle = gr;
+    g.beginPath(); g.arc(cx, cy, 12.5, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#0e0c0a';
+    g.beginPath(); g.arc(cx, cy, 4.4, 0, Math.PI * 2); g.fill();
+  });
+}
+
+function buildSculptedFarmer(sc) {
+  const bn = sc.bones;
+  const root = new THREE.Group();
+  root.add(sc.meshes.body);
+  for (const m of Object.values(sc.meshes)) { m.castShadow = SCENERY.smallShadows; m.receiveShadow = true; }
+  // Static extras ride on a group under each bone, so each bone's extras merge into a few meshes.
+  const on = (bone) => { const g = new THREE.Group(); bone.add(g); return g; };
+  const headG = on(bn.head), torsoG = on(bn.torso), hipsG = on(bn.hips), handG = on(bn.elR);
+
+  // Eyes, set into the sculpted lids, looking a touch down at the beds.
+  const eyeMat = mat('#ffffff', 0.12, { map: irisTex() });
+  for (const s of [-1, 1]) {
+    const e = part(new THREE.SphereGeometry(0.0118, 16, 12), eyeMat, headG, s * 0.031, 1.563 - 1.46, 0.072);
+    e.rotation.set(0.12, -s * 0.06, 0);
+  }
+
+  // Hat: an olive felt bush hat, brim turned down at the front, pinched crown, brass goggles.
+  const hatMat = cloth('#5f6a44');
+  const band = mat('#3a2c22', 0.7);
+  const brass = mat('#b08a48', 0.3, { metalness: 0.85 });
+  const lens = mat('#3a4a48', 0.05, { metalness: 0.6 });
+  const hat = joint(headG, 0, 0.15, -0.014);
+  hat.rotation.x = -0.2;
+  const brimProf = [[0.088, 0.012], [0.165, 0.004], [0.205, -0.016], [0.213, -0.026], [0.205, -0.025], [0.163, -0.004], [0.088, 0.0]].map(([r, y]) => new THREE.Vector2(r, y));
+  const brim = part(new THREE.LatheGeometry(brimProf, 36), hatMat, hat);
+  brim.scale.set(0.95, 1, 1.05);
+  const crownProf = [[0.0, 0.118], [0.042, 0.115], [0.074, 0.103], [0.091, 0.062], [0.097, 0.0]].map(([r, y]) => new THREE.Vector2(r, y)).reverse();
+  const crown = part(new THREE.LatheGeometry(crownProf, 24), hatMat, hat);
+  crown.scale.set(0.93, 1, 1.12);
+  // The pinch at the front of the crown.
+    part(new THREE.CylinderGeometry(0.098, 0.098, 0.028, 24, 1, true), band, hat, 0, 0.016, 0).scale.set(0.93, 1, 1.12);
+  for (const r of [0.14, 0.18]) {
+    const st = part(new THREE.TorusGeometry(r, 0.002, 3, 44), mat('#4a5434', 0.9), hat, 0, 0.011 - (r - 0.14) * 0.2, 0);
+    st.rotation.x = Math.PI / 2;
+    st.scale.set(0.95, 1.05, 1);
+  }
+  for (const s of [-1, 1]) {
+    const gg = part(new THREE.CylinderGeometry(0.027, 0.029, 0.03, 18), brass, hat, s * 0.036, 0.05, 0.106);
+    gg.rotation.x = Math.PI / 2 - 0.25;
+    part(new THREE.CircleGeometry(0.022, 18), lens, hat, s * 0.036, 0.054, 0.122).rotation.x = -0.25;
+    const strap = part(new THREE.TorusGeometry(0.104, 0.005, 4, 30, Math.PI * 0.42), band, hat, 0, 0.045, 0);
+    strap.rotation.set(Math.PI / 2, 0, s > 0 ? -0.05 : Math.PI + 0.05);
+    strap.scale.set(0.93, 1.12, 1);
+  }
+  part(new THREE.BoxGeometry(0.022, 0.01, 0.01), brass, hat, 0, 0.05, 0.11);
+
+  // Seed packets poking out of the bib pocket and the pouch, a pencil, gloves at her hip, secateurs.
+  const packetMat = mat('#ffffff', 0.8, { map: packetTex() });
+  const A = sc.anchors;
+  (A.bib || []).forEach(([x, y, z], k) => {
+    const p = part(packetUV(new THREE.BoxGeometry(0.05, 0.075, 0.003), k), packetMat, torsoG, x, y - 0.95 + (k === 1 ? 0.008 : 0), z - 0.004);
+    p.rotation.set(-0.12, x * 1.5, (k - 1) * 0.1);
+  });
+  (A.pouch || []).forEach(([x, y, z], k) => {
+    const p = part(packetUV(new THREE.BoxGeometry(0.052, 0.075, 0.003), k + 3), packetMat, hipsG, x, y - 0.93, z - 0.004);
+    p.rotation.set(-0.05, x * 2.2, x * 2);
+  });
+  const pencil = part(new THREE.CylinderGeometry(0.0038, 0.0038, 0.085, 6), mat('#d8a830', 0.6), torsoG, 0.085, 1.225 - 0.95, 0.128);
+  pencil.rotation.z = -0.25;
+  const leather = mat('#a87a4a', 0.75);
+  const glove = part(new THREE.BoxGeometry(0.065, 0.12, 0.018), leather, hipsG, 0.168, 1.0 - 0.93 - 0.06, 0.07);
+  glove.rotation.set(0.1, -1.1, 0.15);
+  const glove2 = part(new THREE.BoxGeometry(0.06, 0.11, 0.018), leather, hipsG, 0.178, 1.0 - 0.93 - 0.07, 0.05);
+  glove2.rotation.set(0.2, -1.3, -0.12);
+  for (const s2 of [-1, 1]) {
+    const hdl = part(new THREE.CylinderGeometry(0.0065, 0.0065, 0.075, 6), mat('#b8302a', 0.5), hipsG, 0.03 + s2 * 0.008, 0.875 - 0.93, 0.15);
+    hdl.rotation.z = s2 * 0.14;
+  }
+  part(new THREE.BoxGeometry(0.03, 0.022, 0.006), brass, hipsG, 0, 1.0 - 0.93, 0.122);
+
+  // The dented watering can, its handle in her right hand.
+  const can = joint(handG, -0.012, -0.355, 0.012);
+  const canMat = mat('#9aa29a', 0.38, { metalness: 0.75 });
+  const body2 = part(new THREE.CylinderGeometry(0.075, 0.085, 0.17, 20), canMat, can, 0, -0.12, 0);
+  body2.scale.set(1, 1, 0.92);
+  part(new THREE.TorusGeometry(0.08, 0.006, 4, 20), canMat, can, 0, -0.035, 0).rotation.x = Math.PI / 2;
+  const spout = part(new THREE.CylinderGeometry(0.01, 0.018, 0.24, 8), canMat, can, 0, -0.1, 0.12);
+  spout.rotation.x = 1.0;
+  part(new THREE.CylinderGeometry(0.026, 0.016, 0.03, 10), canMat, can, 0, -0.035, 0.215).rotation.x = 1.0;
+  part(new THREE.TorusGeometry(0.06, 0.009, 6, 14, Math.PI), canMat, can, 0, -0.035, 0).rotation.y = Math.PI / 2;
+
+  return {
+    root, hips: bn.hips, torso: bn.torso, head: bn.head, neck: bn.neck,
+    arms: [{ sh: bn.shR, el: bn.elR }, { sh: bn.shL, el: bn.elL }],
+    legs: [{ hip: bn.hipR, knee: bn.kneeR }, { hip: bn.hipL, knee: bn.kneeL }], can,
+  };
+}
+
 // ---------------- The kelpie ----------------
 function coatTex() {
   return canvasTex(256, 128, (g, w, h) => {
@@ -524,7 +638,9 @@ function buildKelpie() {
 }
 
 export function createCharacters(scene, L) {
-  const farmer = buildFarmer();
+  // The simple farmer stands in straight away; the sculpted one replaces her once her file arrives
+  // (and if it never does, the simple one simply stays).
+  let farmer = buildFarmer();
   farmer.root.position.set(L.farmer.x, 0, L.farmer.z);
   farmer.root.rotation.y = L.farmer.ry;
   scene.add(farmer.root);
@@ -532,6 +648,28 @@ export function createCharacters(scene, L) {
   const keepRefs = (rig) => Object.values(rig).flat().forEach((o) => { if (o && o.isMesh) o.userData.keep = true; });
   keepRefs(farmer);
   bakeShallow(farmer.root);
+  // Best of all is a Meshy model (art/models/farmer.glb), if one has been added; it plays its own
+  // animations. Otherwise the sculpted farmer.
+  let mixer = null;
+  loadMeshy('art/models/farmer.glb').then((g) => {
+    if (!g) return false;
+    g.root.position.copy(farmer.root.position);
+    g.root.rotation.copy(farmer.root.rotation);
+    scene.remove(farmer.root);
+    scene.add(g.root);
+    mixer = g.mixer;
+    farmer = null;
+    return true;
+  }).then((meshy) => (meshy ? null : loadSculpt('art/models/farmer.bin'))).then((sc) => {
+    if (!sc || !farmer) return;
+    const f = buildSculptedFarmer(sc);
+    f.root.position.copy(farmer.root.position);
+    f.root.rotation.copy(farmer.root.rotation);
+    bakeShallow(f.root);
+    scene.remove(farmer.root);
+    scene.add(f.root);
+    farmer = f;
+  });
   contactShadow(scene, L.farmer.x, L.farmer.z, 0.45, 0.45, 0.6);
 
   const dog = buildKelpie();
@@ -543,7 +681,14 @@ export function createCharacters(scene, L) {
   contactShadow(scene, L.dog.x, L.dog.z, 0.35, 0.4, 0.55);
 
   // Every so often the farmer tips the can over the nearest bed.
+  let lastT = null;
   function update(t, { night }) {
+    if (mixer) { mixer.update(lastT === null ? 0 : Math.min(0.1, t - lastT)); }
+    lastT = t;
+    if (farmer) animateFarmer(t);
+    animateDog(t, night);
+  }
+  function animateFarmer(t) {
     const breath = Math.sin(t * 1.6) * 0.01;
     farmer.torso.scale.set(1, 1 + breath, 1 + breath);
     // A slow look around, with a longer look at the crops.
@@ -559,6 +704,8 @@ export function createCharacters(scene, L) {
     farmer.torso.rotation.x = pour * 0.15;
     // Weight shifts from foot to foot.
     farmer.hips.rotation.z = Math.sin(t * 0.3) * 0.025;
+  }
+  function animateDog(t, night) {
 
     // The dog: ears up, head following something only she can see, tail sweeping the dirt.
     dog.neck.rotation.y = Math.sin(t * 0.7) * 0.6 + Math.sin(t * 2.3) * 0.1;

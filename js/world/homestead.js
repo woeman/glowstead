@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { rng, canvasTex, contactShadow } from './util.js';
 import { heightAt } from './ground.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { underpaint, streakUnder } from './phototex.js';
 
 function uvScale(geo, sx, sy) {
   const uv = geo.attributes.uv;
@@ -645,6 +646,7 @@ export function createHomestead(scene, T, at) {
       g.beginPath(); g.arc(r() * w, y, 2 + r() * 7, 0, Math.PI * 2); g.fill();
     }
   }, { repeat: [1 / (6.6 * 3), 1 / 1.25] });
+  underpaint(roofTex, 'iron', streakUnder);
   const roofMat = new THREE.MeshStandardMaterial({ map: roofTex, bumpMap: corr, bumpScale: 6, roughness: 0.6, metalness: 0.55, side: THREE.DoubleSide, color: '#c4c6c0' });
   mesh(roofGeo, roofMat, house);
   const capMat = new THREE.MeshStandardMaterial({ color: '#8a908c', roughness: 0.55, metalness: 0.6 });

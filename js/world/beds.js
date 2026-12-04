@@ -11,7 +11,7 @@ const SOIL_Y = BED_H - 0.04;
 
 // ---- Leaves: a curved blade with a midrib, cupped a little ----
 function leafGeometry(curl = 0.35, cup = 0.25) {
-  const geo = new THREE.PlaneGeometry(1, 1, 4, 6);
+  const geo = new THREE.PlaneGeometry(1, 1, 4, 8);
   geo.translate(0, 0.5, 0);
   const p = geo.attributes.position;
   for (let i = 0; i < p.count; i++) {
@@ -20,7 +20,8 @@ function leafGeometry(curl = 0.35, cup = 0.25) {
     // Narrow at the stalk and the tip, widest just past the middle.
     const w = Math.sin(Math.min(1, y * 1.05) * Math.PI) ** 0.7 * (y < 0.08 ? 0.25 : 1);
     p.setX(i, x * w);
-    p.setZ(i, y * y * curl + Math.abs(x * w) * cup);
+    // Cupped, curled back at the tip, and gently ruffled along the edges.
+    p.setZ(i, y * y * curl + Math.abs(x * w) * cup + Math.sin(y * 17) * Math.abs(x * w) * 0.14);
   }
   geo.computeVertexNormals();
   return geo;
@@ -155,11 +156,43 @@ export function createBeds(scene, T, positions) {
   const cropMats = {};
   for (const [id, c] of Object.entries(CROPS)) {
     cropMats[id] = {
-      leaf: new THREE.MeshStandardMaterial({ map: T.leaf, color: new THREE.Color(c.leaf).lerp(new THREE.Color('#ffffff'), 0.1), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.65 }),
+      leaf: new THREE.MeshStandardMaterial({ map: T.leaf, bumpMap: T.leafBump, bumpScale: 1.2, color: new THREE.Color(c.leaf).lerp(new THREE.Color('#ffffff'), 0.1), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.65 }),
       stalk: new THREE.MeshStandardMaterial({ color: id === 'sparkbeet' ? '#b0305e' : new THREE.Color(c.leaf).multiplyScalar(0.8), roughness: 0.6, emissive: c.glow, emissiveIntensity: 0 }),
       fruit: new THREE.MeshStandardMaterial({ color: c.fruit, roughness: id === 'lantern' ? 0.5 : 0.4, emissive: id === 'lantern' ? '#5a9a1a' : c.glow, emissiveIntensity: 0 }),
     };
   }
+  // Gourd skin: pale stripes down the ribs and a speckled mottle.
+  const gourdTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 128;
+    const g = c.getContext('2d');
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, 256, 128);
+    for (let k = 0; k < 12; k++) {
+      const x = (k / 12) * 256;
+      const gr = g.createLinearGradient(x - 10, 0, x + 10, 0);
+      gr.addColorStop(0, 'rgba(255,255,230,0)'); gr.addColorStop(0.5, 'rgba(255,250,215,0.9)'); gr.addColorStop(1, 'rgba(255,255,230,0)');
+      g.fillStyle = gr; g.fillRect(x - 10, 0, 20, 128);
+    }
+    for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${Math.random() < 0.5 ? '90,110,40' : '255,250,220'},${0.15 + Math.random() * 0.25})`; g.fillRect(Math.random() * 256, Math.random() * 128, 1 + Math.random() * 3, 1 + Math.random() * 2); }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  })();
+  for (const [id, m] of Object.entries(cropMats)) if (id !== 'sparkbeet' && id !== 'duskspud') { m.fruit.map = gourdTex; m.fruit.needsUpdate = true; }
+  const flowerMat = new THREE.MeshStandardMaterial({ color: '#f2b72a', roughness: 0.6, side: THREE.DoubleSide, emissive: '#6a3a00', emissiveIntensity: 0.15 });
+  const flowerGeo = (() => {
+    // A five-pointed trumpet flower, open to the sky.
+    const g = new THREE.ConeGeometry(0.05, 0.06, 10, 1, true);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const a = Math.atan2(p.getZ(i), p.getX(i));
+      const k = p.getY(i) < 0 ? 1 + 0.35 * Math.cos(a * 5) : 1;
+      p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k);
+    }
+    g.rotateX(Math.PI);
+    g.computeVertexNormals();
+    return g;
+  })();
   const bulbGeo = new THREE.SphereGeometry(0.09, 18, 12);
   bulbGeo.scale(1, 0.85, 1);
   const budGeo = new THREE.IcosahedronGeometry(0.022, 1);
@@ -231,7 +264,27 @@ export function createBeds(scene, T, positions) {
       }
     } else {
       // Big broad leaves low on the ground, a curling vine and the gourd.
-      for (let k = 0; k < 5; k++) leaf(broadLeafGeo, 0.36 * s * (0.8 + r() * 0.4), 0.34 * s, (k / 5) * Math.PI * 2 + r() * 0.5, -1.05 - r() * 0.25, 0.02);
+      const nl = 5 + Math.floor(f * 4);
+      for (let k = 0; k < nl; k++) leaf(broadLeafGeo, 0.36 * s * (0.8 + r() * 0.4), 0.34 * s, (k / nl) * Math.PI * 2 + r() * 0.5, -1.32 - r() * 0.18, 0.015 + (k % 2) * 0.012);
+      // Trumpet flowers while it's setting fruit, and curly tendrils reaching over the soil.
+      if (f > 0.18 && f < 0.75) {
+        for (let k = 0; k < 3; k++) {
+          const fl = new THREE.Mesh(flowerGeo, flowerMat);
+          const a = r() * Math.PI * 2, rr = 0.12 + r() * 0.15 * s;
+          fl.position.set(Math.cos(a) * rr, 0.08 + r() * 0.06, Math.sin(a) * rr);
+          fl.rotation.set((r() - 0.5) * 0.6, 0, (r() - 0.5) * 0.6);
+          g.add(fl);
+        }
+      }
+      for (let k = 0; k < 2; k++) {
+        const a = r() * Math.PI * 2, R0 = 0.2 * s;
+        const pts = [];
+        for (let i = 0; i <= 12; i++) {
+          const t = i / 12, sp = t * Math.PI * 5, rad = 0.025 * t;
+          pts.push(new THREE.Vector3(Math.cos(a) * (0.26 + R0 * t) + Math.cos(sp) * rad, 0.03 + Math.sin(t * Math.PI) * 0.05 + Math.sin(sp) * rad, Math.sin(a) * (0.26 + R0 * t)));
+        }
+        g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.003, 3), M.stalk));
+      }
       if (f > 0.3) {
         const gd = new THREE.Mesh(gourdGeo, M.fruit);
         const gs = Math.min(1, (f - 0.25) * 1.4) * 1.35;

@@ -65,3 +65,19 @@ export async function underpaint(tex, name, draw, bump = false) {
   draw(c, img, tex.image.width, tex.image.height);
   tex.needsUpdate = true;
 }
+
+// For corrugated iron that already has real ridges in its shape: lay the iron photo underneath
+// blurred across the ridges only, so its ridge shading disappears but the rust runs and the
+// weathering (which run down the sheet) stay. Overlay keeps the painted brightness.
+export function streakUnder(c, img, w, h) {
+  const tmp = document.createElement('canvas');
+  tmp.width = 18;
+  tmp.height = Math.min(512, h);
+  tmp.getContext('2d').drawImage(img, 0, 0, tmp.width, tmp.height);
+  c.save();
+  c.globalCompositeOperation = 'overlay';
+  c.globalAlpha = 0.9;
+  c.imageSmoothingEnabled = true;
+  c.drawImage(tmp, 0, 0, w, h);
+  c.restore();
+}

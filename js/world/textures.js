@@ -443,39 +443,88 @@ export function makeTextures(maxAniso = 8) {
   });
 
   // Leaf with veins; alpha cut-out.
-  T.leaf = canvasTex(256, 512, (g, w, h) => {
-    g.clearRect(0, 0, w, h);
-    const gr = g.createLinearGradient(0, h, 0, 0);
-    gr.addColorStop(0, '#41672c');
-    gr.addColorStop(0.6, '#6f9a3e');
-    gr.addColorStop(1, '#9cc25a');
-    g.fillStyle = gr;
-    g.beginPath();
-    g.moveTo(w / 2, h);
-    g.bezierCurveTo(-w * 0.12, h * 0.68, w * 0.06, h * 0.08, w / 2, 0);
-    g.bezierCurveTo(w * 0.94, h * 0.08, w * 1.12, h * 0.68, w / 2, h);
-    g.fill();
-    g.save();
-    g.clip();
-    speckle(g, w, h, R, 300, ['#557f34', '#86ae4c', '#3e6228'], [2, 8], 0.35);
-    g.strokeStyle = 'rgba(210,235,160,0.75)';
-    g.lineWidth = 5;
-    g.beginPath(); g.moveTo(w / 2, h); g.lineTo(w / 2, h * 0.04); g.stroke();
-    g.lineWidth = 2;
-    for (let y = h * 0.16; y < h * 0.92; y += 34) {
+  // A leaf with a crinkled, toothed edge, a pale midrib, curving side veins that branch into a fine
+  // net, sun-scorch at the tip and a few nibbled holes. A matching bump map raises the veins.
+  {
+    const LR = rng(4242);
+    const outline = (g, w, h) => {
       g.beginPath();
-      g.moveTo(w / 2, y + 26); g.quadraticCurveTo(w * 0.3, y + 10, w * 0.08, y - 6);
-      g.moveTo(w / 2, y + 26); g.quadraticCurveTo(w * 0.7, y + 10, w * 0.92, y - 6);
+      g.moveTo(w / 2, h);
+      const N = 28;
+      const side = (dir) => {
+        for (let i = 0; i <= N; i++) {
+          const t = dir > 0 ? i / N : 1 - i / N;
+          const y = h * (1 - t);
+          const wid = Math.sin(Math.min(1, t * 1.04) * Math.PI) ** 0.75 * w * 0.46 * (t < 0.06 ? 0.3 : 1);
+          const tooth = (i % 2 ? 1 : 0.9);
+          g.lineTo(w / 2 + dir * wid * tooth, y);
+        }
+      };
+      side(-1);
+      side(1);
+      g.closePath();
+    };
+    const veins = (g, w, h, light, wMain, wSide, wFine) => {
+      g.strokeStyle = light;
+      g.lineCap = 'round';
+      g.lineWidth = wMain;
+      g.beginPath(); g.moveTo(w / 2, h); g.quadraticCurveTo(w * 0.52, h * 0.5, w / 2, h * 0.03); g.stroke();
+      for (let y = h * 0.12, k = 0; y < h * 0.95; y += 30, k++) {
+        for (const d of [-1, 1]) {
+          const len = Math.sin(((y / h) * 0.95) * Math.PI) * w * 0.44;
+          g.lineWidth = wSide;
+          g.beginPath();
+          g.moveTo(w / 2, y + 22);
+          const ex = w / 2 + d * len, ey = y - 8;
+          g.quadraticCurveTo(w / 2 + d * len * 0.45, y + 8, ex, ey);
+          g.stroke();
+          // Fine branching net between the side veins.
+          g.lineWidth = wFine;
+          for (let j = 1; j < 4; j++) {
+            const f = j / 4, sx = w / 2 + d * len * f * 0.9, sy = y + 22 - f * 26;
+            g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + d * 10 * LR(), sy + 12 + LR() * 6); g.stroke();
+          }
+        }
+      }
+    };
+    T.leaf = canvasTex(256, 512, (g, w, h) => {
+      g.clearRect(0, 0, w, h);
+      const gr = g.createLinearGradient(0, h, 0, 0);
+      gr.addColorStop(0, '#3d6229');
+      gr.addColorStop(0.55, '#6a943a');
+      gr.addColorStop(1, '#93b852');
+      g.fillStyle = gr;
+      outline(g, w, h);
+      g.fill();
+      g.save();
+      outline(g, w, h);
+      g.clip();
+      speckle(g, w, h, R, 500, ['#557f34', '#86ae4c', '#3e6228', '#7a9a40'], [2, 10], 0.3);
+      // Darker between the veins, lighter along them.
+      veins(g, w, h, 'rgba(30,55,20,0.35)', 9, 6, 2.5);
+      veins(g, w, h, 'rgba(205,230,150,0.7)', 4, 2, 0.8);
+      // Sun-scorched tip and edges.
+      const tip = g.createLinearGradient(0, 0, 0, h * 0.22);
+      tip.addColorStop(0, 'rgba(140,105,45,0.65)');
+      tip.addColorStop(1, 'rgba(140,105,45,0)');
+      g.fillStyle = tip;
+      g.fillRect(0, 0, w, h * 0.22);
+      g.strokeStyle = 'rgba(150,120,50,0.35)';
+      g.lineWidth = 6;
+      outline(g, w, h);
       g.stroke();
-    }
-    // Brown tips from the heat.
-    const tip = g.createLinearGradient(0, 0, 0, h * 0.2);
-    tip.addColorStop(0, 'rgba(140,110,50,0.6)');
-    tip.addColorStop(1, 'rgba(140,110,50,0)');
-    g.fillStyle = tip;
-    g.fillRect(0, 0, w, h * 0.2);
-    g.restore();
-  });
+      g.restore();
+      // A few holes where something had a nibble.
+      g.globalCompositeOperation = 'destination-out';
+      for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(w * (0.3 + LR() * 0.4), h * (0.3 + LR() * 0.5), 4 + LR() * 7, 0, Math.PI * 2); g.fill(); }
+      g.globalCompositeOperation = 'source-over';
+    });
+    T.leafBump = canvasTex(256, 512, (g, w, h) => {
+      g.fillStyle = '#808080';
+      g.fillRect(0, 0, w, h);
+      veins(g, w, h, '#e0e0e0', 6, 3, 1.2);
+    });
+  }
 
   T.glow = canvasTex(128, 128, (g, w) => {
     const gr = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);

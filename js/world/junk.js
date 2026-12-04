@@ -153,7 +153,33 @@ export function createJunk(scene, T) {
   // ---------------- An old caravan on blocks, where the drone lives ----------------
   {
     const cv = group(-15.5, 4, 2.2, 0);
-    const shell = M({ map: rustPaint(R, '#e8e0cc', { wear: 0.25 }), roughness: 0.7, metalness: 0.2 });
+    // Ribbed aluminium sides: fine vertical ribs in the bump map, rust weeping from the rivet lines.
+    const ribs = canvasTex(512, 64, (g, w, h) => {
+      for (let x = 0; x < w; x++) { const v = 128 + Math.sin((x / 6.4) * Math.PI * 2) * 90; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(x, 0, 1, h); }
+    });
+    const shellTex = rustPaint(R, '#e8e0cc', { wear: 0.25 });
+    {
+      const g = shellTex.image.getContext('2d'), w = shellTex.image.width, h = shellTex.image.height;
+      // Rust streaks running down from rivet rows, and red dust splashed up from the ground.
+      for (let i = 0; i < 70; i++) {
+        const x = Math.random() * w, y0 = (Math.random() < 0.5 ? 0.3 : 0.62) * h;
+        const gr = g.createLinearGradient(0, y0, 0, y0 + 30 + Math.random() * 70);
+        gr.addColorStop(0, 'rgba(130,70,30,0.55)');
+        gr.addColorStop(1, 'rgba(130,70,30,0)');
+        g.fillStyle = gr;
+        g.fillRect(x, y0, 1.5 + Math.random() * 3, 100);
+        g.fillStyle = 'rgba(80,60,50,0.8)';
+        g.beginPath(); g.arc(x + 1, y0, 1.6, 0, Math.PI * 2); g.fill();
+      }
+      const dust = g.createLinearGradient(0, h * 0.75, 0, h);
+      dust.addColorStop(0, 'rgba(170,90,50,0)');
+      dust.addColorStop(1, 'rgba(170,90,50,0.6)');
+      g.fillStyle = dust;
+      g.fillRect(0, 0, w, h);
+      shellTex.needsUpdate = true;
+    }
+    ribs.wrapS = ribs.wrapT = THREE.RepeatWrapping;
+    const shell = M({ map: shellTex, bumpMap: ribs, bumpScale: 1.0, roughness: 0.55, metalness: 0.35 });
     const stripe = M({ color: '#3f7468', roughness: 0.6 });
     const body = new THREE.Group();
     body.position.y = 0.55;
@@ -188,6 +214,57 @@ export function createJunk(scene, T) {
     const awning = add(corrugatedSheet(2.2, 1.4, { pitch: 0.12, depth: 0.015 }), M({ color: '#d8c8a0', side: THREE.DoubleSide, roughness: 0.8 }), cv, 0.5, 2.55, 1.8);
     awning.rotation.x = -Math.PI / 2 + 0.25;
     for (const x of [-0.5, 1.5]) add(new THREE.CylinderGeometry(0.025, 0.025, 2.3, 6), chrome, cv, x, 1.15, 2.45);
+    // The details that make it a real caravan: window frames with wind-out awning windows, a door
+    // with its own little window and handle, an A-frame drawbar with a jockey wheel and two gas
+    // bottles, tail lights, a number plate, a roof hatch and an aerial, and a milk crate for a step.
+    const frameMat = chrome;
+    for (const x of [-1.2, 0.9]) {
+      for (const zz of [-1.135, 1.135]) {
+        add(new THREE.BoxGeometry(0.98, 0.05, 0.04), frameMat, body, x, 1.65, zz);
+        add(new THREE.BoxGeometry(0.98, 0.05, 0.04), frameMat, body, x, 1.05, zz);
+        for (const dx of [-0.47, 0.47]) add(new THREE.BoxGeometry(0.05, 0.6, 0.04), frameMat, body, x + dx, 1.35, zz);
+      }
+      // One window wound out on its stays.
+      const pane = add(new THREE.BoxGeometry(0.9, 0.42, 0.02), M({ color: '#2a3a3e', roughness: 0.08, metalness: 0.5, transparent: true, opacity: 0.85 }), body, x, 1.47, 1.22);
+      pane.rotation.x = -0.45;
+      for (const dx of [-0.4, 0.4]) { const st = add(new THREE.BoxGeometry(0.015, 0.015, 0.22), chrome, body, x + dx, 1.42, 1.2, false); st.rotation.x = 0.4; }
+    }
+    // Door: frame, a small window, a handle.
+    for (const dx of [-0.37, 0.37]) add(new THREE.BoxGeometry(0.04, 1.66, 0.05), frameMat, body, 1.6 + dx, 0.95, 1.13);
+    add(new THREE.BoxGeometry(0.78, 0.04, 0.05), frameMat, body, 1.6, 1.78, 1.13);
+    add(new THREE.BoxGeometry(0.36, 0.3, 0.06), glassDark, body, 1.6, 1.4, 1.14);
+    add(new THREE.BoxGeometry(0.1, 0.03, 0.05), chrome, body, 1.33, 0.95, 1.17);
+    const crate = add(new THREE.BoxGeometry(0.36, 0.3, 0.36), M({ color: '#2f6a9a', roughness: 0.7 }), cv, 1.6, 0.15, 1.45);
+    crate.rotation.y = 0.2;
+    // A-frame drawbar, jockey wheel, gas bottles on the drawbar.
+    for (const sz of [-1, 1]) {
+      const bar = add(new THREE.BoxGeometry(1.55, 0.08, 0.08), darkMetal, cv, -L / 2 - 0.55, 0.45, sz * 0.38);
+      bar.rotation.y = sz * 0.42;
+    }
+    add(new THREE.CylinderGeometry(0.03, 0.03, 0.55, 8), darkMetal, cv, -L / 2 - 0.9, 0.3, 0);
+    const jw = add(new THREE.TorusGeometry(0.08, 0.035, 6, 12), rubber, cv, -L / 2 - 0.9, 0.1, 0);
+    jw.rotation.y = Math.PI / 2;
+    const gasMat = M({ map: rustPaint(R, '#d8d0c0', { size: 128, wear: 0.5 }), roughness: 0.5, metalness: 0.4 });
+    for (const sz of [-0.2, 0.2]) {
+      add(new THREE.CylinderGeometry(0.15, 0.15, 0.55, 14), gasMat, cv, -L / 2 - 0.35, 0.78, sz);
+      add(new THREE.SphereGeometry(0.15, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), gasMat, cv, -L / 2 - 0.35, 1.05, sz);
+      add(new THREE.CylinderGeometry(0.03, 0.03, 0.08, 8), chrome, cv, -L / 2 - 0.35, 1.18, sz);
+    }
+    // Tail lights and a sun-faded plate on the back.
+    const tail = M({ color: '#8a1a14', roughness: 0.3, emissive: '#3a0402', emissiveIntensity: 0.3 });
+    for (const sz of [-0.8, 0.8]) add(new THREE.BoxGeometry(0.06, 0.14, 0.24), tail, body, L / 2 + 0.07, 0.35, sz);
+    const plate = canvasTex(128, 48, (g, w, h) => {
+      g.fillStyle = '#e8e2c8'; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#2a3a5a'; g.font = 'bold 24px Arial, sans-serif'; g.textAlign = 'center'; g.fillText('CVN·014', w / 2, 30);
+      g.font = '9px Arial'; g.fillText('THE OUTBACK STATE', w / 2, 43);
+    });
+    const pl = add(new THREE.PlaneGeometry(0.34, 0.13), M({ map: plate, roughness: 0.6 }), body, L / 2 + 0.075, 0.25, 0, false);
+    pl.rotation.y = Math.PI / 2;
+    // Roof hatch and a bent TV aerial.
+    add(new THREE.BoxGeometry(0.55, 0.12, 0.55), M({ color: '#d0c8b4', roughness: 0.6 }), body, -0.3, H + 0.1, 0);
+    add(new THREE.CylinderGeometry(0.015, 0.015, 0.9, 6), chrome, body, 1.2, H + 0.5, -0.5);
+    const aer = add(new THREE.CylinderGeometry(0.01, 0.01, 0.8, 5), chrome, body, 1.2, H + 0.9, -0.5);
+    aer.rotation.set(0.3, 0, 1.35);
     contactShadow(cv, 0, 0.3, 3.2, 2, 0.55);
   }
 
