@@ -1,3 +1,4 @@
 Saira Stencil One, Share Tech Mono, Barlow Condensed, Old Standard TT and UnifrakturMaguntia are from Google Fonts, under the SIL Open Font License 1.1 (https://openfontlicense.org).
 Limelight and Poiret One are from Google Fonts (via Fontsource), under the SIL Open Font License 1.1.
 Special Elite (Astigmatic) is from Google Fonts (via Fontsource), under the Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+Michroma (Vernon Adams) and VT323 (Peter Hull) are from Google Fonts, under the SIL Open Font License 1.1.
