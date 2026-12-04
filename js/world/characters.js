@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { contactShadow, bakeShallow, canvasTex } from './util.js';
 import { SCENERY } from './quality.js';
 import { underpaint } from './phototex.js';
-import { loadSculpt } from './sculpt.js';
+import { loadSculpt, glowLevel } from './sculpt.js';
 import { loadMeshy } from './meshy.js';
 
 function mat(color, rough = 0.85, extra = {}) {
@@ -432,16 +432,32 @@ function irisTex() {
     g.fillStyle = '#d6cbbd';
     g.beginPath(); g.ellipse(cx, cy, 30, 22, 0, 0, Math.PI * 2); g.fill();
     const gr = g.createRadialGradient(cx, cy, 1, cx, cy, 12.5);
-    gr.addColorStop(0, '#3a4a38');
-    gr.addColorStop(0.55, '#6f8466');
-    gr.addColorStop(0.85, '#55684e');
-    gr.addColorStop(1, '#2a3226');
+    gr.addColorStop(0, '#3a8a2a');
+    gr.addColorStop(0.5, '#8ef06a');
+    gr.addColorStop(0.85, '#4ab838');
+    gr.addColorStop(1, '#1e4a18');
     g.fillStyle = gr;
     g.beginPath(); g.arc(cx, cy, 12.5, 0, Math.PI * 2); g.fill();
     g.fillStyle = '#0e0c0a';
     g.beginPath(); g.arc(cx, cy, 4.4, 0, Math.PI * 2); g.fill();
   });
 }
+
+function irisGlowTex() {
+  return canvasTex(128, 64, (g, w, h) => {
+    g.fillStyle = '#000';
+    g.fillRect(0, 0, w, h);
+    const gr = g.createRadialGradient(w * 0.25, h * 0.5, 2, w * 0.25, h * 0.5, 13);
+    gr.addColorStop(0, 'rgba(40,120,30,1)');
+    gr.addColorStop(0.45, 'rgba(110,255,80,1)');
+    gr.addColorStop(1, 'rgba(30,90,20,1)');
+    g.fillStyle = gr;
+    g.beginPath(); g.arc(w * 0.25, h * 0.5, 12.5, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#000';
+    g.beginPath(); g.arc(w * 0.25, h * 0.5, 4.2, 0, Math.PI * 2); g.fill();
+  });
+}
+let eyeGlowMat = null;
 
 function buildSculptedFarmer(sc) {
   const bn = sc.bones;
@@ -453,55 +469,24 @@ function buildSculptedFarmer(sc) {
   const headG = on(bn.head), torsoG = on(bn.torso), hipsG = on(bn.hips), handG = on(bn.elR);
 
   // Eyes, set into the sculpted lids, looking a touch down at the beds.
-  const eyeMat = mat('#ffffff', 0.12, { map: irisTex() });
+  // Nell's eyes glow green: the iris lights itself, the white doesn't.
+  const iris = irisTex();
+  const eyeMat = mat('#ffffff', 0.12, { map: iris, emissive: '#ffffff', emissiveMap: irisGlowTex(), emissiveIntensity: 1 });
+  eyeGlowMat = eyeMat;
   for (const s of [-1, 1]) {
     const e = part(new THREE.SphereGeometry(0.0118, 16, 12), eyeMat, headG, s * 0.031, 1.563 - 1.46, 0.072);
     e.rotation.set(0.12, -s * 0.06, 0);
   }
 
-  // Hat: an olive felt bush hat, brim turned down at the front, pinched crown, brass goggles.
-  const hatMat = cloth('#5f6a44');
-  const band = mat('#3a2c22', 0.7);
   const brass = mat('#b08a48', 0.3, { metalness: 0.85 });
-  const lens = mat('#3a4a48', 0.05, { metalness: 0.6 });
-  const hat = joint(headG, 0, 0.15, -0.014);
-  hat.rotation.x = -0.2;
-  const brimProf = [[0.088, 0.012], [0.165, 0.004], [0.205, -0.016], [0.213, -0.026], [0.205, -0.025], [0.163, -0.004], [0.088, 0.0]].map(([r, y]) => new THREE.Vector2(r, y));
-  const brim = part(new THREE.LatheGeometry(brimProf, 36), hatMat, hat);
-  brim.scale.set(0.95, 1, 1.05);
-  const crownProf = [[0.0, 0.118], [0.042, 0.115], [0.074, 0.103], [0.091, 0.062], [0.097, 0.0]].map(([r, y]) => new THREE.Vector2(r, y)).reverse();
-  const crown = part(new THREE.LatheGeometry(crownProf, 24), hatMat, hat);
-  crown.scale.set(0.93, 1, 1.12);
-  // The pinch at the front of the crown.
-    part(new THREE.CylinderGeometry(0.098, 0.098, 0.028, 24, 1, true), band, hat, 0, 0.016, 0).scale.set(0.93, 1, 1.12);
-  for (const r of [0.14, 0.18]) {
-    const st = part(new THREE.TorusGeometry(r, 0.002, 3, 44), mat('#4a5434', 0.9), hat, 0, 0.011 - (r - 0.14) * 0.2, 0);
-    st.rotation.x = Math.PI / 2;
-    st.scale.set(0.95, 1.05, 1);
-  }
-  for (const s of [-1, 1]) {
-    const gg = part(new THREE.CylinderGeometry(0.027, 0.029, 0.03, 18), brass, hat, s * 0.036, 0.05, 0.106);
-    gg.rotation.x = Math.PI / 2 - 0.25;
-    part(new THREE.CircleGeometry(0.022, 18), lens, hat, s * 0.036, 0.054, 0.122).rotation.x = -0.25;
-    const strap = part(new THREE.TorusGeometry(0.104, 0.005, 4, 30, Math.PI * 0.42), band, hat, 0, 0.045, 0);
-    strap.rotation.set(Math.PI / 2, 0, s > 0 ? -0.05 : Math.PI + 0.05);
-    strap.scale.set(0.93, 1.12, 1);
-  }
-  part(new THREE.BoxGeometry(0.022, 0.01, 0.01), brass, hat, 0, 0.05, 0.11);
 
   // Seed packets poking out of the bib pocket and the pouch, a pencil, gloves at her hip, secateurs.
   const packetMat = mat('#ffffff', 0.8, { map: packetTex() });
   const A = sc.anchors;
-  (A.bib || []).forEach(([x, y, z], k) => {
-    const p = part(packetUV(new THREE.BoxGeometry(0.05, 0.075, 0.003), k), packetMat, torsoG, x, y - 0.95 + (k === 1 ? 0.008 : 0), z - 0.004);
-    p.rotation.set(-0.12, x * 1.5, (k - 1) * 0.1);
-  });
   (A.pouch || []).forEach(([x, y, z], k) => {
     const p = part(packetUV(new THREE.BoxGeometry(0.052, 0.075, 0.003), k + 3), packetMat, hipsG, x, y - 0.93, z - 0.004);
     p.rotation.set(-0.05, x * 2.2, x * 2);
   });
-  const pencil = part(new THREE.CylinderGeometry(0.0038, 0.0038, 0.085, 6), mat('#d8a830', 0.6), torsoG, 0.085, 1.225 - 0.95, 0.128);
-  pencil.rotation.z = -0.25;
   const leather = mat('#a87a4a', 0.75);
   const glove = part(new THREE.BoxGeometry(0.065, 0.12, 0.018), leather, hipsG, 0.168, 1.0 - 0.93 - 0.06, 0.07);
   glove.rotation.set(0.1, -1.1, 0.15);
@@ -661,7 +646,8 @@ export function createCharacters(scene, L) {
     farmer = null;
     return true;
   }).then((meshy) => (meshy ? null : loadSculpt('art/models/farmer.bin'))).then((sc) => {
-    if (!sc || !farmer) return;
+    // The simple farmer (an older look) only shows if neither model could load.
+    if (!sc || !farmer) { if (farmer) farmer.root.visible = true; return; }
     const f = buildSculptedFarmer(sc);
     f.root.position.copy(farmer.root.position);
     f.root.rotation.copy(farmer.root.rotation);
@@ -669,7 +655,8 @@ export function createCharacters(scene, L) {
     scene.remove(farmer.root);
     scene.add(f.root);
     farmer = f;
-  });
+  }).catch(() => { if (farmer) farmer.root.visible = true; });
+  farmer.root.visible = false;
   contactShadow(scene, L.farmer.x, L.farmer.z, 0.45, 0.45, 0.6);
 
   const dog = buildKelpie();
@@ -683,6 +670,9 @@ export function createCharacters(scene, L) {
   // Every so often the farmer tips the can over the nearest bed.
   let lastT = null;
   function update(t, { night }) {
+    // Nell's glow: soft by day, bright by night.
+    glowLevel.value = 0.3 + night * 1.5;
+    if (eyeGlowMat) eyeGlowMat.emissiveIntensity = 0.5 + night * 1.5;
     if (mixer) { mixer.update(lastT === null ? 0 : Math.min(0.1, t - lastT)); }
     lastT = t;
     if (farmer) animateFarmer(t);

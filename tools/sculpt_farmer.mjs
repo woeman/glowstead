@@ -99,13 +99,14 @@ const L = (s) => ({
 // ---------------------------------------------------------------- materials (paint kinds)
 // Each painted point gets a colour, a roughness and a detail mix: [canvas weave, denim twill, skin, cotton].
 const C = {
-  shirt: hex('#cbbf9f'), shirtShade: hex('#ab9e7e'), sweat: hex('#a8946e'),
-  skin: hex('#ad8470'), skinSun: hex('#9a6c56'), skinPale: hex('#bd9884'), blush: hex('#b8655a'), lip: hex('#9a5650'),
-  apron: hex('#6b6439'), apronDark: hex('#4f4a2a'), soil: hex('#4a3624'), stitch: hex('#d8cfa8'),
-  denim: hex('#2e5e5b'), denimPale: hex('#4f7f7a'), denimDark: hex('#22484a'), patch: hex('#5d6f4a'),
+  shirt: hex('#a69a88'), shirtShade: hex('#887c6c'), sweat: hex('#857262'),
+  skin: hex('#b5856a'), skinSun: hex('#a07058'), skinPale: hex('#c09478'), blush: hex('#b86a5a'), lip: hex('#a0605a'),
+  apron: hex('#5c4834'), apronDark: hex('#3e3024'), soil: hex('#33261a'), stitch: hex('#9a8a70'),
+  denim: hex('#3a4446'), denimPale: hex('#56605e'), denimDark: hex('#2a3234'), patch: hex('#4e4a3a'),
   boot: hex('#6a5038'), bootDark: hex('#3a2a1e'), sole: hex('#2a221c'), lace: hex('#c8b890'),
-  belt: hex('#4a3422'), buckle: hex('#b08a48'), hair: hex('#8e8982'), hairDark: hex('#615c56'), hairPale: hex('#b4afa8'),
-  brow: hex('#7d766c'), nail: hex('#c8a090'),
+  belt: hex('#4a3422'), buckle: hex('#b08a48'), hair: hex('#3a2a20'), hairDark: hex('#1e1612'), hairPale: hex('#6a4e38'),
+  brow: hex('#2e221a'), nail: hex('#c8a090'),
+  batik: hex('#8a5530'), batikDark: hex('#3a2416'), batikPale: hex('#c8a46e'),
 };
 
 // ---------------------------------------------------------------- her body (everything below the collar)
@@ -114,9 +115,9 @@ const Ls = { [-1]: L(-1), [1]: L(1) };
 // The torso on its own (pelvis to neck), for the body and for laying the apron and straps on.
 function torsoD(x, y, z) {
   const ax = abs(x);
-  const pelvis = ellipsoid(x, y, z, [0, 0.925, -0.005], [0.172, 0.125, 0.118]);
-  const waist = ellipsoid(x, y, z, [0, 1.04, 0.0], [0.15, 0.12, 0.108]);
-  const ribs = ellipsoid(x, y, z, [0, 1.2, -0.005], [0.158, 0.15, 0.112]);
+  const pelvis = ellipsoid(x, y, z, [0, 0.925, -0.005], [0.165, 0.125, 0.112]);
+  const waist = ellipsoid(x, y, z, [0, 1.04, 0.0], [0.132, 0.12, 0.1]);
+  const ribs = ellipsoid(x, y, z, [0, 1.2, -0.005], [0.148, 0.15, 0.106]);
   const bust = ellipsoid(ax, y, z, [0.064, 1.19, 0.058], [0.068, 0.06, 0.058]);
   const yoke = cone(x, y, z, [-0.135, 1.326, -0.018], [0.135, 1.326, -0.018], 0.05, 0.05);
   const trap = ellipsoid(x, y, z, [0, 1.36, -0.025], [0.105, 0.05, 0.065]);
@@ -133,7 +134,7 @@ function torsoD(x, y, z) {
 // Hips and legs on their own, for hanging the apron skirt in front of them.
 function lowerD(x, y, z) {
   const l = Ls[x < 0 ? -1 : 1];
-  const pelvis = ellipsoid(x, y, z, [0, 0.925, -0.005], [0.172, 0.125, 0.118]);
+  const pelvis = ellipsoid(x, y, z, [0, 0.925, -0.005], [0.165, 0.125, 0.112]);
   const thigh = cone(x, y, z, l.hip, l.knee, 0.087, 0.058);
   const shin = cone(x, y, z, l.knee, l.ank, 0.057, 0.05);
   return smin(pelvis, smin(thigh, shin, 0.04), 0.06);
@@ -170,14 +171,22 @@ function body(x, y, z, info) {
   const crotch = smin(leg, pelvis, 0.06);
   // Belt at the waist, mostly hidden under the apron but showing at the sides and back.
   const belt = max(abs(y - 0.99) - 0.02, ellipsoid(x, y, z, [0, 0.99, -0.004], [0.17, 0.06, 0.127]));
+  // Her batik scarf: wound loosely round her neck, knotted at the front with the ends tucked in.
+  const sa = atan2(x, z);
+  const scarfFold = sin(sa * 7 + y * 70) * 0.004 + sin(sa * 13) * 0.002;
+  let scarf = ringY(x, y, z, [0, 1.392, -0.008], 0.058, 0.026) + scarfFold;
+  scarf = smin(scarf, ringY(x, y, z, [0, 1.36, 0.0], 0.068, 0.022) + scarfFold, 0.02);
+  scarf = smin(scarf, ellipsoid(x, y, z, [0.006, 1.35, 0.068], [0.034, 0.032, 0.024]) + scarfFold * 0.5, 0.02);
+  scarf = smin(scarf, cone(x, y, z, [0.008, 1.34, 0.075], [0.016, 1.27, 0.095], 0.022, 0.013) + scarfFold * 0.5, 0.015);
 
   let d = smin(torso, crotch, 0.03);
   d = smin(d, arm, 0.035);
   d = min(d, shoe);
   d = min(d, belt);
+  d = min(d, scarf);
   if (!info) return d;
 
-  const parts = [['torso', torso], ['arm', arm], ['leg', leg], ['shoe', shoe], ['belt', belt]];
+  const parts = [['torso', torso], ['arm', arm], ['leg', leg], ['shoe', shoe], ['belt', belt], ['scarf', scarf]];
   let best = parts[0];
   for (const p of parts) if (p[1] < best[1]) best = p;
   info.part = best[0];
@@ -192,7 +201,7 @@ function body(x, y, z, info) {
   info.bones = {
     hips: min(pelvis, belt),
     torso: min(T.waist, T.ribs, T.bust, T.yoke, T.trap),
-    neck: neck,
+    neck: min(neck, scarf),
     [sx < 0 ? 'shR' : 'shL']: sleeve,
     [sx < 0 ? 'elR' : 'elL']: fore,
     [sx < 0 ? 'hipR' : 'hipL']: thigh,
@@ -205,8 +214,20 @@ function paintBody(x, y, z, info) {
   const sx = info.sx, ax = abs(x);
   const n = fbm(x * 9, y * 9, z * 9);
   const grime = fbm(x * 3 + 4, y * 3, z * 3);
-  let col, rough = 0.9, det = [0, 0, 0, 1];
+  let col, rough = 0.9, det = [0, 0, 0, 1], glow = 0;
   switch (info.part) {
+    case 'scarf': {
+      // Batik: wax-resist flowers and dots in cream and dark brown on rust, crinkled by the folds.
+      const a = atan2(x, z) * 6, b = y * 90;
+      const motif = sin(a * 1.0 + sin(b * 0.5) * 1.2) * sin(b + cos(a * 1.7) * 1.4);
+      col = mixc(C.batik, hex('#a0683a'), n * 0.5);
+      if (motif > 0.55) col = mixc(col, C.batikPale, 0.75);
+      else if (motif < -0.6) col = mixc(col, C.batikDark, 0.8);
+      if (noise(a * 3, b * 0.6, 3) > 0.78) col = mixc(col, C.batikDark, 0.6);
+      rough = 0.85;
+      det = [0, 0, 0, 1];
+      break;
+    }
     case 'torso': case 'arm': {
       if (info.part === 'torso' && y < 0.985) {
         // Below the belt: the seat of her jeans, with back pockets.
@@ -228,10 +249,12 @@ function paintBody(x, y, z, info) {
       const vee = z > 0 && ax < (y - 1.29) * 0.75 && y > 1.29;
       const neckSkin = info.neckD < 0.002 && y > 1.39;
       if (bare || vee || neckSkin) {
-        col = mixc(C.skin, C.skinSun, smooth(0.4, 0.8, n));
-        if (bare) col = mixc(col, C.skinSun, 0.35);
+        col = mixc(C.skin, C.skinSun, smooth(0.4, 0.8, n) * 0.5);
+        if (bare) col = mixc(col, C.skinSun, 0.2);
         rough = 0.6;
         det = [0, 0, 1, 0];
+        // The glow in her veins: strongest at the wrists and the neck.
+        glow = bare ? 0.12 + smooth(0.98, 0.86, y) * 0.8 : 0.7;
       } else {
         const collarEdge = z > 0 && y > 1.27 && abs(ax - (y - 1.29) * 0.75) < 0.012;
         if (collarEdge) col = mixc(col, C.shirtShade, 0.7);
@@ -272,7 +295,7 @@ function paintBody(x, y, z, info) {
       break;
     }
   }
-  return { col, rough, det };
+  return { col, rough, det, glow };
 }
 
 // ---------------------------------------------------------------- her head (and the grey bob under her hat)
@@ -284,9 +307,9 @@ function head(x, y, z, info) {
   const cran = ellipsoid(x, y, z, [0, 1.588, -0.008], [0.077, 0.094, 0.096]);
   const face = ellipsoid(x, y, z, [0, 1.535, 0.022], [0.061, 0.076, 0.071]);
   const jaw = cone(x, y, z, [-0.032, 1.494, 0.008], [0.032, 1.494, 0.008], 0.022, 0.022);
-  const chin = ellipsoid(x, y, z, [0, 1.474, 0.066], [0.024, 0.02, 0.02]);
-  const cheek = sphere(ax, y, z, [0.046, 1.545, 0.058], 0.023);
-  const cheekFat = sphere(ax, y, z, [0.029, 1.513, 0.066], 0.016);
+  const chin = ellipsoid(x, y, z, [0, 1.474, 0.064], [0.021, 0.019, 0.02]);
+  const cheek = sphere(ax, y, z, [0.044, 1.55, 0.06], 0.022);
+  const cheekFat = sphere(ax, y, z, [0.028, 1.518, 0.066], 0.015);
   const brow = cone(ax, y, z, [0.0, 1.586, 0.08], [0.045, 1.588, 0.07], 0.014, 0.012);
   let d = smin(cran, face, 0.05);
   d = smin(d, jaw, 0.04);
@@ -305,15 +328,15 @@ function head(x, y, z, info) {
   d = smin(d, upper, 0.006);
   d = smin(d, lower, 0.005);
   // Nose: a straight bridge, a rounded tip and the wings either side.
-  const nose = cone(x, y, z, [0, 1.574, 0.083], [0, 1.524, 0.104], 0.0068, 0.0098);
+  const nose = cone(x, y, z, [0, 1.572, 0.083], [0, 1.527, 0.101], 0.0064, 0.0092);
   const ala = sphere(ax, y, z, [0.0108, 1.521, 0.095], 0.0072);
   d = smin(d, nose, 0.014);
   d = smin(d, ala, 0.007);
   d = smax(d, -sphere(ax, y, z, [0.006, 1.513, 0.104], 0.0035), 0.003);
   // Mouth: lips curved into a warm smile, the corners tucked up, laugh lines beside.
   const by = y - 9 * x * x; // bend for the smile
-  const upLip = ellipsoid(x, by, z, [0, 1.4985, 0.0855], [0.02, 0.0058, 0.0072]);
-  const loLip = ellipsoid(x, by, z, [0, 1.4905, 0.0825], [0.018, 0.0068, 0.0072]);
+  const upLip = ellipsoid(x, by, z, [0, 1.4985, 0.086], [0.02, 0.0062, 0.0076]);
+  const loLip = ellipsoid(x, by, z, [0, 1.4905, 0.0835], [0.018, 0.0078, 0.0078]);
   d = smin(d, upLip, 0.006);
   d = smin(d, loLip, 0.006);
   d = smax(d, -ellipsoid(x, by, z, [0, 1.4945, 0.091], [0.02, 0.0013, 0.011]), 0.002);
@@ -323,14 +346,33 @@ function head(x, y, z, info) {
   // Neck, up into the skull.
   const neck = cone(x, y, z, [0, 1.38, -0.012], [0, 1.53, -0.022], 0.05, 0.045);
   d = smin(d, neck, 0.03);
-  // Hair: a grey bob to the jaw, swept back under the hat, in soft strands.
-  const hairShell = ellipsoid(x, y, z, [0, 1.574, -0.014], [0.087, 0.107, 0.104]);
-  const front = z - (0.045 + (1.6 - y) * 0.25 + (ax - 0.06) * 0.3);
-  const strands = sin(atan2(x, -z) * 70 + y * 30) * 0.0012 + sin(atan2(x, -z) * 23) * 0.0016;
-  const hairCut = smax(hairShell + strands, smax(1.493 - y + (z < 0 ? -z * 0.25 : 0), front, 0.01), 0.008);
+  // Hair: dark and shoulder-length, blown about by the wind (more of it streams to her left).
+  const blow = smooth(1.6, 1.4, y);
+  const hx = x - blow * 0.05 - blow * blow * 0.03;
+  const ahx = abs(hx);
+  const sa2 = atan2(hx, -z);
+  const strands = sin(sa2 * 60 + y * 25) * 0.0012 + sin(sa2 * 19 + y * 9) * 0.0025 + (noise(sa2 * 5, y * 14, 1) - 0.5) * 0.009 * blow;
+  const crown = ellipsoid(x, y, z, [0, 1.59, -0.014], [0.09, 0.106, 0.106]);
+  const fall = cone(hx, y, z, [0, 1.56, -0.035], [0, 1.43, -0.045], 0.088, 0.075);
+  const sides = ellipsoid(ahx, y, z, [0.068, 1.49, -0.005], [0.03, 0.085, 0.06]);
+  // A side-swept fringe: a soft roll of hair from her right temple across the brow to the left,
+  // so the forehead isn't bare and the hairline has a thick, rounded edge rather than a sliver.
+  const fringe = cone(x, y, z, [0.07, 1.656, 0.04], [-0.062, 1.622, 0.07], 0.011, 0.006);
+  const part = ellipsoid(x, y, z, [0.012, 1.668, 0.034], [0.062, 0.02, 0.05]);
+  let hairVol = smin(smin(crown, fall, 0.05), sides, 0.03) + strands;
+  // Leave the face clear: cut away in front of it, below a soft hairline and fringe.
+  const hairline = 1.628 - ax * ax * 3 + x * 0.06;
+  const front = z - (0.028 + smooth(0.05, 0.08, ax) * 0.045 + max(0, y - hairline) * 2.2);
+  let hairCut = smax(hairVol, front, 0.008);
+  hairCut = smax(hairCut, 1.405 - y + (noise(hx * 60, z * 60, 2) - 0.5) * 0.03, 0.01);
+  // The fringe sits over the forehead, so it joins after the face is cut clear.
+  hairCut = smin(hairCut, smax(smin(fringe, part, 0.015) + strands * 0.4, -(cran + 0.001), 0.003), 0.012);
+  // Keep it outside the skull.
+  hairCut = smax(hairCut, -(cran + 0.002), 0.004);
   d = min(d, hairCut);
   if (!info) return d;
   info.hair = hairCut <= d + 1e-6 && hairCut < 0.002;
+  info.neckOnly = neck < min(face, cran) - 0.002;
   info.lip = min(upLip, loLip);
   info.nose = min(nose, ala);
   info.ear = ear;
@@ -342,10 +384,10 @@ function paintHead(x, y, z, info) {
   const wy = y + HY, ax = abs(x);
   const n = fbm(x * 30, wy * 30, z * 30);
   if (info.hair) {
-    const strand = noise(atan2(x, -z) * 40, wy * 6, 0);
-    let col = mixc(C.hairDark, C.hair, smooth(0.2, 0.7, strand));
-    col = mixc(col, C.hairPale, smooth(0.65, 0.95, strand) * 0.6);
-    return { col, rough: 0.7, det: [0, 0, 0, 0.6] };
+    const strand = noise(atan2(x, -z) * 50, wy * 5, 0);
+    let col = mixc(C.hairDark, C.hair, smooth(0.25, 0.7, strand));
+    col = mixc(col, C.hairPale, smooth(0.72, 0.95, strand) * 0.5 * smooth(1.5, 1.64, wy));
+    return { col, rough: 0.55, det: [0, 0, 0, 0.4], glow: 0 };
   }
   // Sun-browned, freckled skin, warmer on the nose and cheeks, paler under the jaw.
   let col = mixc(C.skin, C.skinSun, smooth(0.45, 0.85, n) * 0.25);
@@ -363,11 +405,13 @@ function paintHead(x, y, z, info) {
   if (z > 0.06 && ax > 0.012 && ax < 0.052 && abs(wy - browY) < 0.0042 - (ax - 0.012) * 0.04) {
     col = mixc(col, C.brow, 0.75 + noise(x * 900, wy * 900, 0) * 0.25);
   }
-  // Around the eyes: a little darker, with fine lines at the outer corners.
+  // Around the eyes: a little darker, a soft green cast from the glow in them.
   const eyeDist = len(ax - 0.031, wy - 1.563, z - 0.08);
-  col = mixc(col, hex('#8a5c48'), smooth(0.022, 0.012, eyeDist) * 0.25);
-  if (ax > 0.045 && ax < 0.058 && abs(wy - 1.563 - (ax - 0.045) * (((ax * 1000) | 0) % 3 - 1) * 0.6) < 0.0009) col = mixc(col, hex('#7a4a3a'), 0.5);
-  return { col, rough, det: [0, 0, 1, 0] };
+  col = mixc(col, hex('#7a5a46'), smooth(0.022, 0.012, eyeDist) * 0.25);
+  col = mixc(col, hex('#8aa070'), smooth(0.03, 0.012, eyeDist) * 0.12);
+  // Glowing veins climb her neck to just under the jaw.
+  const glow = info.neckOnly ? smooth(1.5, 1.4, wy) * 0.9 : smooth(1.5, 1.47, wy) * 0.4 * smooth(0.0, -0.02, -z);
+  return { col, rough, det: [0, 0, 1, 0], glow };
 }
 
 // ---------------------------------------------------------------- her hands (in elbow-bone space)
@@ -410,7 +454,7 @@ function hand(s, curl) {
       col = mixc(col, hex('#8a5a3e'), smooth(0.6, 0.85, n) * 0.3);
       // A little dirt under the nails and on the fingertips.
       if (wy < 0.69) col = mixc(col, hex('#7a5a40'), 0.25);
-      return { col, rough: 0.6, det: [0, 0, 1, 0] };
+      return { col, rough: 0.6, det: [0, 0, 1, 0], glow: smooth(0.74, 0.84, wy) * 0.7 };
     },
   };
 }
@@ -459,11 +503,12 @@ function slab(us, vs, at, thick, paint, bone, outward = () => [0, 0, 1]) {
     if (nx * o[0] + ny * o[1] + nz * o[2] < 0) { nx = -nx; ny = -ny; nz = -nz; }
     N.push([nx, ny, nz]);
   }
-  const pos = [], nrm = [], col = [], det = [], sk = [], sw = [], idx = [];
+  const pos = [], nrm = [], col = [], det = [], glw = [], sk = [], sw = [], idx = [];
   const vert = (p, n, pt) => {
     pos.push(...p); nrm.push(...n);
     col.push(clamp(pt.col[0] * 255, 0, 255), clamp(pt.col[1] * 255, 0, 255), clamp(pt.col[2] * 255, 0, 255), clamp(pt.rough * 255, 0, 255));
     det.push(...pt.det.map((v) => clamp(v * 255, 0, 255)));
+    glw.push(clamp((pt.glow || 0) * 255, 0, 255));
     const w = bone(p);
     for (let q = 0; q < 4; q++) { sk.push(w[q][0]); sw.push(w[q][1]); }
     return pos.length / 3 - 1;
@@ -511,7 +556,7 @@ function slab(us, vs, at, thick, paint, bone, outward = () => [0, 0, 1]) {
     const [a, b] = er[r], [c, d] = er[(r + 1) % er.length];
     if (flip) idx.push(a, d, b, a, c, d); else idx.push(a, b, d, a, d, c);
   }
-  return { pos, nrm, col, det, sk, sw, idx };
+  return { pos, nrm, col, det, glw, sk, sw, idx };
 }
 const one = (bone) => () => [[B[bone], 255], [0, 0], [0, 0], [0, 0]];
 const waistBlend = (p) => { const t = Math.round(smooth(0.95, 1.03, p[1]) * 255); return [[B.torso, t], [B.hips, 255 - t], [0, 0], [0, 0]]; };
@@ -598,10 +643,10 @@ function apronParts() {
 }
 
 function joinParts(list) {
-  const r = { pos: [], nrm: [], col: [], det: [], sk: [], sw: [], idx: [] };
+  const r = { pos: [], nrm: [], col: [], det: [], glw: [], sk: [], sw: [], idx: [] };
   for (const m of list) {
     const base = r.pos.length / 3;
-    for (const k of ['pos', 'nrm', 'col', 'det', 'sk', 'sw']) for (const v of m[k]) r[k].push(v);
+    for (const k of ['pos', 'nrm', 'col', 'det', 'glw', 'sk', 'sw']) for (const v of m[k]) r[k].push(v);
     for (const i of m.idx) r.idx.push(i + base);
   }
   return r;
@@ -645,7 +690,7 @@ function mesh(sdf, paint, bounds, cell, weights) {
   }
   // Pull each vertex onto the true surface, take the normal from the field, then paint it.
   const count = pos.length / 3;
-  const nrm = new Float32Array(count * 3), col = new Uint8Array(count * 4), det = new Uint8Array(count * 4);
+  const nrm = new Float32Array(count * 3), col = new Uint8Array(count * 4), det = new Uint8Array(count * 4), glw = new Uint8Array(count);
   const sk = new Uint8Array(count * 4), sw = new Uint8Array(count * 4);
   const h = cell * 0.25;
   for (let v = 0; v < count; v++) {
@@ -668,12 +713,13 @@ function mesh(sdf, paint, bounds, cell, weights) {
     col[v * 4] = clamp(p.col[0] * 255, 0, 255); col[v * 4 + 1] = clamp(p.col[1] * 255, 0, 255); col[v * 4 + 2] = clamp(p.col[2] * 255, 0, 255);
     col[v * 4 + 3] = clamp(p.rough * 255, 0, 255);
     for (let q = 0; q < 4; q++) det[v * 4 + q] = clamp(p.det[q] * 255, 0, 255);
+    glw[v] = clamp((p.glow || 0) * 255, 0, 255);
     if (weights) {
       const w = weights(info);
       for (let q = 0; q < 4; q++) { sk[v * 4 + q] = w[q][0]; sw[v * 4 + q] = w[q][1]; }
     }
   }
-  return { pos: new Float32Array(pos), nrm, col, det, sk, sw, idx: count > 65535 ? new Uint32Array(tris) : new Uint16Array(tris), count };
+  return { pos: new Float32Array(pos), nrm, col, det, glw, sk, sw, idx: count > 65535 ? new Uint32Array(tris) : new Uint16Array(tris), count };
 }
 
 // ---------------------------------------------------------------- simplify
@@ -782,7 +828,7 @@ function simplify(m, target, colourWeight = 0.002, importance = null) {
   const tris = [];
   faces.forEach((t, f) => { if (alive[f]) tris.push(map[t[0]], map[t[1]], map[t[2]]); });
   return {
-    pos: pick(m.pos, 3, Float32Array), nrm: pick(m.nrm, 3, Float32Array), col: pick(m.col, 4, Uint8Array), det: pick(m.det, 4, Uint8Array),
+    pos: pick(m.pos, 3, Float32Array), nrm: pick(m.nrm, 3, Float32Array), col: pick(m.col, 4, Uint8Array), det: pick(m.det, 4, Uint8Array), glw: pick(m.glw, 1, Uint8Array),
     sk: pick(m.sk, 4, Uint8Array), sw: pick(m.sw, 4, Uint8Array), idx: c2 > 65535 ? new Uint32Array(tris) : new Uint16Array(tris), count: c2,
   };
 }
@@ -806,18 +852,18 @@ const t0 = Date.now();
 const parts = [];
 const bodyMesh = simplify(mesh(body, paintBody, [-0.33, -0.005, -0.2, 0.33, 1.5, 0.24], 0.008, bodyWeights), 10500);
 const ap = apronParts();
-const plain = (m) => ({ pos: Array.from(m.pos), nrm: Array.from(m.nrm), col: Array.from(m.col), det: Array.from(m.det), sk: Array.from(m.sk), sw: Array.from(m.sw), idx: Array.from(m.idx) });
+const plain = (m) => ({ pos: Array.from(m.pos), nrm: Array.from(m.nrm), col: Array.from(m.col), det: Array.from(m.det), glw: Array.from(m.glw), sk: Array.from(m.sk), sw: Array.from(m.sw), idx: Array.from(m.idx) });
 const joined = joinParts([plain(bodyMesh), ...ap.out]);
 const bodyCount = joined.pos.length / 3;
 parts.push({
   name: 'body', bone: -1, count: bodyCount,
-  pos: new Float32Array(joined.pos), nrm: new Float32Array(joined.nrm), col: new Uint8Array(joined.col), det: new Uint8Array(joined.det),
+  pos: new Float32Array(joined.pos), nrm: new Float32Array(joined.nrm), col: new Uint8Array(joined.col), det: new Uint8Array(joined.det), glw: new Uint8Array(joined.glw),
   sk: new Uint8Array(joined.sk), sw: new Uint8Array(joined.sw), idx: bodyCount > 65535 ? new Uint32Array(joined.idx) : new Uint16Array(joined.idx),
 });
 // The face keeps far more of its detail than the back of the head (which the hat and hair hide).
 const faceImp = (x, y, z) => 1 + 40 * smooth(0.0, 0.06, z) * smooth(-0.03, 0.0, y) * smooth(0.16, 0.12, y);
-const headMesh = mesh((x, y, z, i) => head(x, y, z, i), paintHead, [-0.1, 1.37 - HY, -0.13, 0.1, 1.7 - HY, 0.125], 0.003);
-parts.push({ name: 'head', bone: B.head, ...simplify(headMesh, 8000, 0.002, faceImp) });
+const headMesh = mesh((x, y, z, i) => head(x, y, z, i), paintHead, [-0.16, 1.37 - HY, -0.17, 0.16, 1.71 - HY, 0.125], 0.003);
+parts.push({ name: 'head', bone: B.head, ...simplify(headMesh, 9500, 0.002, faceImp) });
 for (const [s, bone, curl] of [[-1, B.elR, 0.85], [1, B.elL, 0.45]]) {
   const hd = hand(s, curl);
   const E = hd.origin;
@@ -840,6 +886,7 @@ for (const p of parts) {
   e.nrm = add(n8);
   e.col = add(p.col);
   e.det = add(p.det);
+  e.glw = add(p.glw);
   if (p.name === 'body') { e.sk = add(p.sk); e.sw = add(p.sw); }
   e.idx = add(p.idx);
   e.idx32 = p.idx instanceof Uint32Array;

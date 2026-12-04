@@ -19,6 +19,17 @@ export const ADS = [
 // The single-file preview swaps in inlined copies of the pictures.
 const src = (f) => (typeof window !== 'undefined' && window.__glowAssets && window.__glowAssets[f]) || f;
 
+// A photo of old card stock (from Will's Intergram folder), multiplied over each poster so the
+// stains, foxing and fold show through the print. Optional: posters still age without it.
+let paperImg = null;
+const paperReady = new Promise((resolve) => {
+  if (typeof Image === 'undefined') return resolve(null);
+  const im = new Image();
+  im.onload = () => { paperImg = im; resolve(im); };
+  im.onerror = () => resolve(null);
+  im.src = src('art/tex/paper.jpg');
+});
+
 // Age a poster: fade it in the sun, dust the bottom red, scuff it, fold a corner and tear an edge.
 function weather(img, seed) {
   let s = seed * 9301 + 49297;
@@ -46,6 +57,13 @@ function weather(img, seed) {
   g.save();
   g.clip();
   g.drawImage(img, 0, 0, w, h);
+  if (paperImg) {
+    g.globalCompositeOperation = 'multiply';
+    // A different patch of the card for each poster.
+    const sx = R() * 300, sy = R() * 200;
+    g.drawImage(paperImg, sx, sy, 1024 - sx, 1024 - sy, 0, 0, w, h);
+    g.globalCompositeOperation = 'source-over';
+  }
   // Sun-bleached: lift the blacks and push towards a warm paper colour.
   g.globalCompositeOperation = 'screen';
   g.fillStyle = 'rgba(120, 90, 60, 0.32)';
@@ -138,7 +156,8 @@ export function createPosters(scene, L, heightAt) {
     m.userData.keep = true;
     parent.add(m);
     const img = new Image();
-    img.onload = () => {
+    img.onload = async () => {
+      await paperReady;
       mat.map = weather(img, seed);
       mat.color.set('#ffffff');
       mat.needsUpdate = true;

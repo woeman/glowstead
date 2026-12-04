@@ -38,20 +38,62 @@ function detailMap() {
   return detailTex;
 }
 
+// Nell's veins: branching lines, wandering mostly one way, for the green glow under her skin.
+let veinTex = null;
+function veinMap() {
+  if (veinTex) return veinTex;
+  const N = 256;
+  const f = new Float32Array(N * N);
+  let seed = 7;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const walk = (x, y, a, life, w) => {
+    for (let i = 0; i < life; i++) {
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+        const d = Math.hypot(dx, dy);
+        if (d > w + 1) continue;
+        const k = (((Math.round(y) + dy) % N + N) % N) * N + (((Math.round(x) + dx) % N + N) % N);
+        f[k] = Math.max(f[k], Math.max(0, 1 - Math.max(0, d - w * 0.5) / 1.2));
+      }
+      a += (rnd() - 0.5) * 0.5;
+      x += Math.cos(a); y += Math.sin(a);
+      if (w > 0.6 && rnd() < 0.025) walk(x, y, a + (rnd() < 0.5 ? 0.9 : -0.9), life * 0.45, w * 0.6);
+    }
+  };
+  for (let i = 0; i < 5; i++) walk(rnd() * N, rnd() * N, Math.PI / 2 + (rnd() - 0.5) * 0.8, 240, 1.0);
+  const d = new Uint8Array(N * N * 4);
+  for (let i = 0; i < N * N; i++) { const v = Math.round(f[i] * 255); d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255; }
+  veinTex = new THREE.DataTexture(d, N, N, THREE.RGBAFormat);
+  veinTex.wrapS = veinTex.wrapT = THREE.RepeatWrapping;
+  veinTex.magFilter = THREE.LinearFilter;
+  veinTex.minFilter = THREE.LinearMipmapLinearFilter;
+  veinTex.generateMipmaps = true;
+  veinTex.needsUpdate = true;
+  return veinTex;
+}
+// How brightly the veins glow: set from the scene (stronger at night).
+export const glowLevel = { value: 0.6 };
+
 export function sculptMaterial() {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.detailMap = { value: detailMap() };
+    sh.uniforms.veinMap = { value: veinMap() };
+    sh.uniforms.glowLevel = glowLevel;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
-attribute float rough; attribute vec4 detail;
-varying float vRough; varying vec4 vDetail; varying vec3 vRest; varying vec3 vRestN;`)
+attribute float rough; attribute vec4 detail; attribute float glow;
+varying float vRough; varying vec4 vDetail; varying vec3 vRest; varying vec3 vRestN; varying float vGlow;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-vRough = rough; vDetail = detail; vRest = position; vRestN = normal;`);
+vRough = rough; vDetail = detail; vRest = position; vRestN = normal; vGlow = glow;`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-uniform sampler2D detailMap;
-varying float vRough; varying vec4 vDetail; varying vec3 vRest; varying vec3 vRestN;
+uniform sampler2D detailMap; uniform sampler2D veinMap; uniform float glowLevel;
+varying float vRough; varying vec4 vDetail; varying vec3 vRest; varying vec3 vRestN; varying float vGlow;
+float triVein(vec3 p, vec3 n) {
+  vec3 w = pow(abs(n), vec3(4.0)); w /= (w.x + w.y + w.z);
+  const float S = 5.0;
+  return texture2D(veinMap, p.yz * S).r * w.x + texture2D(veinMap, p.xz * S).r * w.y + texture2D(veinMap, p.xy * S).r * w.z;
+}
 vec4 triDetail(vec3 p, vec3 n) {
   vec3 w = pow(abs(n), vec3(4.0)); w /= (w.x + w.y + w.z);
   const float S = 9.0; // repeats per metre
@@ -63,7 +105,11 @@ vec4 dt = triDetail(vRest, normalize(vRestN));
 float dsum = vDetail.x + vDetail.y + vDetail.z + vDetail.w;
 float dv = dot(dt, vDetail);
 float dShade = 1.0 + (dv - 0.5 * dsum) * 0.7;
-diffuseColor.rgb *= dShade;`)
+diffuseColor.rgb *= dShade;
+float vein = vGlow > 0.004 ? triVein(vRest, normalize(vRestN)) * vGlow : 0.0;
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.25, 0.5, 0.18), vein * 0.22);`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+totalEmissiveRadiance += vec3(0.32, 1.0, 0.22) * vein * glowLevel;`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 roughnessFactor = clamp(vRough + (dShade - 1.0) * 0.3, 0.05, 1.0);`);
   };
@@ -79,6 +125,7 @@ function geometryFrom(buf, p, skinned) {
   g.setAttribute('color', new THREE.InterleavedBufferAttribute(cr, 3, 0, true));
   g.setAttribute('rough', new THREE.InterleavedBufferAttribute(cr, 1, 3, true));
   g.setAttribute('detail', new THREE.BufferAttribute(new Uint8Array(buf, p.det, p.count * 4), 4, true));
+  g.setAttribute('glow', new THREE.BufferAttribute(p.glw !== undefined ? new Uint8Array(buf, p.glw, p.count) : new Uint8Array(p.count), 1, true));
   if (skinned) {
     g.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint8Array(buf, p.sk, p.count * 4), 4));
     g.setAttribute('skinWeight', new THREE.BufferAttribute(new Uint8Array(buf, p.sw, p.count * 4), 4, true));
