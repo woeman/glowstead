@@ -11,35 +11,39 @@
 
 :root {
   /* Casing plastic. */
-  --case-hi: #ece3cc;
-  --case: #d6caac;
-  --case-2: #c4b590;
-  --case-lo: #9a8a68;
+  --case-hi: #ebe3cf;
+  --case: #d8ceb4;
+  --case-2: #c6b998;
+  --case-lo: #9c8e70;
   --case-edge: #3a3024;
   --seam: #2a2119;
   /* CRT glass and phosphor. */
-  --glass: #0f0a05;
-  --glass-2: #1c1309;
-  --amber: #ffb547;
+  --glass: #140e08;
+  --glass-2: #251a0f;
+  --amber: #f4b45c;
   --amber-hot: #ffe2a8;
   --amber-dim: #b07a32;
   --amber-faint: rgba(255, 181, 71, 0.32);
   --glow: #b6ff6a;
   /* Keycap colours. */
-  --k-orange: #e8752a;
-  --k-orange-lo: #a84a14;
-  --k-teal: #3f9a9c;
-  --k-teal-lo: #226466;
-  --k-olive: #95a33a;
-  --k-olive-lo: #5c6a1c;
-  --k-mustard: #e0aa34;
-  --k-mustard-lo: #9a6e14;
-  --k-red: #c8402c;
-  --k-red-lo: #7e2216;
+  --k-orange: #d98a5c;
+  --k-orange-lo: #9a5636;
+  --k-teal: #6fa29c;
+  --k-teal-lo: #436e6a;
+  --k-olive: #a3a66a;
+  --k-olive-lo: #6a6c40;
+  --k-mustard: #d6b46c;
+  --k-mustard-lo: #977842;
+  --k-red: #c0624e;
+  --k-red-lo: #7c3a2c;
   --legend: #2a2118;
   /* The sunset stripe. */
-  --stripe: linear-gradient(180deg, #f7c548 0 25%, #f08c2c 25% 50%, #d6492a 50% 75%, #7c2a2e 75% 100%);
-  --stripe-v: linear-gradient(90deg, #f7c548 0 25%, #f08c2c 25% 50%, #d6492a 50% 75%, #7c2a2e 75% 100%);
+  --stripe: linear-gradient(180deg, #ecc670 0 25%, #e2995a 25% 50%, #c8684c 50% 75%, #8a4e4a 75% 100%);
+  --stripe-v: linear-gradient(90deg, #ecc670 0 25%, #e2995a 25% 50%, #c8684c 50% 75%, #8a4e4a 75% 100%);
+  /* Worn paint: an SVG noise mask that rubs patches out of decals and stripes. */
+  --worn: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='60'%3E%3Cfilter id='w'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.08 0.5' numOctaves='3' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -4 0 0 0 2.7'/%3E%3C/filter%3E%3Crect width='160' height='60' filter='url(%23w)'/%3E%3C/svg%3E");
+  /* Fine pale dust that settles on every top surface. */
+  --dust: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='d'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' seed='9' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.86 0 0 0 0 0.72 0 0 0 0 0.56 0 0 0 1.4 -0.55'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23d)'/%3E%3C/svg%3E");
   --night: #120f0c;
   --paint: #f1e6cc;
   --paint-dim: #9a907a;
@@ -66,7 +70,8 @@
     var(--scan),
     radial-gradient(ellipse at 50% 45%, var(--glass-2), var(--glass) 85%);
   --glass-in: inset 0 0 28px rgba(0, 0, 0, 0.85), inset 0 0 3px rgba(255, 180, 80, 0.25);
-  --phos: 0 0 7px rgba(255, 166, 50, 0.6), 0 0 1px rgba(255, 220, 160, 0.8);
+  /* Phosphor glow, plus a faint red and blue fringe like a tired old tape. */
+  --phos: -0.8px 0 0 rgba(255, 70, 50, 0.32), 0.8px 0 0 rgba(70, 190, 255, 0.22), 0 0 7px rgba(240, 160, 60, 0.5);
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -103,11 +108,13 @@ svg { stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round
 .fuel, .hud-bottom, .boot-screen {
   position: relative;
   background:
+    linear-gradient(180deg, rgba(232, 212, 180, 0.4), rgba(232, 212, 180, 0) 22%),
+    var(--dust),
     var(--stain),
     var(--speck),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 30%, rgba(0, 0, 0, 0) 60%, rgba(120, 60, 20, 0.22)),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 30%, rgba(0, 0, 0, 0) 60%, rgba(140, 70, 30, 0.3)),
     var(--case);
-  background-size: 360px 240px, 180px 180px, 100% 100%, auto;
+  background-size: 100% 100%, 140px 140px, 360px 240px, 180px 180px, 100% 100%, auto;
   border: 1px solid var(--case-edge);
   box-shadow:
     inset 0 1.5px 0 var(--case-hi),
@@ -164,10 +171,12 @@ svg { stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round
   border: 1px solid var(--seam);
   border-radius: 7px;
   background:
-    radial-gradient(110% 80% at 50% 0%, rgba(255, 255, 255, 0.28), transparent 60%),
+    linear-gradient(180deg, rgba(236, 222, 196, 0.38), rgba(236, 222, 196, 0.08) 55%, rgba(120, 70, 40, 0.12)),
+    var(--dust),
+    radial-gradient(110% 80% at 50% 0%, rgba(255, 255, 255, 0.2), transparent 60%),
     var(--speck),
     linear-gradient(180deg, var(--cap-hi), var(--cap) 45%, var(--cap));
-  background-size: 100% 100%, 180px 180px, 100% 100%;
+  background-size: 100% 100%, 140px 140px, 100% 100%, 180px 180px, 100% 100%;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.6),
     inset 0 -3px 0 rgba(0, 0, 0, 0.14),
@@ -227,15 +236,20 @@ svg { stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round
   opacity: 0.9;
 }
 .fuel-label {
-  display: grid;
-  gap: 1px;
-  padding-left: 4px;
-  font: 11px/1 var(--wide);
-  letter-spacing: 0.06em;
+  /* Embossed label-maker tape, slightly crooked, gone grey at the edges. */
+  margin-left: 4px;
+  padding: 4px 6px 3px;
+  font: 700 13px/1 var(--plate);
+  letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--legend);
+  color: #e8e2d4;
+  text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.6), 0 1px 0 rgba(255, 255, 255, 0.25);
+  background: linear-gradient(180deg, #3a3a38, #1c1c1b 40%, #262624);
+  border-radius: 2px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  transform: rotate(-2deg);
+  opacity: 0.92;
 }
-.fuel-label::after { content: 'FUEL'; font: 8px/1 var(--wide); letter-spacing: 0.18em; color: #6a5a44; }
 .fuel-lamp {
   width: 10px;
   height: 10px;
@@ -340,10 +354,11 @@ svg { stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round
   background:
     var(--screw) 6px 20px / 10px 10px no-repeat,
     var(--screw) right 6px top 20px / 10px 10px no-repeat,
-    var(--stain), var(--speck),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 30%, rgba(0, 0, 0, 0) 60%, rgba(120, 60, 20, 0.22)),
+    linear-gradient(180deg, rgba(232, 212, 180, 0.4), rgba(232, 212, 180, 0) 22%),
+    var(--dust), var(--stain), var(--speck),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 30%, rgba(0, 0, 0, 0) 60%, rgba(140, 70, 30, 0.3)),
     var(--case);
-  background-size: 10px 10px, 10px 10px, 360px 240px, 180px 180px, 100% 100%, auto;
+  background-size: 10px 10px, 10px 10px, 100% 100%, 140px 140px, 360px 240px, 180px 180px, 100% 100%, auto;
 }
 .hud-bottom::before {
   /* The sunset stripe across the top of the deck. */
@@ -355,7 +370,9 @@ svg { stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round
   height: 5px;
   background: var(--stripe-v);
   border-radius: 1px;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
+  -webkit-mask: var(--worn) 0 0 / 160px 100%;
+  mask: var(--worn) 0 0 / 160px 100%;
+  opacity: 0.9;
 }
 .hud-bottom::after {
   /* The maker's name moulded into the plastic. */
@@ -363,6 +380,8 @@ svg { stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round
   position: absolute;
   left: 0;
   right: 0;
+  -webkit-mask: var(--worn) 0 0 / 160px 100%;
+  mask: var(--worn) 0 0 / 160px 100%;
   bottom: calc(env(safe-area-inset-bottom) + 4px);
   text-align: center;
   font: 7px/1 var(--wide);
@@ -851,6 +870,22 @@ svg { stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round
   background-size: 34px 8px, 22px 8px;
   background-repeat: no-repeat;
   filter: drop-shadow(0 0 3px rgba(182, 255, 106, 0.5));
+}
+.boot-tape {
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  padding: 5px 9px 4px;
+  transform: translateX(-50%) rotate(1.5deg);
+  font: 700 12px/1 var(--plate);
+  letter-spacing: 0.18em;
+  color: #e8e2d4;
+  text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.6), 0 1px 0 rgba(255, 255, 255, 0.25);
+  background: linear-gradient(180deg, #a8402e, #7e2a1e 45%, #8e3222);
+  border-radius: 2px;
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  white-space: nowrap;
+  z-index: 1;
 }
 .boot-glass {
   min-height: 210px;
