@@ -10,6 +10,8 @@ import { ADS } from './world/posters.js';
 import { DAY, seeded, pickN, esc, imgSrc } from './paper-util.js';
 import { renderShout } from './paper-shout.js';
 import { renderHours } from './paper-hours.js';
+import { renderPost } from './paper-post.js';
+export { wirePost } from './paper-post.js';
 
 // ---------------- Pools ----------------
 
@@ -262,15 +264,17 @@ function renderCourier({ weather, farm, now = Date.now() } = {}) {
   </div>`;
 }
 
-// The three papers that reach the farm. Each comes out every day with a week of back issues.
+// The papers that reach the farm. Each comes out every day with a week of back issues.
 export const PAPERS = [
   { id: 'courier', name: 'The Inland Courier', short: 'Courier' },
   { id: 'shout', name: 'The Spinifex Shout', short: 'Shout' },
   { id: 'hours', name: 'The Small Hours', short: 'Small Hours' },
+  { id: 'post', name: 'The Alas Springs Post-Human', short: 'Post-Human' },
 ];
 export function renderPaper({ which = 'courier', ...opts } = {}) {
   if (which === 'shout') return renderShout(opts);
   if (which === 'hours') return renderHours(opts);
+  if (which === 'post') return renderPost(opts);
   return renderCourier(opts);
 }
 

@@ -7,7 +7,7 @@ import {
 } from './state.js';
 import { createScene } from './scene3d.js';
 import { randomBulletin } from './gags.js';
-import { renderPaper, editionDay, PAPERS } from './paper.js';
+import { renderPaper, editionDay, PAPERS, wirePost } from './paper.js';
 import { PHONE } from './world/quality.js';
 
 const $ = (id) => document.getElementById(id);
@@ -839,7 +839,7 @@ function paperUnread() {
   try { read = Number(store.getItem(PAPER_KEY)) || 0; } catch (e) { /* no storage */ }
   return read < editionDay();
 }
-// Three papers reach the farm. The news stand along the top switches between them, and the
+// Four papers reach the farm. The news stand along the top switches between them, and the
 // game remembers which one you last read.
 const WHICH_KEY = 'glowstead-paper-which';
 let whichPaper = 'courier';
@@ -850,6 +850,7 @@ function showPaper(which) {
   try { store.setItem(WHICH_KEY, which); } catch (e) { /* no storage */ }
   const harvested = Object.values(state.crate || {}).reduce((a, n) => a + n, 0);
   $('paperScroll').innerHTML = renderPaper({ which, weather: scene.weather().kind, farm: { harvested, fuelH: state.fuel } });
+  if (which === 'post') wirePost($('paperScroll'));
   $('paperScroll').scrollTop = 0;
   $('paper').dataset.paper = which;
   $('paperTabs').innerHTML = PAPERS.map((p) => `<button class="pt pt-${p.id}" data-p="${p.id}" aria-pressed="${p.id === which}">${p.short}</button>`).join('');
