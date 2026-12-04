@@ -38,6 +38,28 @@ function detailMap() {
   return detailTex;
 }
 
+// Once Will's cloth photos have loaded (art/tex/nell-detail.jpg: apron canvas, jeans and shirt
+// linen, one per colour channel), their real weave replaces the made-up patterns. Skin stays.
+function photoDetail() {
+  const img = new Image();
+  img.onload = () => {
+    const N = 256;
+    const c = document.createElement('canvas');
+    c.width = c.height = N;
+    const g = c.getContext('2d');
+    g.drawImage(img, 0, 0, N, N);
+    const px = g.getImageData(0, 0, N, N).data;
+    const d = detailMap().image.data;
+    for (let i = 0; i < N * N; i++) {
+      d[i * 4] = px[i * 4];
+      d[i * 4 + 1] = px[i * 4 + 1];
+      d[i * 4 + 3] = px[i * 4 + 2];
+    }
+    detailMap().needsUpdate = true;
+  };
+  img.src = imgSrc('art/tex/nell-detail.jpg');
+}
+
 // Nell's veins: branching lines, wandering mostly one way, for the green glow under her skin.
 let veinTex = null;
 function veinMap() {
@@ -161,6 +183,7 @@ export async function loadSculpt(file) {
       byName[name] = b;
     });
     const mat = sculptMaterial();
+    photoDetail();
     const meshes = {};
     for (const p of header.parts) {
       if (p.bone < 0) {

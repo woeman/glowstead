@@ -3,6 +3,21 @@ import * as THREE from 'three';
 import { CROPS } from '../crops.js';
 import { isRipe } from '../state.js';
 import { rng, contactShadow, bakeGroup } from './util.js';
+import { PHONE } from './quality.js';
+import { imgSrc } from '../paper-util.js';
+
+// Will's Gemini photos of the crops (prepared by tools/prep_crops.py). The beds are built with the
+// painted leaves first, so they show straight away; each photo takes over when it has loaded.
+const loader = new THREE.TextureLoader();
+function photo(file, { colour = true, repeat = null, small = true } = {}) {
+  const f = small && PHONE && file.endsWith('.jpg') ? file.replace('art/tex/', 'art/tex/sm/') : file;
+  return new Promise((resolve) => loader.load(imgSrc(f), (t) => {
+    t.colorSpace = colour ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...repeat); }
+    t.anisotropy = 4;
+    resolve(t);
+  }, undefined, () => resolve(null)));
+}
 
 export const BED_W = 2.1;
 export const BED_D = 1.5;
@@ -10,7 +25,7 @@ const BED_H = 0.3;
 const SOIL_Y = BED_H - 0.04;
 
 // ---- Leaves: a curved blade with a midrib, cupped a little ----
-function leafGeometry(curl = 0.35, cup = 0.25) {
+function leafGeometry(curl = 0.35, cup = 0.25, taper = true) {
   const geo = new THREE.PlaneGeometry(1, 1, 4, 8);
   geo.translate(0, 0.5, 0);
   const p = geo.attributes.position;
@@ -18,7 +33,8 @@ function leafGeometry(curl = 0.35, cup = 0.25) {
     const x = p.getX(i);
     const y = p.getY(i);
     // Narrow at the stalk and the tip, widest just past the middle.
-    const w = Math.sin(Math.min(1, y * 1.05) * Math.PI) ** 0.7 * (y < 0.08 ? 0.25 : 1);
+    // (A photo leaf brings its own outline, so it stays a full rectangle.)
+    const w = taper ? Math.sin(Math.min(1, y * 1.05) * Math.PI) ** 0.7 * (y < 0.08 ? 0.25 : 1) : 1;
     p.setX(i, x * w);
     // Cupped, curled back at the tip, and gently ruffled along the edges.
     p.setZ(i, y * y * curl + Math.abs(x * w) * cup + Math.sin(y * 17) * Math.abs(x * w) * 0.14);
@@ -78,6 +94,7 @@ export function createBeds(scene, T, positions) {
     soilGeo.computeVertexNormals();
   }
 
+  const soilMats = [];
   const beds = positions.map((b, i) => {
     const g = new THREE.Group();
     g.position.set(b.x, 0, b.z);
@@ -113,6 +130,7 @@ export function createBeds(scene, T, positions) {
     }
 
     const soilMat = new THREE.MeshStandardMaterial({ map: T.soil.map, bumpMap: T.soil.bump, bumpScale: 3, roughness: 1, color: '#ffffff' });
+    soilMats.push(soilMat);
     const soil = new THREE.Mesh(soilGeo, soilMat);
     soil.position.y = SOIL_Y - 0.02;
     soil.receiveShadow = true;
@@ -153,6 +171,21 @@ export function createBeds(scene, T, positions) {
   // ---- Crops ----
   const leafGeo = leafGeometry();
   const broadLeafGeo = leafGeometry(0.2, 0.18);
+  const photoLeafGeo = leafGeometry(0.3, 0.22, false);
+  const photoBroadGeo = leafGeometry(0.12, 0.12, false);
+  // A flat card standing up from its base, for the seedling and the potato flowers.
+  const cardGeo = new THREE.PlaneGeometry(1, 1);
+  cardGeo.translate(0, 0.5, 0);
+  // A gently cupped disc lying face up, for the open pumpkin flowers.
+  const cupGeo = new THREE.PlaneGeometry(1, 1, 6, 6);
+  cupGeo.rotateX(-Math.PI / 2);
+  {
+    const p = cupGeo.attributes.position;
+    for (let i = 0; i < p.count; i++) p.setY(i, (p.getX(i) ** 2 + p.getZ(i) ** 2) * 0.7);
+    cupGeo.computeVertexNormals();
+  }
+  const cardMat = (map) => new THREE.MeshStandardMaterial({ map, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.7 });
+  const P = { ready: false, seedling: null, potatoFlower: null, gourdFlower: null };
   const cropMats = {};
   for (const [id, c] of Object.entries(CROPS)) {
     cropMats[id] = {
@@ -160,6 +193,7 @@ export function createBeds(scene, T, positions) {
       stalk: new THREE.MeshStandardMaterial({ color: id === 'sparkbeet' ? '#b0305e' : new THREE.Color(c.leaf).multiplyScalar(0.8), roughness: 0.6, emissive: c.glow, emissiveIntensity: 0 }),
       fruit: new THREE.MeshStandardMaterial({ color: c.fruit, roughness: id === 'lantern' ? 0.5 : 0.4, emissive: id === 'lantern' ? '#5a9a1a' : c.glow, emissiveIntensity: 0 }),
     };
+    cropMats[id].stem = cropMats[id].stalk;
   }
   // Gourd skin: pale stripes down the ribs and a speckled mottle.
   const gourdTex = (() => {
@@ -201,11 +235,25 @@ export function createBeds(scene, T, positions) {
   const gourdGeo = gourdGeometry();
   const stemGeo = new THREE.CylinderGeometry(0.012, 0.02, 0.1, 6);
 
+  // Every leaf, bud and flower is its own small mesh while a plant is built; merging them by
+  // material afterwards turns a few hundred draws per bed into a handful.
+  const shared = new Set();
   function buildPlant(id, f, seed) {
+    const g = buildPlantParts(id, f, seed);
+    bakeGroup(g);
+    return g;
+  }
+  function freePlants(group) {
+    if (!shared.size) [leafGeo, broadLeafGeo, photoLeafGeo, photoBroadGeo, cardGeo, cupGeo, flowerGeo, bulbGeo, budGeo, stalkGeo, gourdGeo, stemGeo].forEach((x) => shared.add(x));
+    group.traverse((o) => { if (o.isMesh && !shared.has(o.geometry)) o.geometry.dispose(); });
+  }
+  function buildPlantParts(id, f, seed) {
     const r = rng(seed);
     const g = new THREE.Group();
     const M = cropMats[id];
     const leaf = (geo, len, wid, yaw, tilt, y = 0) => {
+      // With the photo leaves loaded, swap in the untapered blade and the leaf's own proportions.
+      if (M.photo) { geo = geo === broadLeafGeo ? photoBroadGeo : photoLeafGeo; wid = len * M.aspect; }
       const l = new THREE.Mesh(geo, M.leaf);
       l.scale.set(wid, len, len);
       l.position.y = y;
@@ -215,6 +263,16 @@ export function createBeds(scene, T, positions) {
       g.add(l);
       return l;
     };
+    if (f < 0.12 && P.seedling) {
+      // A seedling: two crossed cards of Will's seedling photo.
+      for (let k = 0; k < 2; k++) {
+        const c = new THREE.Mesh(cardGeo, P.seedling);
+        c.scale.set(0.1, 0.14, 1);
+        c.rotation.y = k * Math.PI / 2 + r() * 0.3;
+        g.add(c);
+      }
+      return g;
+    }
     if (f < 0.12) {
       // A seedling: two little leaves.
       leaf(leafGeo, 0.07, 0.05, 0, -0.7);
@@ -251,6 +309,17 @@ export function createBeds(scene, T, positions) {
         const h = r() * 0.18 * s;
         leaf(leafGeo, 0.22 * s * (0.7 + r() * 0.5), 0.15 * s, yaw, -0.6 - r() * 0.7, h);
       }
+      if (f > 0.4 && P.potatoFlower) {
+        // A few sprays of white potato flowers standing above the bush.
+        for (let k = 0; k < 3; k++) {
+          const c = new THREE.Mesh(cardGeo, P.potatoFlower);
+          const a = r() * Math.PI * 2, rr = r() * 0.1 * s;
+          c.scale.set(0.13 * s, 0.17 * s, 1);
+          c.position.set(Math.cos(a) * rr, 0.2 * s, Math.sin(a) * rr);
+          c.rotation.y = r() * Math.PI;
+          g.add(c);
+        }
+      }
       if (f > 0.4) {
         const nb = 8 + Math.floor(f * 14);
         for (let k = 0; k < nb; k++) {
@@ -269,7 +338,8 @@ export function createBeds(scene, T, positions) {
       // Trumpet flowers while it's setting fruit, and curly tendrils reaching over the soil.
       if (f > 0.18 && f < 0.75) {
         for (let k = 0; k < 3; k++) {
-          const fl = new THREE.Mesh(flowerGeo, flowerMat);
+          const fl = P.gourdFlower ? new THREE.Mesh(cupGeo, P.gourdFlower) : new THREE.Mesh(flowerGeo, flowerMat);
+          if (P.gourdFlower) fl.scale.setScalar(0.11);
           const a = r() * Math.PI * 2, rr = 0.12 + r() * 0.15 * s;
           fl.position.set(Math.cos(a) * rr, 0.08 + r() * 0.06, Math.sin(a) * rr);
           fl.rotation.set((r() - 0.5) * 0.6, 0, (r() - 0.5) * 0.6);
@@ -293,7 +363,7 @@ export function createBeds(scene, T, positions) {
         gd.rotation.z = 0.2 + r() * 0.15;
         gd.castShadow = true;
         g.add(gd);
-        const stem = new THREE.Mesh(stemGeo, M.stalk);
+        const stem = new THREE.Mesh(stemGeo, M.stem);
         stem.position.set(0.05, 0.3 * gs, 0);
         stem.rotation.z = -0.4;
         g.add(stem);
@@ -304,6 +374,41 @@ export function createBeds(scene, T, positions) {
     return g;
   }
 
+  // Load the photos, then rebuild every bed's plants with them.
+  (async () => {
+    const [lb, lp, lg, fp, fg, sd, bs, bst, gs, gst, soil, soilB] = await Promise.all([
+      photo('art/tex/leaf-beet.png'), photo('art/tex/leaf-potato.png'), photo('art/tex/leaf-gourd.png'),
+      photo('art/tex/flower-potato.png'), photo('art/tex/flower-gourd.png'), photo('art/tex/seedling.png'),
+      photo('art/tex/beet-skin.jpg'), photo('art/tex/beet-stalk.jpg', { repeat: [1, 1] }),
+      photo('art/tex/gourd-skin.jpg', { repeat: [2, 1] }), photo('art/tex/gourd-stem.jpg'),
+      photo('art/tex/bed-soil.jpg', { repeat: [3.5, 2.5] }), photo('art/tex/bed-soil-bump.jpg', { colour: false, repeat: [3.5, 2.5], small: false }),
+    ]);
+    const leafPhoto = (id, tex, aspect, tint = '#ffffff') => {
+      if (!tex) return;
+      const M = cropMats[id];
+      M.leaf.map = tex;
+      M.leaf.bumpMap = null;
+      M.leaf.color.set(tint);
+      M.leaf.roughness = 0.6;
+      M.leaf.needsUpdate = true;
+      M.photo = true;
+      M.aspect = aspect;
+    };
+    leafPhoto('sparkbeet', lb, 0.5);
+    leafPhoto('duskspud', lp, 0.75);
+    leafPhoto('lantern', lg, 1.0, '#a9b89f'); // the pumpkin leaf's silver patches read too pale in full sun
+    if (fp) P.potatoFlower = cardMat(fp);
+    if (fg) P.gourdFlower = cardMat(fg);
+    if (sd) P.seedling = cardMat(sd);
+    const skin = (m, tex) => { if (!tex) return; m.map = tex; m.color.set('#ffffff'); m.needsUpdate = true; };
+    skin(cropMats.sparkbeet.fruit, bs);
+    skin(cropMats.sparkbeet.stalk, bst);
+    skin(cropMats.lantern.fruit, gs);
+    if (gst) cropMats.lantern.stem = new THREE.MeshStandardMaterial({ map: gst, roughness: 0.85 });
+    if (soil) for (const m of soilMats) { m.map = soil; if (soilB) m.bumpMap = soilB; m.needsUpdate = true; }
+    for (const bg of beds) bg.key = '';
+  })();
+
   const SPOTS = [[-0.62, -0.4], [0, -0.4], [0.62, -0.4], [-0.62, 0.38], [0, 0.38], [0.62, 0.38]];
   function sync(state) {
     state.plots.forEach((p, i) => {
@@ -312,6 +417,7 @@ export function createBeds(scene, T, positions) {
       const key = p.crop ? `${p.crop}:${Math.floor(f * 12)}` : '';
       if (key === bg.key) return;
       bg.key = key;
+      freePlants(bg.plants);
       bg.plants.clear();
       bg.sway = [];
       if (!p.crop) return;

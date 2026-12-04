@@ -2,7 +2,8 @@
 // with small idle movements: breathing, looking about, a tail that never stops.
 import * as THREE from 'three';
 import { contactShadow, bakeShallow, canvasTex } from './util.js';
-import { SCENERY } from './quality.js';
+import { SCENERY, PHONE } from './quality.js';
+import { imgSrc } from '../paper-util.js';
 import { underpaint } from './phototex.js';
 import { loadSculpt, glowLevel } from './sculpt.js';
 import { loadMeshy } from './meshy.js';
@@ -408,6 +409,7 @@ function buildFarmer() {
   // Dented watering can in her left hand.
   const can = joint(arms[0].el, 0, -0.32, 0.06);
   const canMat = mat('#9aa29a', 0.38, { metalness: 0.75 });
+  photoMap(canMat, 'art/tex/galvanised.jpg', '#c8ccc8');
   const body2 = part(new THREE.CylinderGeometry(0.075, 0.085, 0.17, 18), canMat, can, 0, -0.1, 0);
   body2.scale.set(1, 1, 0.92);
   part(new THREE.TorusGeometry(0.08, 0.006, 4, 18), canMat, can, 0, -0.025, 0).rotation.x = Math.PI / 2;
@@ -501,6 +503,7 @@ function buildSculptedFarmer(sc) {
   // The dented watering can, its handle in her right hand.
   const can = joint(handG, -0.012, -0.355, 0.012);
   const canMat = mat('#9aa29a', 0.38, { metalness: 0.75 });
+  photoMap(canMat, 'art/tex/galvanised.jpg', '#c8ccc8');
   const body2 = part(new THREE.CylinderGeometry(0.075, 0.085, 0.17, 20), canMat, can, 0, -0.12, 0);
   body2.scale.set(1, 1, 0.92);
   part(new THREE.TorusGeometry(0.08, 0.006, 4, 20), canMat, can, 0, -0.035, 0).rotation.x = Math.PI / 2;
@@ -532,10 +535,27 @@ function coatTex() {
   }, { repeat: [3, 2] });
 }
 
+// Swap a material's painted map for one of Will's photos when it has loaded (phones get the half-size one).
+const photoLoader = new THREE.TextureLoader();
+function photoMap(m, file, colour, repeat = [1, 1]) {
+  const f = PHONE ? file.replace('art/tex/', 'art/tex/sm/') : file;
+  photoLoader.load(imgSrc(f), (t) => {
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(...repeat);
+    m.map = t;
+    m.color.set(colour);
+    m.needsUpdate = true;
+  });
+}
+
 function buildKelpie() {
   const fur = coatTex();
   const coat = mat('#9a4a26', 0.85, { map: fur });
   const tan = mat('#c4844e', 0.85, { map: fur });
+  // Will's photo of a red kelpie's coat takes over once it loads.
+  photoMap(coat, 'art/tex/kelpie-coat.jpg', '#ffffff', [2, 2]);
+  photoMap(tan, 'art/tex/kelpie-coat.jpg', '#f4c89a', [2, 2]);
   const dark = mat('#1e1410', 0.35);
   const eye = mat('#6a3a14', 0.15);
   const pink = mat('#6a3a34', 0.6);
@@ -636,6 +656,9 @@ export function createCharacters(scene, L) {
   // Best of all is a Meshy model (art/models/farmer.glb), if one has been added; it plays its own
   // animations. Otherwise the sculpted farmer.
   let mixer = null;
+  // Fetch the sculpted farmer straight away, alongside the check for a Meshy model, so she isn't
+  // waiting in a queue behind it.
+  const sculpted = loadSculpt('art/models/farmer.bin');
   loadMeshy('art/models/farmer.glb').then((g) => {
     if (!g) return false;
     g.root.position.copy(farmer.root.position);
@@ -645,7 +668,7 @@ export function createCharacters(scene, L) {
     mixer = g.mixer;
     farmer = null;
     return true;
-  }).then((meshy) => (meshy ? null : loadSculpt('art/models/farmer.bin'))).then((sc) => {
+  }).then((meshy) => (meshy ? null : sculpted)).then((sc) => {
     // The simple farmer (an older look) only shows if neither model could load.
     if (!sc || !farmer) { if (farmer) farmer.root.visible = true; return; }
     const f = buildSculptedFarmer(sc);
