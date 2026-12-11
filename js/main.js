@@ -6,7 +6,7 @@ import {
   formatDuration, answer, startFocus, finishFocus, focusLeftMin, studyDays,
   FUEL_RIGHT_H, FUEL_TRY_H, XP_RIGHT, FOCUS_FUEL_PER_MIN,
   SEASONS, seasonOf, weekIndex, fairOpen, nextFair, HANDS, ANIMALS, INSURE_PREMIUM, INSURE_PAYOUT, TRACTOR_PRICE,
-  soilWord, neighbours, yieldOf, list, buyTile, tilePrice, loanRate, INCOME, COSTS,
+  soilWord, neighbours, yieldOf, list, buyTile, tilePrice, loanRate, INCOME, COSTS, FIELD_MAP, FIELD_POS, PADDOCKS,
 } from './state.js';
 import {
   good, sell, quote, demand, sellAllAtStall, stallValue, runnerSells, seedPrice, inShop, buySeeds, RECIPES, canCook, cook,
@@ -816,7 +816,36 @@ function trend(d) {
   return d >= 1.15 ? `<i class="up">▲ ${d.toFixed(1)}×</i>` : d <= 0.85 ? `<i class="down">▼ ${d.toFixed(1)}×</i>` : `<i>${d.toFixed(1)}×</i>`;
 }
 
-// The fields: a top-down planning map. Tap a tile, then pick what grows there.
+// The fields: a top-down map of the farm's paddocks. Tap a tile, then pick what grows there.
+const DECOR = { T: 'tree', '~': 'creek', '=': 'track', S: 'shed', D: 'dam', '.': 'grass' };
+function fieldMapHTML(tiles) {
+  const at = {};
+  FIELD_POS.forEach((q, i) => { at[`${q.c},${q.r}`] = i; });
+  const ch = (c, r) => (FIELD_MAP[r] || '')[c] || '';
+  const out = [];
+  FIELD_MAP.forEach((line, r) => [...line].forEach((k, c) => {
+    const area = `grid-area:${r + 1}/${c + 1}`;
+    if (PADDOCKS[k]) {
+      const i = at[`${c},${r}`];
+      let fence = '';
+      if (ch(c, r - 1) !== k) fence += ' fn';
+      if (ch(c + 1, r) !== k) fence += ' fe';
+      if (ch(c, r + 1) !== k) fence += ' fs';
+      if (ch(c - 1, r) !== k) fence += ' fw';
+      if (PADDOCKS[k].terrace) fence += ' terr';
+      out.push(tiles[i].replace('class="tile', `class="tile${fence}`).replace('style="', `style="${area};`));
+      return;
+    }
+    if (k === 'S' && ch(c - 1, r) === 'S') return;
+    if (k === 'S' && ch(c, r - 1) === 'S') return;
+    if (k === 'D' && ch(c, r - 1) === 'D') return;
+    const span = k === 'S' ? `grid-area:${r + 1}/${c + 1}/span 2/span 2` : k === 'D' ? `grid-area:${r + 1}/${c + 1}/span 2/span 1` : area;
+    let dir = '';
+    if (k === '~') dir = ch(c, r - 1) === '~' || ch(c, r - 1) === 'D' || ch(c, r + 1) === '~' ? ' down' : ' diag';
+    out.push(`<i class="fm fm-${DECOR[k]}${dir}" style="${span}" aria-hidden="true"></i>`);
+  }));
+  return `<div class="fieldmap" style="grid-template-columns:repeat(${FIELD_MAP[0].length},1fr)" role="group" aria-label="Your paddocks">${out.join('')}</div>`;
+}
 function officeFields(t) {
   const F = state.fields;
   const owned = F.filter((f) => f.owned).length;
@@ -831,8 +860,8 @@ function officeFields(t) {
       label = c.name.split(' ').map((w) => w[0]).join('');
     }
     if (i === tileSel) cls += ' sel';
-    return `<button class="${cls}" style="${style}" data-do="tile" data-arg="${i}" aria-label="Tile ${i + 1}${p.crop ? `, ${esc(CROPS[p.crop].name)}` : p.owned ? ', empty' : ', for sale'}">${label}</button>`;
-  }).join('');
+    return `<button class="${cls}" style="${style}" data-do="tile" data-arg="${i}" aria-label="${esc(PADDOCKS[FIELD_POS[i].pad].name)}${p.crop ? `, ${esc(CROPS[p.crop].name)}` : p.owned ? ', empty' : ', for sale'}">${label}</button>`;
+  });
   // The mix: what share of the planted ground each crop has, with a warning past a quarter.
   const planted = {};
   state.plots.concat(F).forEach((p) => { if (p.crop) planted[p.crop] = (planted[p.crop] || 0) + 1; });
@@ -840,13 +869,16 @@ function officeFields(t) {
     const g = glut(state, id);
     return `<span class="mix${g < 1 ? ' over' : ''}" style="--c:${CROPS[id].glow}">${esc(CROPS[id].name)} ${Math.round(plantedShare(state, id) * 100)}%${g < 1 ? ` · price ×${g.toFixed(2)}` : ''}</span>`;
   }).join('');
-  let panel = '<p class="muted">Tap a tile to plan it.</p>';
+  let panel = '<p class="muted">Tap a tile to plan it. Each fenced paddock is its own patch of ground.</p>';
   const p = F[tileSel];
+  if (p) panel = '';
   if (p) {
-    if (!p.owned) panel = row('This tile is for sale', 'More ground to plant.', ob('buyTile', tileSel, `Buy ${money(tilePrice(owned))}`, state.cash >= tilePrice(owned)));
+    const pad = PADDOCKS[FIELD_POS[tileSel].pad];
+    const head = `<p class="padname">${esc(pad.name)}${pad.terrace ? ' · terraced' : ''}</p>`;
+    if (!p.owned) panel = head + row('This tile is for sale', 'More ground to plant.', ob('buyTile', tileSel, `Buy ${money(tilePrice(owned))}`, state.cash >= tilePrice(owned)));
     else if (!p.crop) {
       const have = CROP_ORDER.filter((id) => (state.seeds[id] || 0) > 0);
-      panel = `<p class="muted">Soil ${soilWord(p.soil)}${p.lastCrop ? `, last grew ${esc(CROPS[p.lastCrop].name)}` : ''}. Plant:</p><div class="chips">${have.map((id) => {
+      panel = head + `<p class="muted">Soil ${soilWord(p.soil)}${p.lastCrop ? `, last grew ${esc(CROPS[p.lastCrop].name)}` : ''}. Plant:</p><div class="chips">${have.map((id) => {
         const tired = p.last && p.last === CROPS[id].family && CROPS[id].family !== 'legume';
         return `<button class="chip${tired ? ' tired' : ''}" data-do="plantTile" data-arg="${id}" style="--c:${CROPS[id].glow}">${esc(CROPS[id].name)} <i>${state.seeds[id]}</i></button>`;
       }).join('') || 'No seeds. Buy some in the Shop.'}</div>`;
@@ -854,7 +886,7 @@ function officeFields(t) {
       const c = CROPS[p.crop];
       const ripe = isRipe(p);
       const wet = p.wetUntil > t;
-      panel = row(esc(c.name), ripe ? 'Ready to harvest.' : `Ready in ${formatDuration(hoursLeft(p, t))}. Soil ${soilWord(p.soil)}.${wet ? ' Watered.' : ''}`,
+      panel = head + row(esc(c.name), ripe ? 'Ready to harvest.' : `Ready in ${formatDuration(hoursLeft(p, t))}. Soil ${soilWord(p.soil)}.${wet ? ' Watered.' : ''}`,
         ripe ? ob('harvestTile', tileSel, 'Harvest') : ob('waterTile', tileSel, 'Water', !wet));
     }
   }
@@ -862,7 +894,7 @@ function officeFields(t) {
   const dryN = F.filter((q) => q.crop && !isRipe(q) && !(q.wetUntil > t)).length;
   const emptyN = F.filter((q) => q.owned && !q.crop).length;
   return {
-    html: `<div class="fieldmap">${tiles}</div>${panel}
+    html: `${fieldMapHTML(tiles)}${panel}
       <div class="row">${ob('harvestAll', '1', `Harvest ${ripeN}`, ripeN > 0)}${ob('waterAll', '1', `Water ${dryN}`, dryN > 0)}${ob('replant', '1', `Replant ${emptyN}`, emptyN > 0, 'ghost')}</div>
       ${mix ? `<p class="mixes">${mix}</p>` : ''}
       <p class="muted">A mix pays best. Past a quarter of the ground, a crop floods the market. The same crop twice tires the soil, and each week's pest only hits one kind of crop.</p>`,

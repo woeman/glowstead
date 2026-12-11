@@ -1196,14 +1196,28 @@ p.po-kick.po-top { padding-top: 12px; }
 .of-btns .btn { white-space: nowrap; }
 .of-blake { background: linear-gradient(180deg, #6a4a1a, #3a2808); color: #ffe2a8; }
 .of-tag { font-size: 11px; font-family: var(--mono); color: #ffc4ef; font-weight: normal; }
-.fieldmap { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin: 12px 0 8px; padding: 6px; border-radius: 6px;
-  background: linear-gradient(160deg, #4a3a22, #2a2014); box-shadow: inset 0 0 0 1px #000, inset 0 2px 8px rgba(0, 0, 0, 0.6); }
-.tile { aspect-ratio: 1; border-radius: 3px; border: 1px solid rgba(0, 0, 0, 0.6); font: 700 11px/1 var(--mono); color: #10140a;
-  background: linear-gradient(0deg, var(--c, #6a5434) var(--f, 0%), #6a5434 var(--f, 0%)), #6a5434;
-  background-image: linear-gradient(0deg, var(--c, transparent) var(--f, 0%), transparent var(--f, 0%)), repeating-linear-gradient(0deg, #6e5636 0 3px, #5c472b 3px 6px); }
-.tile.locked { background: repeating-linear-gradient(45deg, #2b2a22 0 5px, #222119 5px 10px); opacity: 0.7; }
+/* The paddock map: the old ground textures, fenced paddocks, a creek, the track and the dam. */
+.fieldmap { display: grid; gap: 0; margin: 12px 0 8px; padding: 6px; border-radius: 8px; overflow: hidden;
+  background: url(art/tex/sm/grass-green.png) 0 0/22px, url(art/tex/sm/grass-dry.png) 11px 13px/19px, #56662f;
+  box-shadow: inset 0 0 0 1px #000, inset 0 2px 10px rgba(0, 0, 0, 0.55); }
+.fm { display: block; aspect-ratio: 1; min-width: 0; }
+.fm-grass { background: none; }
+.fm-tree { background: radial-gradient(circle at 50% 62%, rgba(0, 0, 0, 0.35) 0 34%, transparent 36%), url(art/tex/sm/gum-spray.png) center/120% no-repeat; }
+.fm-track { background: url(art/tex/sm/gibber.jpg) center/48px; box-shadow: inset 3px 0 2px rgba(0, 0, 0, 0.35), inset -3px 0 2px rgba(0, 0, 0, 0.35); }
+.fm-creek { background: linear-gradient(135deg, transparent 30%, rgba(40, 120, 180, 0.8) 34% 66%, transparent 70%), url(art/tex/sm/river-rocks.jpg) center/40px; -webkit-mask: linear-gradient(135deg, transparent 24%, #000 28% 72%, transparent 76%); mask: linear-gradient(135deg, transparent 24%, #000 28% 72%, transparent 76%); }
+.fm-creek.down { background: linear-gradient(90deg, transparent 28%, rgba(40, 120, 180, 0.8) 34% 66%, transparent 72%), url(art/tex/sm/river-rocks.jpg) center/40px; -webkit-mask: linear-gradient(90deg, transparent 22%, #000 28% 72%, transparent 78%); mask: linear-gradient(90deg, transparent 22%, #000 28% 72%, transparent 78%); }
+.fm-dam { aspect-ratio: auto; margin: 3px; border-radius: 45%; background: radial-gradient(ellipse at 40% 35%, #5fb2d8, #1f5c86 70%); box-shadow: 0 0 0 3px rgba(150, 120, 90, 0.9), inset 0 -4px 8px rgba(0, 0, 0, 0.4); }
+.fm-shed { aspect-ratio: auto; margin: 4px; border-radius: 2px; background: linear-gradient(90deg, rgba(0, 0, 0, 0.25), transparent 48%, rgba(255, 255, 255, 0.12) 52%, rgba(0, 0, 0, 0.2)), url(art/tex/sm/corrugated.jpg) center/60px; box-shadow: 0 6px 8px rgba(0, 0, 0, 0.5); position: relative; }
+.fm-shed::after { content: 'SHED'; position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); font: 700 10px/1 var(--mono); color: #1a1a1a; background: #9cffb0; padding: 2px 4px; border-radius: 2px; box-shadow: 0 0 8px #9cffb0; }
+.tile { aspect-ratio: 1; min-width: 0; border-radius: 2px; border: 2px solid transparent; font: 700 11px/1 var(--mono); color: #10140a; padding: 0;
+  background: linear-gradient(0deg, var(--c, transparent) var(--f, 0%), transparent var(--f, 0%)), url(art/tex/sm/bed-soil.jpg) center/56px; background-clip: padding-box;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.45); }
+.tile.fn { border-top-color: #c49a5c; } .tile.fe { border-right-color: #c49a5c; } .tile.fs { border-bottom-color: #a8804a; } .tile.fw { border-left-color: #c49a5c; }
+.tile.terr { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.45), inset 0 -5px 0 rgba(0, 0, 0, 0.32), inset 0 2px 0 rgba(255, 230, 190, 0.18); }
+.tile.locked { background: linear-gradient(rgba(20, 16, 10, 0.35), rgba(20, 16, 10, 0.35)), url(art/tex/sm/claypan.jpg) center/64px; background-clip: padding-box; opacity: 0.85; }
 .tile.ripe { box-shadow: 0 0 10px var(--c), inset 0 0 0 2px var(--c); animation: tilepulse 1.6s ease-in-out infinite; }
-.tile.sel { outline: 2px solid var(--amber); outline-offset: 1px; }
+.tile.sel { outline: 2px solid var(--amber); outline-offset: -2px; z-index: 1; }
+.padname { margin: 0 0 4px; font: 700 12px/1.2 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: #e8c88a; }
 @keyframes tilepulse { 50% { filter: brightness(1.35); } }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .chip { padding: 7px 10px; border-radius: 16px; border: 1px solid #000; background: linear-gradient(180deg, #3c382f, #24211b); color: var(--paint);

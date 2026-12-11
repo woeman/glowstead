@@ -6,7 +6,7 @@ import {
   newState, simulate, plant, water, harvest, refuel, isRipe, isDormant,
   hoursLeft, parseSave, serialise, HOUR, DAY, FUEL_MAX_H,
   START_FUEL_H, FUEL_RIGHT_H, FUEL_TRY_H, XP_RIGHT, XP_TRY, answer, startFocus, finishFocus, focusLeftMin, studyDays, dayKey,
-  weekIndex, seasonOf, fairOpen, nextFair, soilAfter, yieldOf, neighbours, WEEK, LOAN_RATE, loanRate, cashRate, pestFamily, buyTile, tilePrice, START_TILES, INSURE_PREMIUM, INSURE_PAYOUT, HANDS,
+  FIELD_POS, FIELD_MAP, PADDOCKS, weekIndex, seasonOf, fairOpen, nextFair, soilAfter, yieldOf, neighbours, WEEK, LOAN_RATE, loanRate, cashRate, pestFamily, buyTile, tilePrice, START_TILES, INSURE_PREMIUM, INSURE_PAYOUT, HANDS,
 } from '../js/state.js';
 import {
   sell, quote, demand, marketPrice, sellAllAtStall, buySeeds, inShop, cook, buyAnimal, offers, acceptContract, deliver,
@@ -465,8 +465,7 @@ test('field tiles: six to start, more to buy, and they grow like the beds', () =
   const got = harvest(s, T0 + 24 * HOUR, 10, 'fields');
   assert.ok(got.amount >= 4);
   assert.equal(s.fields[10].last, 'grain');
-  assert.deepEqual(neighbours(0, 'fields').sort((a, b) => a - b), [1, 6]);
-  assert.deepEqual(neighbours(14, 'fields').sort((a, b) => a - b), [8, 13, 15, 20]);
+  assert.deepEqual(neighbours(0, 'fields').sort((a, b) => a - b), [1, 3]);
 });
 
 test('planting one crop everywhere floods the market for it', () => {
@@ -566,4 +565,18 @@ test('the weekly challenge changes each Monday and pays once', () => {
   assert.notDeepEqual(challengeFor(found), challengeFor(found + WEEK));
 });
 
+
+test('paddock map: 36 farmable squares in fenced paddocks, house beds first', () => {
+  assert.equal(FIELD_POS.length, 36);
+  assert.ok(FIELD_POS.slice(0, START_TILES).every((q) => q.pad === 'h'));
+  for (const q of FIELD_POS) assert.ok(PADDOCKS[FIELD_MAP[q.r][q.c]]);
+  // every tile touches at least one other, and neighbours are symmetric
+  FIELD_POS.forEach((q, i) => {
+    const n = neighbours(i, 'fields');
+    assert.ok(n.length > 0, `tile ${i} is alone`);
+    for (const j of n) assert.ok(neighbours(j, 'fields').includes(i));
+  });
+  const s = calm(T0);
+  assert.equal(s.fields.length, 36);
+});
 console.log(`\n${passed} tests passed`);

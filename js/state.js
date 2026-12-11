@@ -33,9 +33,41 @@ export const STORM_RATE = 0.5; // a dust storm halves growth while it blows
 export const INSURE_PREMIUM = 40; // a week of storm cover
 export const INSURE_PAYOUT = 15; // paid for each 6-hour storm while crops are growing
 export const LOAN_RATE = 0.03; // the tractor loan's usual rate per week (the real one follows the Gazette's cash rate)
-// The fields: a top-down map of tiles for planning, beside the six garden beds the cameras watch.
-export const FIELD_COLS = 6;
-export const FIELD_ROWS = 6;
+// The fields: a top-down map of paddocks for planning, beside the six garden beds the cameras watch.
+// One letter per square of the map. Paddock letters are tiles you can farm; the rest is the farm around them:
+// T gum tree, ~ creek, = the track, S the shed, D the dam, . grass.
+export const FIELD_MAP = [
+  'TcccT.ddT',
+  '.ccc..ddd',
+  '~....=...',
+  '.~aa.=..T',
+  'e.~aa=SS.',
+  'ee.~.=SS.',
+  'eee.~=hhh',
+  'TT..D=hhh',
+  '....D=...',
+  'fff.~=ggT',
+  '.ff.~=gg.',
+  'T...~=...',
+];
+export const FIELD_COLS = FIELD_MAP[0].length;
+export const FIELD_ROWS = FIELD_MAP.length;
+export const PADDOCKS = {
+  h: { name: 'House beds' },
+  a: { name: 'Creek bend' },
+  c: { name: 'Top terrace', terrace: true },
+  d: { name: 'Ridge paddock', terrace: true },
+  e: { name: 'Gully paddock' },
+  f: { name: 'Bottom paddock' },
+  g: { name: 'Dam paddock' },
+};
+// Every farmable square in order: the house beds first (you start owning those), then the rest as you read the map.
+export const FIELD_POS = (() => {
+  const out = [];
+  FIELD_MAP.forEach((line, r) => [...line].forEach((ch, c) => { if (PADDOCKS[ch]) out.push({ c, r, pad: ch }); }));
+  return out.filter((q) => q.pad === 'h').concat(out.filter((q) => q.pad !== 'h'));
+})();
+export const FIELD_COUNT = FIELD_POS.length;
 export const START_TILES = 6;
 export function tilePrice(owned) {
   return 30 + 5 * Math.max(0, owned - START_TILES);
@@ -156,7 +188,7 @@ export function dayKey(t) {
 // traits and size are room for later stages: seed splicing (bigger, faster, brighter)
 // and size tiers, where a giant plant takes up more than one bed. Stage 1 leaves them empty.
 function newFields() {
-  return Array.from({ length: FIELD_COLS * FIELD_ROWS }, (_, i) => Object.assign(emptyPlot(), { owned: i < START_TILES }));
+  return Array.from({ length: FIELD_COUNT }, (_, i) => Object.assign(emptyPlot(), { owned: i < START_TILES }));
 }
 export function list(s, where) {
   return where === 'fields' ? s.fields : s.plots;
@@ -422,9 +454,14 @@ export function buyTile(s, t, i) {
   return true;
 }
 
-// Beds beside bed i (the six beds are two rows of three; the fields are six rows of six).
+// Beds beside bed i (the six beds are two rows of three; a field tile's neighbours are the tiles touching it on the map).
 export function neighbours(i, where = 'plots') {
-  const cols = where === 'fields' ? FIELD_COLS : 3, rows = where === 'fields' ? FIELD_ROWS : 2;
+  if (where === 'fields') {
+    const me = FIELD_POS[i];
+    if (!me) return [];
+    return FIELD_POS.map((q, j) => (Math.abs(q.c - me.c) + Math.abs(q.r - me.r) === 1 ? j : -1)).filter((j) => j >= 0);
+  }
+  const cols = 3, rows = 2;
   const col = i % cols, row = Math.floor(i / cols), out = [];
   if (col > 0) out.push(i - 1);
   if (col < cols - 1) out.push(i + 1);
@@ -513,7 +550,7 @@ export function parseSave(text) {
   while (merged.plots.length < PLOT_COUNT) merged.plots.push(emptyPlot());
   // Older saves have no traits or size on their plots.
   merged.plots = merged.plots.map((p) => Object.assign(emptyPlot(), p));
-  merged.fields = Array.isArray(s.fields) && s.fields.length === FIELD_COLS * FIELD_ROWS
+  merged.fields = Array.isArray(s.fields) && s.fields.length === FIELD_COUNT
     ? s.fields.map((p) => Object.assign(emptyPlot(), p)) : newFields();
   for (const id of ['saltbush', 'wheat', 'rattlebean']) if (merged.seeds[id] == null) merged.seeds[id] = newState(0).seeds[id];
   return merged;
