@@ -1,11 +1,17 @@
 // Run with: node tests/sim.test.mjs
 import { WEATHER, spellKind, weatherAt } from '../js/weather.js';
+import { CROPS } from '../js/crops.js';
 import assert from 'node:assert/strict';
 import {
   newState, simulate, plant, water, harvest, refuel, isRipe, isDormant,
   hoursLeft, parseSave, serialise, HOUR, DAY, FUEL_MAX_H,
   START_FUEL_H, FUEL_RIGHT_H, FUEL_TRY_H, XP_RIGHT, XP_TRY, answer, startFocus, finishFocus, focusLeftMin, studyDays, dayKey,
+  weekIndex, seasonOf, fairOpen, nextFair, soilAfter, yieldOf, neighbours, WEEK, LOAN_RATE, loanRate, cashRate, pestFamily, buyTile, tilePrice, START_TILES, INSURE_PREMIUM, INSURE_PAYOUT, HANDS,
 } from '../js/state.js';
+import {
+  sell, quote, demand, marketPrice, sellAllAtStall, buySeeds, inShop, cook, buyAnimal, offers, acceptContract, deliver,
+  insure, buyTractor, repay, hire, enterFair, rivals, supplyMise, miseWants, netWorth, totalXP, profile, good, glut, plantedShare, tipFor, gazette, budgetFor, books, balance, cashDays, addRule, runRules, checkRule, ruleCode, challengeFor, tryChallenge, runQuery, challengeDone,
+} from '../js/economy.js';
 
 let passed = 0;
 function test(name, fn) {
@@ -15,16 +21,18 @@ function test(name, fn) {
 }
 
 const T0 = Date.UTC(2026, 11, 1, 0, 0, 0);
+// Most tests check exact growth, so they turn dust storms off.
+function calm(t) { const s = newState(t); s.hazards = false; return s; }
 
 test('a fresh farm has three days of fuel and six empty plots', () => {
-  const s = newState(T0);
+  const s = calm(T0);
   assert.equal(s.fuel, START_FUEL_H);
   assert.equal(s.plots.length, 6);
   assert.ok(s.plots.every((p) => !p.crop));
 });
 
 test('sparkbeet ripens after 6 hours', () => {
-  const s = newState(T0);
+  const s = calm(T0);
   assert.ok(plant(s, T0, 0, 'sparkbeet'));
   simulate(s, T0 + 5 * HOUR);
   assert.ok(!isRipe(s.plots[0]));
@@ -34,7 +42,7 @@ test('sparkbeet ripens after 6 hours', () => {
 });
 
 test('watering makes a crop grow 50% faster for a day', () => {
-  const s = newState(T0);
+  const s = calm(T0);
   plant(s, T0, 0, 'sparkbeet');
   water(s, T0, 0);
   simulate(s, T0 + 4 * HOUR);
@@ -42,12 +50,12 @@ test('watering makes a crop grow 50% faster for a day', () => {
 });
 
 test('watering bonus ends after 24 hours', () => {
-  const s = newState(T0);
+  const s = calm(T0);
   plant(s, T0, 0, 'duskspud'); // 36 h
   water(s, T0, 0);
   simulate(s, T0 + 24 * HOUR); // 24 + 12 = 36
   assert.ok(isRipe(s.plots[0]));
-  const s2 = newState(T0);
+  const s2 = calm(T0);
   plant(s2, T0, 0, 'lantern'); // 144 h
   water(s2, T0, 0);
   simulate(s2, T0 + 48 * HOUR);
@@ -55,7 +63,7 @@ test('watering bonus ends after 24 hours', () => {
 });
 
 test('hoursLeft accounts for watering', () => {
-  const s = newState(T0);
+  const s = calm(T0);
   plant(s, T0, 0, 'sparkbeet');
   assert.equal(hoursLeft(s.plots[0], T0), 6);
   water(s, T0, 0);
@@ -63,7 +71,7 @@ test('hoursLeft accounts for watering', () => {
 });
 
 test('fuel burns one hour per hour and the farm goes dormant at zero', () => {
-  const s = newState(T0);
+  const s = calm(T0);
   s.fuel = FUEL_MAX_H;
   simulate(s, T0 + 2 * DAY);
   assert.equal(s.fuel, FUEL_MAX_H - 48);
@@ -74,7 +82,7 @@ test('fuel burns one hour per hour and the farm goes dormant at zero', () => {
 });
 
 test('growth pauses while dormant and resumes after refuelling', () => {
-  const s = newState(T0);
+  const s = calm(T0);
   s.fuel = 10;
   plant(s, T0, 0, 'lantern'); // 144 h
   simulate(s, T0 + 21 * DAY); // three weeks away
@@ -87,14 +95,14 @@ test('growth pauses while dormant and resumes after refuelling', () => {
 });
 
 test('ripe crops wait on the plant forever', () => {
-  const s = newState(T0);
+  const s = calm(T0);
   plant(s, T0, 0, 'sparkbeet');
   simulate(s, T0 + 60 * DAY);
   assert.ok(isRipe(s.plots[0]));
 });
 
 test('harvest fills the crate, returns seeds and clears the plot', () => {
-  const s = newState(T0);
+  const s = calm(T0);
   const before = s.seeds.sparkbeet;
   plant(s, T0, 0, 'sparkbeet');
   simulate(s, T0 + 6 * HOUR);
@@ -106,7 +114,7 @@ test('harvest fills the crate, returns seeds and clears the plot', () => {
 });
 
 test('cannot plant without seeds or on a full plot', () => {
-  const s = newState(T0);
+  const s = calm(T0);
   s.seeds.lantern = 0;
   assert.equal(plant(s, T0, 0, 'lantern'), false);
   plant(s, T0, 0, 'sparkbeet');
@@ -114,7 +122,7 @@ test('cannot plant without seeds or on a full plot', () => {
 });
 
 test('saves round-trip through export and import', () => {
-  const s = newState(T0);
+  const s = calm(T0);
   plant(s, T0, 2, 'duskspud');
   const back = parseSave(serialise(s));
   assert.equal(back.plots[2].crop, 'duskspud');
@@ -122,7 +130,7 @@ test('saves round-trip through export and import', () => {
 });
 
 test('a weekly player never stalls: visit, refuel, harvest, replant for 8 weeks', () => {
-  const s = newState(T0);
+  const s = calm(T0);
   refuel(s, T0); // a first study session fills the tank
   for (let i = 0; i < 6; i++) plant(s, T0, i, i < 2 ? 'lantern' : 'duskspud');
   for (let w = 1; w <= 8; w++) {
@@ -138,7 +146,7 @@ test('a weekly player never stalls: visit, refuel, harvest, replant for 8 weeks'
 });
 
 test('old saves gain room for traits and plant size', () => {
-  const s = newState(T0);
+  const s = calm(T0);
   plant(s, T0, 1, 'sparkbeet');
   const old = JSON.parse(serialise(s));
   old.plots = old.plots.map(({ crop, growth, wetUntil }) => ({ crop, growth, wetUntil }));
@@ -166,7 +174,7 @@ test('weather: a sensible mix, storms never back to back, blends smoothly', () =
 });
 
 test('a right answer adds four hours of fuel and 10 XP; a wrong one still counts a little', () => {
-  const s = newState(T0);
+  const s = calm(T0);
   s.fuel = 10;
   const r = answer(s, T0, 'e3', true);
   assert.equal(r.xp, XP_RIGHT);
@@ -179,7 +187,7 @@ test('a right answer adds four hours of fuel and 10 XP; a wrong one still counts
 });
 
 test('study tops the tank up to full and no further', () => {
-  const s = newState(T0);
+  const s = calm(T0);
   s.fuel = FUEL_MAX_H - 1;
   const r = answer(s, T0, 'f1', true);
   assert.equal(s.fuel, FUEL_MAX_H);
@@ -187,7 +195,7 @@ test('study tops the tank up to full and no further', () => {
 });
 
 test('studying wakes a dormant farm, and growth carries on', () => {
-  const s = newState(T0);
+  const s = calm(T0);
   s.fuel = 2;
   plant(s, T0, 0, 'lantern');
   simulate(s, T0 + 5 * DAY);
@@ -201,7 +209,7 @@ test('studying wakes a dormant farm, and growth carries on', () => {
 });
 
 test('focus time counts only the minutes actually spent, up to the length chosen', () => {
-  const s = newState(T0);
+  const s = calm(T0);
   s.fuel = 0;
   assert.ok(startFocus(s, T0, 25));
   assert.equal(startFocus(s, T0, 25), false, 'one session at a time');
@@ -219,13 +227,343 @@ test('focus time counts only the minutes actually spent, up to the length chosen
 });
 
 test('older saves gain an empty study record', () => {
-  const s = newState(T0);
+  const s = calm(T0);
   const old = JSON.parse(serialise(s));
   delete old.study;
   const back = parseSave(JSON.stringify(old));
   assert.equal(back.study.xp, 0);
   answer(back, T0, 'e2', true);
   assert.equal(back.study.right, 1);
+});
+
+
+// ---- The farm economy (v1.1) ----
+
+test('weeks start on Monday in Sydney, seasons last two weeks, and the fair is the second weekend', () => {
+  const mon = Date.UTC(2026, 11, 6, 13); // Monday 7 December, midnight in Sydney
+  assert.equal(weekIndex(mon), weekIndex(mon + 6 * DAY + 23 * HOUR));
+  assert.equal(weekIndex(mon) + 1, weekIndex(mon + 7 * DAY));
+  assert.ok(seasonOf(mon) >= 0 && seasonOf(mon) < 4);
+  assert.equal(seasonOf(mon), seasonOf(mon + ((weekIndex(mon) % 2) ? -1 : 1) * WEEK));
+  const f = nextFair(mon);
+  assert.ok(fairOpen(f) && fairOpen(f + 47 * HOUR) && !fairOpen(f - HOUR) && !fairOpen(f + 49 * HOUR));
+});
+
+test('soil: the same family twice wears it, a change rests it, beans feed it', () => {
+  assert.equal(soilAfter(1, 'root', 'root'), 0.85);
+  assert.equal(soilAfter(1, 'root', 'grain'), 1.05);
+  assert.equal(soilAfter(0.6, 'root', 'legume'), 0.85);
+  assert.equal(soilAfter(0.5, 'root', 'root'), 0.5);
+  const s = calm(T0);
+  s.plots[0] = Object.assign(s.plots[0], { crop: 'sparkbeet', growth: 6, soil: 0.6 });
+  assert.equal(yieldOf(s, 0), 2); // 3 x 0.6
+  s.plots[1] = Object.assign(s.plots[1], { crop: 'saltbush', growth: 0 });
+  assert.equal(yieldOf(s, 0), Math.round(3 * 0.6 * 1.25)); // a herb next door
+  assert.deepEqual(neighbours(0).sort(), [1, 3]);
+  assert.deepEqual(neighbours(4).sort(), [1, 3, 5]);
+});
+
+test('harvesting moves the soil and replanting keeps it', () => {
+  const s = calm(T0);
+  plant(s, T0, 0, 'sparkbeet');
+  simulate(s, T0 + 6 * HOUR);
+  harvest(s, T0 + 6 * HOUR, 0);
+  assert.equal(s.plots[0].last, 'root');
+  assert.equal(s.plots[0].soil, 1.05);
+  plant(s, T0 + 6 * HOUR, 0, 'sparkbeet');
+  assert.equal(s.plots[0].soil, 1.05);
+});
+
+test('dust storms halve growth, and storm cover pays for each storm', () => {
+  const s = newState(T0); // storms on
+  s.cash = 100;
+  plant(s, T0, 0, 'lantern');
+  insure(s, T0, false);
+  assert.equal(s.cash, 100 - INSURE_PREMIUM);
+  const end = T0 + 48 * HOUR;
+  const r = simulate(s, end);
+  assert.ok(s.plots[0].growth <= 48 + 1e-9);
+  assert.equal(s.plots[0].growth, 48 - 3 * r.storms * (r.storms ? 1 : 0)); // 6 h storms at half speed
+  assert.equal(s.cash, 100 - INSURE_PREMIUM + r.paid);
+});
+
+test('the stall pays a flat 80%, and the market price drops the more you sell in a week', () => {
+  const s = calm(T0);
+  s.crate.wheat = 40;
+  assert.equal(quote(s, T0, 'wheat', 10, 'stall'), Math.round(2 * 0.8 * 10));
+  const first = marketPrice(s, T0, 'wheat');
+  const got = sell(s, T0, 'wheat', 20, 'market');
+  assert.ok(marketPrice(s, T0, 'wheat') < first * 0.55);
+  assert.ok(got < first * 20);
+  assert.equal(s.crate.wheat, 20);
+  assert.equal(s.cash, 150 + got);
+  // A new week, a fresh market.
+  assert.ok(Math.abs(marketPrice(s, T0 + WEEK, 'wheat') - 2 * demand(T0 + WEEK, 'wheat')) < 1e-9);
+  assert.ok(demand(T0, 'wheat') >= 0.35 && demand(T0, 'wheat') <= 2.3);
+});
+
+test('one tap sells the whole crate at the stall', () => {
+  const s = calm(T0);
+  s.crate = { sparkbeet: 5, egg: 2 };
+  const got = sellAllAtStall(s, T0);
+  assert.equal(got, Math.round(3 * 0.8 * 5) + Math.round(3 * 0.8 * 2));
+  assert.equal(s.crate.sparkbeet, 0);
+});
+
+test('seeds cost money, and odd crops are only in the shop in their season', () => {
+  const s = calm(T0);
+  assert.ok(buySeeds(s, T0, 'wheat', 2));
+  assert.equal(s.seeds.wheat, 6);
+  const odd = ['sherbetpea', 'miragemelon', 'embercorn', 'frostradish'];
+  assert.equal(odd.filter((id) => inShop(id, T0)).length, 1);
+  s.cash = 0;
+  assert.equal(buySeeds(s, T0, 'wheat', 1), false);
+});
+
+test('the kitchen turns wheat into flour and flour and an egg into bread', () => {
+  const s = calm(T0);
+  s.crate = { wheat: 3, egg: 1 };
+  assert.ok(cook(s, T0, 'flour'));
+  assert.ok(cook(s, T0, 'bread'));
+  assert.equal(s.crate.bread, 1);
+  assert.equal(cook(s, T0, 'bread'), false);
+  assert.ok(good('bread').price > 3 * good('wheat').price + good('egg').price);
+});
+
+test('chooks lay while Mabel runs, and stop when she runs dry', () => {
+  const s = calm(T0);
+  s.cash = 100;
+  assert.ok(buyAnimal(s, T0, 'chooks'));
+  assert.ok(buyAnimal(s, T0, 'chooks'));
+  simulate(s, T0 + 24 * HOUR);
+  assert.equal(s.crate.egg, 4);
+  s.fuel = 0; s.dormantSince = T0 + 24 * HOUR;
+  simulate(s, T0 + 72 * HOUR);
+  assert.equal(s.crate.egg, 4);
+});
+
+test('a glowpear tree takes four powered days before it fruits', () => {
+  const s = calm(T0);
+  refuel(s, T0);
+  buyAnimal(s, T0, 'trees');
+  simulate(s, T0 + 4 * DAY);
+  assert.equal(s.crate.pear || 0, 0);
+  simulate(s, T0 + 5 * DAY);
+  assert.equal(s.crate.pear, 1);
+});
+
+test('contracts pay a fixed price, and a missed one costs a 10% fee', () => {
+  const s = calm(T0);
+  const [o] = offers(T0);
+  assert.ok(acceptContract(s, T0, o));
+  s.crate[o.good] = o.qty;
+  assert.ok(deliver(s, T0, o.id));
+  assert.equal(s.cash, 150 + o.price);
+  const s2 = calm(T0);
+  acceptContract(s2, T0, o);
+  simulate(s2, T0 + 8 * DAY);
+  assert.equal(s2.cash, 150 - Math.round(o.price * 0.1));
+});
+
+test('the tractor on a loan adds a crop per harvest, and interest is 3% a week', () => {
+  const s = calm(T0);
+  assert.ok(buyTractor(s, T0, true));
+  assert.equal(s.econ.loan, 500);
+  simulate(s, T0 + 8 * DAY);
+  assert.equal(s.econ.loan, Math.round(500 * (1 + loanRate(T0)) * 100) / 100);
+  assert.ok(loanRate(T0) > 0.02 && loanRate(T0) < 0.04);
+  s.plots[0] = Object.assign(s.plots[0], { crop: 'sparkbeet', growth: 6 });
+  assert.equal(yieldOf(s, 0), 4);
+  s.cash = 1000;
+  repay(s, T0 + 8 * DAY, 1000);
+  assert.equal(s.econ.loan, 0);
+});
+
+test('a picker harvests and replants while you are away, and leaves if the wage cannot be paid', () => {
+  const s = calm(T0);
+  refuel(s, T0);
+  plant(s, T0, 0, 'sparkbeet');
+  assert.ok(hire(s, T0, 'picker', true));
+  simulate(s, T0 + 13 * HOUR);
+  assert.ok(s.crate.sparkbeet >= (pestFamily(T0) === 'root' ? 4 : 6));
+  assert.equal(s.plots[0].crop, 'sparkbeet');
+  s.cash = 0;
+  const r = simulate(s, T0 + 9 * DAY);
+  assert.equal(s.econ.hands.picker, false);
+  assert.ok(r.notes.length);
+  assert.equal(s.cash, 0);
+});
+
+test('the fair weighs your heaviest pumpkin against the other growers', () => {
+  const s = calm(T0);
+  const f = nextFair(T0) + HOUR;
+  s.econ.pumpkins = [900];
+  const r = enterFair(s, f);
+  assert.equal(r.place, 0);
+  assert.equal(s.cash, 150 + 150);
+  assert.equal(s.econ.ribbons.length, 1);
+  assert.equal(enterFair(s, f), null); // one entry per fair
+  assert.equal(rivals(f).length, 3);
+});
+
+test('a prize pumpkin grows for a week and gets a weight', () => {
+  const s = calm(T0);
+  refuel(s, T0);
+  s.seeds.prize = 1;
+  plant(s, T0, 0, 'prize');
+  water(s, T0, 0);
+  simulate(s, T0 + 7 * DAY);
+  const got = harvest(s, T0 + 7 * DAY, 0);
+  assert.ok(got.kg > 100 && got.kg < 400);
+  assert.equal(s.econ.pumpkins.length, 1);
+});
+
+test('Blake buys what the restaurant wants this week at a quarter over', () => {
+  const s = calm(T0);
+  const [id] = miseWants(T0);
+  s.crate[id] = 20;
+  const got = supplyMise(s, T0, id, 20);
+  assert.equal(got, Math.round(good(id).price * 1.25 * 10));
+  assert.equal(s.crate[id], 10);
+});
+
+test('XP is mostly study: farm milestones add at most a tenth on top', () => {
+  const s = calm(T0);
+  s.econ.farmXP = 500;
+  assert.equal(totalXP(s), 0);
+  answer(s, T0, 'x', true);
+  answer(s, T0, 'x', true);
+  assert.equal(totalXP(s), 20 + 2);
+  const p = profile(s, T0);
+  assert.equal(p.xp, 22);
+  assert.equal(p.code.length, 6);
+  assert.notEqual(profile(Object.assign(s, {}), T0).code, (() => { s.study.right += 1; return profile(s, T0).code; })());
+  assert.equal(typeof netWorth(s), 'number');
+});
+
+test('saves from before the economy load with cash and soil', () => {
+  const old = calm(T0);
+  delete old.cash; delete old.econ;
+  old.plots.forEach((p) => { delete p.soil; delete p.last; });
+  const back = parseSave(serialise(old));
+  assert.equal(back.cash, 150);
+  assert.equal(back.plots[0].soil, 1);
+  assert.equal(back.econ.week, weekIndex(T0));
+});
+
+
+test('field tiles: six to start, more to buy, and they grow like the beds', () => {
+  const s = calm(T0);
+  refuel(s, T0);
+  assert.equal(s.fields.length, 36);
+  assert.equal(s.fields.filter((f) => f.owned).length, START_TILES);
+  assert.equal(plant(s, T0, 10, 'wheat', 'fields'), false); // not yours yet
+  assert.ok(buyTile(s, T0, 10));
+  assert.equal(s.cash, 150 - tilePrice(START_TILES));
+  assert.ok(plant(s, T0, 10, 'wheat', 'fields'));
+  simulate(s, T0 + 24 * HOUR);
+  const got = harvest(s, T0 + 24 * HOUR, 10, 'fields');
+  assert.ok(got.amount >= 4);
+  assert.equal(s.fields[10].last, 'grain');
+  assert.deepEqual(neighbours(0, 'fields').sort((a, b) => a - b), [1, 6]);
+  assert.deepEqual(neighbours(14, 'fields').sort((a, b) => a - b), [8, 13, 15, 20]);
+});
+
+test('planting one crop everywhere floods the market for it', () => {
+  const s = calm(T0);
+  for (let i = 0; i < 6; i++) { s.plots[i].crop = 'wheat'; s.fields[i].crop = 'wheat'; }
+  assert.equal(plantedShare(s, 'wheat'), 1);
+  assert.ok(Math.abs(glut(s, 'wheat') - 0.55) < 1e-9);
+  s.crate.wheat = 10;
+  assert.ok(quote(s, T0, 'wheat', 10, 'stall') < 2 * 0.8 * 10);
+  // A mix of four crops: nothing is over a quarter, so no glut.
+  const mix = ['wheat', 'saltbush', 'rattlebean', 'duskspud'];
+  for (let i = 0; i < 6; i++) { s.plots[i].crop = mix[i % 4]; s.fields[i].crop = mix[(i + 2) % 4]; }
+  assert.ok(mix.every((id) => glut(s, id) === 1));
+});
+
+test('a pest each week hits one family, so a one-crop farm takes the whole hit', () => {
+  const s = calm(T0);
+  const fam = pestFamily(T0);
+  const id = { root: 'sparkbeet', tuber: 'duskspud', gourd: 'lantern', herb: 'saltbush', grain: 'wheat', legume: 'rattlebean' }[fam];
+  s.plots[0] = Object.assign(s.plots[0], { crop: id, growth: 1e6 });
+  assert.equal(yieldOf(s, 0, 'plots', T0), Math.max(1, Math.round(CROPS[id].yield * 0.7)));
+  assert.equal(yieldOf(s, 0), CROPS[id].yield);
+});
+
+test('the Gazette tip lifts a price this week and gluts it the next', () => {
+  const tip = tipFor(T0);
+  const next = T0 + WEEK;
+  const g = gazette(next);
+  assert.equal(g.glut, tip);
+  assert.ok(cashRate(T0) >= 2.85 && cashRate(T0) <= 4.85);
+  assert.ok(budgetFor(T0).head.length > 0);
+  // Over many weeks, a tipped crop averages more in its week than in the glut week after.
+  let up = 0, down = 0;
+  for (let w = 0; w < 60; w++) { const t = T0 + w * WEEK; const id = tipFor(t); up += demand(t, id); down += demand(t + WEEK, id); }
+  assert.ok(up > down * 1.5);
+});
+
+test('the books: a tractor is cash out but not a cost, and interest is a cost with no cash', () => {
+  const s = calm(T0);
+  s.crate.wheat = 10;
+  const got = sell(s, T0, 'wheat', 10, 'stall');
+  buySeeds(s, T0, 'saltbush', 2);
+  s.cash = 1000;
+  buyTractor(s, T0, false);
+  const B = books(s, T0);
+  assert.equal(B.revenue, got);
+  assert.equal(B.expenses, seedCost(2));
+  assert.equal(B.profit, got - seedCost(2));
+  assert.equal(B.net, got - seedCost(2) - 500);
+  const s2 = calm(T0);
+  buyTractor(s2, T0, true);
+  simulate(s2, T0 + 8 * DAY);
+  const W = books(s2, T0 + 8 * DAY);
+  assert.ok(W.costs.interest > 0);
+  assert.equal(W.cashOut, 0);
+  const bal = balance(s2);
+  assert.equal(bal.equity, Math.round(bal.assets - bal.loan));
+  assert.equal(cashDays(s, T0).length, 7);
+  function seedCost(n) { return n * Math.max(1, Math.round(2 * 0.8 * budgetFor(T0).seeds)); }
+});
+
+test('the shed computer: rules are checked like code, then run over the fields', () => {
+  const s = calm(T0);
+  refuel(s, T0);
+  assert.match(checkRule({ when: 'empty', then: 'harvest' }), /isRipe/);
+  assert.match(checkRule({ when: 'ripe', then: 'plant', crop: 'wheat' }), /empty/);
+  assert.equal(checkRule({ when: 'empty', then: 'plant', crop: 'wheat' }), null);
+  assert.match(ruleCode({ when: 'empty', then: 'plant', crop: 'wheat' }), /plant\(tile, 'Dust Wheat'\)/);
+  assert.ok(addRule(s, { when: 'empty', then: 'plant', crop: 'saltbush' }));
+  assert.ok(addRule(s, { when: 'ripe', then: 'harvest' }));
+  assert.equal(addRule(s, { when: 'ripe', then: 'water' }), false);
+  s.seeds.saltbush = 20;
+  const d = runRules(s, T0);
+  assert.equal(d.plant, 6);
+  const d2 = runRules(s, T0 + 4 * HOUR);
+  assert.equal(d2.harvest, 6);
+  assert.equal(d2.plant, 0); // the harvest rule runs after the plant rule
+  assert.equal(runRules(s, T0 + 4 * HOUR).plant, 6);
+});
+
+test('the weekly challenge changes each Monday and pays once', () => {
+  let found = null;
+  for (let w = 0; w < 14 && !found; w++) { const t = T0 + w * WEEK; if (challengeFor(t).type === 'query') found = t; }
+  const s = calm(found);
+  s.crate.wheat = 5;
+  const got = sell(s, found, 'wheat', 5, 'stall');
+  const C = challengeFor(found);
+  const v = runQuery(s, found, C.want);
+  if (C.want.kind === 'sales') assert.equal(v, C.want.agg === 'count' ? 1 : got);
+  assert.equal(tryChallenge(s, found, { agg: C.want.agg === 'sum' ? 'count' : 'sum', kind: C.want.kind }), false);
+  const before = s.econ.farmXP;
+  assert.ok(tryChallenge(s, found, C.want));
+  assert.equal(s.econ.farmXP, before + 20);
+  assert.equal(tryChallenge(s, found, C.want), false);
+  assert.ok(challengeDone(s, found));
+  assert.equal(challengeDone(s, found + WEEK), false);
+  assert.notDeepEqual(challengeFor(found), challengeFor(found + WEEK));
 });
 
 console.log(`\n${passed} tests passed`);

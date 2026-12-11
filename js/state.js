@@ -1,6 +1,7 @@
 // Save data, the real-time simulation and player actions.
 // Pure logic: no DOM here, so it can be tested in Node.
 import { CROPS } from './crops.js';
+import { spellKind } from './weather.js';
 
 export const HOUR = 3600 * 1000;
 export const DAY = 24 * HOUR;
@@ -23,6 +24,99 @@ export const FOCUS_DAY_MAX_MIN = 120; // focus time beyond two hours a day still
 const KEY = 'glowstead-save-v1';
 
 // The game's clock. devOffset is only ever changed by the time-travel tool.
+// ---- The farm economy (v1.1). Weeks and seasons are the same for everyone, so a class shares them. ----
+export const WEEK = 7 * DAY;
+export const EPOCH = Date.UTC(2026, 0, 4, 13); // Monday 5 January 2026, midnight in Sydney
+export const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
+export const START_CASH = 150;
+export const STORM_RATE = 0.5; // a dust storm halves growth while it blows
+export const INSURE_PREMIUM = 40; // a week of storm cover
+export const INSURE_PAYOUT = 15; // paid for each 6-hour storm while crops are growing
+export const LOAN_RATE = 0.03; // the tractor loan's usual rate per week (the real one follows the Gazette's cash rate)
+// The fields: a top-down map of tiles for planning, beside the six garden beds the cameras watch.
+export const FIELD_COLS = 6;
+export const FIELD_ROWS = 6;
+export const START_TILES = 6;
+export function tilePrice(owned) {
+  return 30 + 5 * Math.max(0, owned - START_TILES);
+}
+// The cash rate the Gazette reports, in % a year. It moves once every four weeks, the same for everyone.
+export function cashRate(t) {
+  const m = Math.floor(weekIndex(t) / 4);
+  return 2.85 + 0.25 * Math.floor(hashN(m * 7 + 3) * 8);
+}
+// The co-op's loan rate per week, softened for the farm: (cash rate + 2) / 2, as a percent a week.
+export function loanRate(t) {
+  return Math.round((cashRate(t) + 2) / 2 * 10) / 1000;
+}
+// Each week a pest goes after one family of crops; harvests of that family lose 30%.
+// A farm with a mix of crops barely notices. A farm of one crop does.
+const FAMILIES = ['root', 'tuber', 'gourd', 'herb', 'grain', 'legume'];
+export const PESTS = { root: 'Beet weevils', tuber: 'Spud moths', gourd: 'Pumpkin beetles', herb: 'Basil aphids', grain: 'Wheat rust', legume: 'Bean flies' };
+export function pestFamily(t) {
+  return FAMILIES[Math.floor(hashN(weekIndex(t) * 13 + 5) * FAMILIES.length)];
+}
+export const TRACTOR_PRICE = 500;
+export const HANDS = {
+  picker: { name: 'Picker', wage: 30, blurb: 'Picks ripe beds and replants them while you are away.' },
+  runner: { name: 'Market runner', wage: 20, blurb: 'Sells your crate at the market, but only in a good week for that crop.' },
+};
+export const ANIMALS = {
+  chooks: { name: 'Chooks', one: 'chook', price: 50, max: 6, good: 'egg', everyH: 12 },
+  goats: { name: 'Goats', one: 'goat', price: 120, max: 2, good: 'milk', everyH: 24 },
+  trees: { name: 'Glowpear trees', one: 'tree', price: 90, max: 3, good: 'pear', everyH: 24, growH: 96 },
+};
+
+export function weekIndex(t) {
+  return Math.floor((t - EPOCH) / WEEK);
+}
+export function weekStart(week) {
+  return EPOCH + week * WEEK;
+}
+export function seasonOf(t) {
+  return ((Math.floor(weekIndex(t) / 2) % 4) + 4) % 4;
+}
+// The county fair: Saturday and Sunday of the second week of every season.
+export function fairOpen(t) {
+  const w = weekIndex(t);
+  if (((w % 2) + 2) % 2 !== 1) return false;
+  const into = (t - weekStart(w)) / DAY;
+  return into >= 5 && into < 7;
+}
+export function nextFair(t) {
+  let w = weekIndex(t);
+  if (((w % 2) + 2) % 2 !== 1 || t >= weekStart(w) + 7 * DAY) w += ((w % 2) + 2) % 2 === 1 ? 2 : 1;
+  return weekStart(w) + 5 * DAY;
+}
+
+// The farm's books: every dollar in or out, with what it was for.
+// kind is one of INCOME, COSTS, or 'capital' (things the farm owns) and 'loan' (borrowing and repaying).
+export const INCOME = { sales: 'Sales', contract: 'Contracts', prize: 'Fair prizes', insurance: 'Storm cover payouts' };
+export const COSTS = { seeds: 'Seed', wages: 'Wages', premium: 'Storm cover', interest: 'Loan interest', fees: 'Contract fees' };
+export function book(s, t, amount, kind, what, noncash) {
+  if (!s.econ) return;
+  const L = s.econ.ledger || (s.econ.ledger = []);
+  L.push({ t, a: Math.round(amount * 100) / 100, k: kind, w: what, n: noncash ? 1 : 0 });
+  if (L.length > 400) L.splice(0, L.length - 400);
+}
+
+export function emptyEcon(t) {
+  return {
+    week: weekIndex(t),
+    sold: { week: weekIndex(t), n: {} },
+    contracts: [],
+    insured: -1, renew: false, paidSpell: -1,
+    loan: 0, tractor: false,
+    hands: { picker: false, runner: false },
+    animals: { chooks: 0, goats: 0, trees: [] },
+    prog: { chooks: 0, goats: 0, trees: 0 },
+    pumpkins: [], ribbons: [], fairs: {},
+    mise: { week: weekIndex(t), n: {} },
+    earned: 0, farmXP: 0, marks: {}, ledger: [],
+    notes: [],
+  };
+}
+
 export function now(s) {
   return Date.now() + (s ? s.devOffset || 0 : 0);
 }
@@ -36,12 +130,16 @@ export function newState(t) {
     fuel: START_FUEL_H,
     dormantSince: null,
     plots: Array.from({ length: PLOT_COUNT }, () => emptyPlot()),
-    seeds: { sparkbeet: 6, duskspud: 4, lantern: 2 },
+    fields: newFields(),
+    seeds: { sparkbeet: 6, duskspud: 4, lantern: 2, saltbush: 4, wheat: 4, rattlebean: 2 },
     crate: {},
     harvests: 0,
     devOffset: 0,
     seen: {},
     study: emptyStudy(),
+    cash: START_CASH,
+    econ: emptyEcon(t),
+    hazards: true,
   };
 }
 
@@ -57,8 +155,16 @@ export function dayKey(t) {
 
 // traits and size are room for later stages: seed splicing (bigger, faster, brighter)
 // and size tiers, where a giant plant takes up more than one bed. Stage 1 leaves them empty.
-function emptyPlot() {
-  return { crop: null, growth: 0, wetUntil: 0, traits: {}, size: 1 };
+function newFields() {
+  return Array.from({ length: FIELD_COLS * FIELD_ROWS }, (_, i) => Object.assign(emptyPlot(), { owned: i < START_TILES }));
+}
+export function list(s, where) {
+  return where === 'fields' ? s.fields : s.plots;
+}
+
+// soil runs from 0.5 (worn out) to 1.3 (rich); last is the crop family it grew last.
+function emptyPlot(old) {
+  return { crop: null, growth: 0, wetUntil: 0, wetH: 0, traits: {}, size: 1, soil: old ? old.soil : 1, last: old ? old.last : null, lastCrop: old ? old.lastCrop : null, owned: old ? old.owned : true };
 }
 
 export function isRipe(p) {
@@ -70,25 +176,72 @@ export function isDormant(s) {
 }
 
 // Bring the farm up to time t. Growth only happens while the reactor has fuel.
+// The time is taken in pieces at each 6-hour weather spell, so dust storms slow growth,
+// a picker can harvest and replant, and the animals and trees produce while she runs.
 // Returns what happened, for the "while you were away" card.
 export function simulate(s, t) {
   const from = s.lastSim;
-  const result = { ripened: [], ranDryAt: null, hours: 0 };
+  const result = { ripened: [], ranDryAt: null, hours: 0, picked: {}, made: {}, storms: 0, paid: 0, notes: [] };
   if (!(t > from)) return result;
+  if (!s.econ) s.econ = emptyEcon(from);
+  const E = s.econ;
   const dtH = (t - from) / HOUR;
   const activeH = Math.min(dtH, Math.max(0, s.fuel));
   const activeEnd = from + activeH * HOUR;
   result.hours = dtH;
 
-  for (const p of s.plots) {
-    if (!p.crop) continue;
-    const grow = CROPS[p.crop].growH;
-    if (p.growth >= grow) continue;
-    const wetEnd = Math.min(activeEnd, p.wetUntil || 0);
-    const wetH = Math.max(0, (wetEnd - from) / HOUR);
-    const before = p.growth;
-    p.growth = Math.min(grow, p.growth + activeH + WATER_BONUS * wetH);
-    if (before < grow && p.growth >= grow) result.ripened.push(p.crop);
+  let a = from;
+  while (a < activeEnd - 1e-6) {
+    const spell = Math.floor(a / (6 * HOUR));
+    const b = Math.min(activeEnd, (spell + 1) * 6 * HOUR);
+    const h = (b - a) / HOUR;
+    const storm = s.hazards !== false && spellKind(spell) === 'storm';
+    const rate = storm ? STORM_RATE : 1;
+    let growing = false;
+    for (const where of ['plots', 'fields']) list(s, where).forEach((p, i, arr) => {
+      if (!p.crop) return;
+      const grow = CROPS[p.crop].growH;
+      if (p.growth >= grow) return;
+      growing = true;
+      const wetH = Math.max(0, (Math.min(b, p.wetUntil || 0) - a) / HOUR);
+      const before = p.growth;
+      p.growth = Math.min(grow, p.growth + rate * (h + WATER_BONUS * wetH));
+      p.wetH = (p.wetH || 0) + wetH;
+      if (before < grow && p.growth >= grow) {
+        result.ripened.push(p.crop);
+        if (E.hands.picker) {
+          const crop = p.crop;
+          const got = reap(s, i, b, where);
+          result.picked[crop] = (result.picked[crop] || 0) + got.amount;
+          if ((s.seeds[crop] || 0) > 0) { s.seeds[crop] -= 1; arr[i] = Object.assign(emptyPlot(arr[i]), { crop }); }
+        }
+      }
+    });
+    if (storm) {
+      result.storms += E.paidSpell === spell ? 0 : 1;
+      if (growing && E.insured === weekIndex(a) && E.paidSpell !== spell) {
+        s.cash += INSURE_PAYOUT; result.paid += INSURE_PAYOUT;
+        book(s, b, INSURE_PAYOUT, 'insurance', 'Storm cover payout');
+      }
+      E.paidSpell = spell;
+    }
+    // Animals and trees work while Mabel runs.
+    for (const [k, A] of Object.entries(ANIMALS)) {
+      let n = k === 'trees' ? 0 : E.animals[k];
+      if (k === 'trees') {
+        E.animals.trees = E.animals.trees.map((age) => age + h);
+        n = E.animals.trees.filter((age) => age >= A.growH).length;
+      }
+      if (!n) continue;
+      E.prog[k] = (E.prog[k] || 0) + (n * h) / A.everyH;
+      const whole = Math.floor(E.prog[k] + 1e-9);
+      if (whole > 0) {
+        E.prog[k] -= whole;
+        s.crate[A.good] = (s.crate[A.good] || 0) + whole;
+        result.made[A.good] = (result.made[A.good] || 0) + whole;
+      }
+    }
+    a = b;
   }
 
   s.fuel = Math.max(0, s.fuel - activeH);
@@ -99,8 +252,44 @@ export function simulate(s, t) {
       result.ranDryAt = activeEnd;
     }
   }
+  weekly(s, t, result);
   s.lastSim = t;
   return result;
+}
+
+// Money that moves once a week: wages, the insurance premium, loan interest and
+// contracts left undelivered. Nothing can take cash below zero: a hand who can't be paid
+// leaves on good terms, and cover that can't be paid lapses.
+function weekly(s, t, result) {
+  const E = s.econ;
+  const w = weekIndex(t);
+  while (E.week < w) {
+    E.week += 1;
+    for (const [k, H] of Object.entries(HANDS)) {
+      if (!E.hands[k]) continue;
+      if (s.cash >= H.wage) { s.cash -= H.wage; book(s, weekStart(E.week), -H.wage, 'wages', `${H.name}'s wage`); }
+      else { E.hands[k] = false; result.notes.push(`Your ${H.name.toLowerCase()} moved on, as there wasn't enough cash for the week's wage.`); }
+    }
+    if (E.renew) {
+      if (s.cash >= INSURE_PREMIUM) { s.cash -= INSURE_PREMIUM; E.insured = E.week; book(s, weekStart(E.week), -INSURE_PREMIUM, 'premium', 'Storm cover'); }
+      else { E.renew = false; result.notes.push('Storm cover lapsed, as there wasn\'t enough cash for the premium.'); }
+    }
+    if (E.loan > 0) {
+      const before = E.loan;
+      E.loan = Math.round(E.loan * (1 + loanRate(weekStart(E.week - 1))) * 100) / 100;
+      book(s, weekStart(E.week), -(E.loan - before), 'interest', 'Interest added to the loan', true);
+    }
+    for (const c of E.contracts) {
+      if (c.done || c.week >= E.week) continue;
+      c.done = 'missed';
+      const fee = Math.min(s.cash, Math.round(c.price * 0.1));
+      s.cash -= fee;
+      if (fee) book(s, weekStart(E.week), -fee, 'fees', 'Missed contract fee');
+      result.notes.push(`A contract for ${c.qty} ${CROPS[c.good] ? CROPS[c.good].name : c.good} ran out. The fee was $${fee}.`);
+    }
+    E.contracts = E.contracts.filter((c) => !c.done || c.week >= E.week - 1);
+  }
+  E.notes = result.notes.length ? result.notes.slice(-6) : E.notes || [];
 }
 
 // Hours of real time until a plot is ripe, assuming the reactor keeps running.
@@ -197,33 +386,104 @@ export function refuel(s, t) {
   return { wasDormant };
 }
 
-export function plant(s, t, i, cropId) {
+export function plant(s, t, i, cropId, where = 'plots') {
   simulate(s, t);
-  const p = s.plots[i];
-  if (!p || p.crop || !CROPS[cropId] || (s.seeds[cropId] || 0) <= 0) return false;
+  const arr = list(s, where);
+  const p = arr[i];
+  if (!p || p.crop || p.owned === false || !CROPS[cropId] || (s.seeds[cropId] || 0) <= 0) return false;
   s.seeds[cropId] -= 1;
-  s.plots[i] = { crop: cropId, growth: 0, wetUntil: 0, traits: {}, size: 1 };
+  arr[i] = Object.assign(emptyPlot(p), { crop: cropId });
   return true;
 }
 
-export function water(s, t, i) {
+export function water(s, t, i, where = 'plots') {
   simulate(s, t);
-  const p = s.plots[i];
+  const p = list(s, where)[i];
   if (!p || !p.crop || isRipe(p)) return false;
   p.wetUntil = t + WATER_H * HOUR;
   return true;
 }
 
-export function harvest(s, t, i) {
+export function harvest(s, t, i, where = 'plots') {
   simulate(s, t);
-  const p = s.plots[i];
+  const p = list(s, where)[i];
   if (!p || !isRipe(p)) return null;
+  return reap(s, i, t, where);
+}
+
+export function buyTile(s, t, i) {
+  simulate(s, t);
+  const p = s.fields[i];
+  const owned = s.fields.filter((f) => f.owned).length;
+  if (!p || p.owned || s.cash < tilePrice(owned)) return false;
+  s.cash -= tilePrice(owned);
+  book(s, t, -tilePrice(owned), 'capital', 'A tile of land');
+  p.owned = true;
+  return true;
+}
+
+// Beds beside bed i (the six beds are two rows of three; the fields are six rows of six).
+export function neighbours(i, where = 'plots') {
+  const cols = where === 'fields' ? FIELD_COLS : 3, rows = where === 'fields' ? FIELD_ROWS : 2;
+  const col = i % cols, row = Math.floor(i / cols), out = [];
+  if (col > 0) out.push(i - 1);
+  if (col < cols - 1) out.push(i + 1);
+  if (row > 0) out.push(i - cols);
+  if (row < rows - 1) out.push(i + cols);
+  return out;
+}
+
+// What a harvest of bed i would bring: soil, rotation, a herb next door and the tractor.
+export function yieldOf(s, i, where = 'plots', t) {
+  const arr = list(s, where);
+  const p = arr[i];
   const c = CROPS[p.crop];
-  s.crate[p.crop] = (s.crate[p.crop] || 0) + c.yield;
+  const herb = neighbours(i, where).some((j) => arr[j] && arr[j].crop && CROPS[arr[j].crop].family === 'herb');
+  const pest = t != null && pestFamily(t) === c.family ? 0.7 : 1;
+  const tractor = s.econ && s.econ.tractor ? 1 : 0;
+  if (c.prize) return 1;
+  return Math.max(1, Math.round(c.yield * (p.soil || 1) * (herb ? 1.25 : 1) * pest)) + tractor;
+}
+
+// Soil after a crop of this family: the same family twice wears it, a change rests it,
+// and beans feed it.
+export function soilAfter(soil, last, family) {
+  let v = soil || 1;
+  if (family === 'legume') v += 0.25;
+  else if (last && last === family) v -= 0.15;
+  else v += 0.05;
+  return Math.max(0.5, Math.min(1.3, Math.round(v * 100) / 100));
+}
+export function soilWord(soil) {
+  const v = soil == null ? 1 : soil;
+  return v >= 1.15 ? 'rich' : v >= 0.95 ? 'good' : v >= 0.75 ? 'tired' : 'worn out';
+}
+
+function hashN(n) {
+  let x = n | 0;
+  x = Math.imul(x ^ (x >>> 16), 0x85ebca6b); x = Math.imul(x ^ (x >>> 13), 0xc2b2ae35); x ^= x >>> 16;
+  return (x >>> 0) / 4294967296;
+}
+
+function reap(s, i, t, where = 'plots') {
+  const arr = list(s, where);
+  const p = arr[i];
+  const c = CROPS[p.crop];
+  const amount = yieldOf(s, i, where, t);
+  const got = { crop: p.crop, amount, seeds: c.seedsBack };
+  if (c.prize) {
+    // A prize pumpkin's weight: good soil and a well-watered week make a heavy one.
+    const wet = Math.min(1, (p.wetH || 0) / c.growH);
+    const kg = Math.round((120 + 200 * ((p.soil || 1) / 1.3) * (0.55 + 0.45 * wet)) * (0.88 + 0.24 * hashN(Math.floor(t / 60000) + i)));
+    if (s.econ) s.econ.pumpkins.push(kg);
+    got.kg = kg;
+  } else {
+    s.crate[p.crop] = (s.crate[p.crop] || 0) + amount;
+  }
   s.seeds[p.crop] = (s.seeds[p.crop] || 0) + c.seedsBack;
   s.harvests += 1;
-  const got = { crop: p.crop, amount: c.yield, seeds: c.seedsBack };
-  s.plots[i] = emptyPlot();
+  const soil = soilAfter(p.soil, p.last, c.family);
+  arr[i] = emptyPlot({ soil, last: c.family, lastCrop: p.crop, owned: true });
   return got;
 }
 
@@ -244,9 +504,18 @@ export function parseSave(text) {
   merged.crate = Object.assign({}, s.crate || {});
   merged.seen = Object.assign({}, s.seen || {});
   merged.study = Object.assign(emptyStudy(), s.study || {});
+  const e = emptyEcon(merged.lastSim || merged.created);
+  merged.econ = Object.assign(e, s.econ || {});
+  if (!Array.isArray(merged.econ.ledger)) merged.econ.ledger = [];
+  for (const k of ['hands', 'animals', 'prog', 'mise', 'sold', 'marks', 'fairs']) merged.econ[k] = Object.assign(e[k], (s.econ || {})[k] || {});
+  if (typeof merged.cash !== 'number') merged.cash = START_CASH;
+  if (merged.hazards == null) merged.hazards = true;
   while (merged.plots.length < PLOT_COUNT) merged.plots.push(emptyPlot());
   // Older saves have no traits or size on their plots.
   merged.plots = merged.plots.map((p) => Object.assign(emptyPlot(), p));
+  merged.fields = Array.isArray(s.fields) && s.fields.length === FIELD_COLS * FIELD_ROWS
+    ? s.fields.map((p) => Object.assign(emptyPlot(), p)) : newFields();
+  for (const id of ['saltbush', 'wheat', 'rattlebean']) if (merged.seeds[id] == null) merged.seeds[id] = newState(0).seeds[id];
   return merged;
 }
 

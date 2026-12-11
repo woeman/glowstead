@@ -5,7 +5,16 @@ import {
   isRipe, isDormant, hoursLeft, loadLocal, saveLocal, clearLocal, serialise, parseSave,
   formatDuration, answer, startFocus, finishFocus, focusLeftMin, studyDays,
   FUEL_RIGHT_H, FUEL_TRY_H, XP_RIGHT, FOCUS_FUEL_PER_MIN,
+  SEASONS, seasonOf, weekIndex, fairOpen, nextFair, HANDS, ANIMALS, INSURE_PREMIUM, INSURE_PAYOUT, TRACTOR_PRICE,
+  soilWord, neighbours, yieldOf, list, buyTile, tilePrice, loanRate, INCOME, COSTS,
 } from './state.js';
+import {
+  good, sell, quote, demand, sellAllAtStall, stallValue, runnerSells, seedPrice, inShop, buySeeds, RECIPES, canCook, cook,
+  animalCount, buyAnimal, offers, acceptContract, deliver, insure, buyTractor, repay, hire, PRIZES, rivals, enterFair,
+  miseWants, miseRoom, supplyMise, MISE_PREMIUM, netWorth, totalXP, profile, gazette, glut, plantedShare,
+  books, cashDays, balance, WHENS, THENS, MAX_RULES, ruleCode, checkRule, addRule, runRules,
+  challengeFor, challengeDone, tryChallenge, querySQL, runQuery, QUERY_AGGS, QUERY_KINDS, CHALLENGE_XP,
+} from './economy.js';
 import { loadBank, decks, nextQuestion } from './study.js';
 import { createScene } from './scene3d.js';
 import { randomBulletin } from './gags.js';
@@ -48,6 +57,17 @@ let deferredInstall = null;
 function save() {
   state.lastVisit = now(state);
   saveLocal(store, state);
+  // The study profile, for Margin's profile page to read (same website, same phone). Nothing leaves the phone.
+  try { store.setItem('glowstead-profile', JSON.stringify(profile(state, state.lastVisit))); } catch (e) { /* fine */ }
+}
+
+// Bring the farm up to now. The market runner, if hired, sells in good weeks.
+function tick() {
+  const t = now(state);
+  const r = simulate(state, t);
+  r.runner = runnerSells(state, t);
+  r.rules = runRules(state, t);
+  return r;
 }
 
 // ---------- layout ----------
@@ -207,6 +227,8 @@ function updateHUD() {
   $('actPlant').disabled = empty === 0;
   const thirsty = state.plots.filter((p) => p.crop && !isRipe(p) && !(p.wetUntil > t)).length;
   $('actWater').disabled = thirsty === 0;
+  $('officeCash').textContent = `$${Math.round(state.cash)}`;
+  $('actOffice').setAttribute('aria-label', `Farm office. Cash $${Math.round(state.cash)}`);
   if (!$('dev').hidden) updateDev();
 }
 
@@ -386,21 +408,22 @@ function placeTags() {
   }
 }
 
-function seedButtons(onPick) {
-  const html = CROP_ORDER.map((id) => {
+function seedButtons(onPick, plot) {
+  const have = CROP_ORDER.filter((id) => (state.seeds[id] || 0) > 0);
+  const html = have.map((id) => {
     const c = CROPS[id];
     const n = state.seeds[id] || 0;
     return `<button class="seed" data-crop="${id}" ${n ? '' : 'disabled'}>
       <b>${c.name}</b><span class="count">${n} seed${n === 1 ? '' : 's'}</span>
-      <span class="info">Ready in ${formatDuration(c.growH)}. ${esc(c.blurb)}</span></button>`;
+      <span class="info">Ready in ${formatDuration(c.growH)}.${plot && plot.last && plot.last === c.family && c.family !== 'legume' ? ' <em>Same kind as last time: the soil will tire.</em>' : ''} ${esc(c.blurb)}</span></button>`;
   }).join('');
-  return { html: `<div class="seeds">${html}</div>`, wire: () => document.querySelectorAll('.seed').forEach((b) => { b.onclick = () => onPick(b.dataset.crop); }) };
+  return { html: `<div class="seeds">${html || '<p>No seeds left.</p>'}</div><div class="row"><button class="btn ghost small" id="seedShop">Buy more seeds</button></div>`, wire: () => { document.querySelectorAll('.seed').forEach((b) => { b.onclick = () => onPick(b.dataset.crop); }); $('seedShop').onclick = () => openOffice('shop'); } };
 }
 
 // Re-draws the open sheet. Skips if nothing changed, so buttons stay put.
 let lastSheetKey = '';
 function refreshSheet(force) {
-  if (!sheetFor || sheetFor.kind === 'plantAll' || sheetFor.kind === 'study') return;
+  if (!sheetFor || sheetFor.kind === 'plantAll' || sheetFor.kind === 'study' || sheetFor.kind === 'office') return;
   const t = now(state);
   if (sheetFor.kind === 'reactor') {
     const key = `r${Math.floor(state.fuel * 6)}`;
@@ -412,7 +435,7 @@ function refreshSheet(force) {
       <div class="bar fuelbar"><span style="width:${(state.fuel / FUEL_MAX_H) * 100}%"></span></div>
       <p>${dormant ? '<b>Out of fuel.</b> The farm is dormant: nothing grows, and nothing is lost.' : `<b>${formatDuration(state.fuel)}</b> of fuel left. She'll run dry around ${runsOut.toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'short' })}, ${runsOut.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' })}.`}</p>
       <p class="muted">Study fuels her: every right answer is ${FUEL_RIGHT_H} hours of fuel, and a full tank lasts 8 days.</p>
-      <p class="quip">Runs on knowledge now. Cleaner than the old stuff, and it doesn't glow. Much.</p>
+      <p class="quip">A fusion reactor the size of a water tank, built in a shed. Runs on what you learn. Hums when she's happy.</p>
       <div class="row"><button class="btn" id="sheetRefuel">${dormant ? 'Study to start her up' : 'Study to top her up'}</button></div>`);
     $('sheetRefuel').onclick = openStudy;
     return;
@@ -434,8 +457,8 @@ function refreshSheet(force) {
         refreshSheet(true);
         updateHUD();
       }
-    });
-    showSheet(`<h2>An empty plot</h2><p class="muted">Good soil, for once. What shall we plant?</p>${sb.html}`);
+    }, p);
+    showSheet(`<h2>An empty bed</h2><p class="muted">The soil is <b>${soilWord(p.soil)}</b>${p.lastCrop ? `. It last grew ${esc(CROPS[p.lastCrop].name)}` : ''}. What shall we plant?</p>${sb.html}`);
     sb.wire();
     return;
   }
@@ -455,6 +478,7 @@ function refreshSheet(force) {
     <div class="bar"><span style="width:${pct}%"></span></div>
     <p>${status}</p>
     ${ripe ? '' : `<p class="muted">${wet ? `Watered. Growing 50% faster for another ${formatDuration((p.wetUntil - t) / HOUR)}.` : 'Dry. Water it to grow 50% faster for a day.'}</p>`}
+    <p class="muted">Soil ${soilWord(p.soil)}. ${c.prize ? 'One big pumpkin for the fair.' : `Harvest will be about ${yieldOf(state, i)}.`}${!c.prize && neighbours(i).some((j) => state.plots[j].crop && CROPS[state.plots[j].crop].family === 'herb') ? ' The basil next door is helping.' : ''}</p>
     <p class="quip">${esc(c.blurb)}</p>
     <div class="row">${ripe ? '<button class="btn" id="sheetHarvest">Harvest</button>' : `<button class="btn" id="sheetWater" ${wet ? 'disabled' : ''}>Water</button>`}</div>`);
   if (ripe) $('sheetHarvest').onclick = () => { doHarvestOne(i); };
@@ -671,7 +695,7 @@ function doHarvestOne(i) {
     scene.burst('harvest', i, CROPS[got.crop].glow);
     floatText('plot', i, `+${got.amount} ${CROPS[got.crop].name}`, CROPS[got.crop].glow);
     save();
-    toast(`${got.amount} ${CROPS[got.crop].name} into the crate, plus ${got.seeds} seeds.`);
+    toast(got.kg ? `A ${got.kg} kg prize pumpkin, kept for the fair.` : `${got.amount} ${CROPS[got.crop].name} into the crate, plus ${got.seeds} seeds.`);
     refreshSheet(true);
     updateHUD();
     maybeInstallTip();
@@ -747,6 +771,334 @@ $('actPlant').onclick = () => {
   sb.wire();
 };
 
+// ---------- the farm office: selling, the shop, the kitchen, animals, deals and the fair ----------
+// Every part is a short list of rows with one or two buttons. Nothing here needs typing.
+let officeTab = 'fields';
+let tileSel = -1;
+const money = (n) => `$${Math.round(n).toLocaleString('en-AU')}`;
+function openOffice(tab) {
+  haptic(8);
+  selected = -1;
+  if (tab) officeTab = tab;
+  sheetFor = { kind: 'office' };
+  drawOffice();
+}
+function officeAct(msg, colour) {
+  if (msg === null) msg = '';
+  haptic(12);
+  save();
+  if (msg) toast(msg);
+  if (colour) floatText('reactor', 0, msg.split('.')[0], colour);
+  updateHUD();
+  drawOffice();
+}
+function drawOffice() {
+  const t = now(state);
+  simulate(state, t);
+  const E = state.econ;
+  const tabs = [['fields', 'Fields'], ['sell', 'Market'], ['shop', 'Shop'], ['kitchen', 'Kitchen'], ['animals', 'Animals'], ['deals', 'Deals'], ['fair', 'Fair'], ['books', 'Books'], ['computer', 'Computer']];
+  const head = `<h2>Farm office</h2>
+    <p class="of-sum"><span>Cash <b>${money(state.cash)}</b></span><span>Worth <b>${money(netWorth(state))}</b></span><span>XP <b>${totalXP(state)}</b></span></p>
+    <p class="muted of-season">${SEASONS[seasonOf(t)]}, week ${((weekIndex(t) % 2) + 2) % 2 + 1} of 2.${fairOpen(t) ? ' <b>The county fair is on.</b>' : ''}</p>
+    <div class="seg of-tabs">${tabs.map(([k, n]) => `<button data-t="${k}" aria-pressed="${officeTab === k}">${n}</button>`).join('')}</div>`;
+  const body = { fields: officeFields, sell: officeSell, shop: officeShop, kitchen: officeKitchen, animals: officeAnimals, deals: officeDeals, fair: officeFair, books: officeBooks, computer: officeComputer }[officeTab](t, E);
+  const keepScroll = $('sheet').scrollTop;
+  showSheet(head + `<div class="of-body">${body.html}</div>`);
+  $('sheet').scrollTop = keepScroll;
+  document.querySelectorAll('.of-tabs button').forEach((b) => { b.onclick = () => { officeTab = b.dataset.t; drawOffice(); }; });
+  document.querySelectorAll('[data-do]').forEach((b) => { b.onclick = () => body.act[b.dataset.do](b.dataset.arg); });
+}
+function row(title, sub, buttons) {
+  return `<div class="of-row"><div class="of-what"><b>${title}</b>${sub ? `<span>${sub}</span>` : ''}</div><div class="of-btns">${buttons}</div></div>`;
+}
+const ob = (act, arg, label, on = true, cls = '') => `<button class="btn small ${cls}" data-do="${act}" data-arg="${esc(arg)}" ${on ? '' : 'disabled'}>${label}</button>`;
+function trend(d) {
+  return d >= 1.15 ? `<i class="up">▲ ${d.toFixed(1)}×</i>` : d <= 0.85 ? `<i class="down">▼ ${d.toFixed(1)}×</i>` : `<i>${d.toFixed(1)}×</i>`;
+}
+
+// The fields: a top-down planning map. Tap a tile, then pick what grows there.
+function officeFields(t) {
+  const F = state.fields;
+  const owned = F.filter((f) => f.owned).length;
+  const tiles = F.map((p, i) => {
+    let cls = 'tile', style = '', label = '';
+    if (!p.owned) cls += ' locked';
+    else if (p.crop) {
+      const c = CROPS[p.crop];
+      const f = Math.min(1, p.growth / c.growH);
+      cls += isRipe(p) ? ' ripe' : '';
+      style = `--c:${c.glow};--f:${Math.round(f * 100)}%`;
+      label = c.name.split(' ').map((w) => w[0]).join('');
+    }
+    if (i === tileSel) cls += ' sel';
+    return `<button class="${cls}" style="${style}" data-do="tile" data-arg="${i}" aria-label="Tile ${i + 1}${p.crop ? `, ${esc(CROPS[p.crop].name)}` : p.owned ? ', empty' : ', for sale'}">${label}</button>`;
+  }).join('');
+  // The mix: what share of the planted ground each crop has, with a warning past a quarter.
+  const planted = {};
+  state.plots.concat(F).forEach((p) => { if (p.crop) planted[p.crop] = (planted[p.crop] || 0) + 1; });
+  const mix = Object.keys(planted).sort((a, b) => planted[b] - planted[a]).map((id) => {
+    const g = glut(state, id);
+    return `<span class="mix${g < 1 ? ' over' : ''}" style="--c:${CROPS[id].glow}">${esc(CROPS[id].name)} ${Math.round(plantedShare(state, id) * 100)}%${g < 1 ? ` · price ×${g.toFixed(2)}` : ''}</span>`;
+  }).join('');
+  let panel = '<p class="muted">Tap a tile to plan it.</p>';
+  const p = F[tileSel];
+  if (p) {
+    if (!p.owned) panel = row('This tile is for sale', 'More ground to plant.', ob('buyTile', tileSel, `Buy ${money(tilePrice(owned))}`, state.cash >= tilePrice(owned)));
+    else if (!p.crop) {
+      const have = CROP_ORDER.filter((id) => (state.seeds[id] || 0) > 0);
+      panel = `<p class="muted">Soil ${soilWord(p.soil)}${p.lastCrop ? `, last grew ${esc(CROPS[p.lastCrop].name)}` : ''}. Plant:</p><div class="chips">${have.map((id) => {
+        const tired = p.last && p.last === CROPS[id].family && CROPS[id].family !== 'legume';
+        return `<button class="chip${tired ? ' tired' : ''}" data-do="plantTile" data-arg="${id}" style="--c:${CROPS[id].glow}">${esc(CROPS[id].name)} <i>${state.seeds[id]}</i></button>`;
+      }).join('') || 'No seeds. Buy some in the Shop.'}</div>`;
+    } else {
+      const c = CROPS[p.crop];
+      const ripe = isRipe(p);
+      const wet = p.wetUntil > t;
+      panel = row(esc(c.name), ripe ? 'Ready to harvest.' : `Ready in ${formatDuration(hoursLeft(p, t))}. Soil ${soilWord(p.soil)}.${wet ? ' Watered.' : ''}`,
+        ripe ? ob('harvestTile', tileSel, 'Harvest') : ob('waterTile', tileSel, 'Water', !wet));
+    }
+  }
+  const ripeN = F.filter(isRipe).length;
+  const dryN = F.filter((q) => q.crop && !isRipe(q) && !(q.wetUntil > t)).length;
+  const emptyN = F.filter((q) => q.owned && !q.crop).length;
+  return {
+    html: `<div class="fieldmap">${tiles}</div>${panel}
+      <div class="row">${ob('harvestAll', '1', `Harvest ${ripeN}`, ripeN > 0)}${ob('waterAll', '1', `Water ${dryN}`, dryN > 0)}${ob('replant', '1', `Replant ${emptyN}`, emptyN > 0, 'ghost')}</div>
+      ${mix ? `<p class="mixes">${mix}</p>` : ''}
+      <p class="muted">A mix pays best. Past a quarter of the ground, a crop floods the market. The same crop twice tires the soil, and each week's pest only hits one kind of crop.</p>`,
+    act: {
+      tile: (i) => { tileSel = +i === tileSel ? -1 : +i; haptic(6); drawOffice(); },
+      buyTile: (i) => { if (buyTile(state, now(state), +i)) officeAct('A new tile of ground.'); },
+      plantTile: (id) => { if (plant(state, now(state), tileSel, id, 'fields')) { persistOnce(); officeAct(`Planted ${CROPS[id].name}.`); } },
+      waterTile: (i) => { if (water(state, now(state), +i, 'fields')) officeAct('Watered.'); },
+      harvestTile: (i) => { const got = harvest(state, now(state), +i, 'fields'); if (got) officeAct(got.kg ? `A ${got.kg} kg prize pumpkin.` : `${got.amount} ${CROPS[got.crop].name} into the crate.`); },
+      harvestAll: () => { const t2 = now(state); let n = 0; F.forEach((q, i) => { const got = harvest(state, t2, i, 'fields'); if (got) n += got.amount; }); officeAct(`Harvested ${n} from the fields.`); },
+      waterAll: () => { const t2 = now(state); let n = 0; F.forEach((q, i) => { if (!(q.wetUntil > t2) && water(state, t2, i, 'fields')) n++; }); officeAct(`Watered ${n} tile${n === 1 ? '' : 's'}.`); },
+      replant: () => { const n = replantEmpty('fields'); officeAct(n ? `Replanted ${n} tile${n === 1 ? '' : 's'} with what grew there last.` : 'No seeds for what grew there last.'); },
+    },
+  };
+}
+
+// Fill empty beds or tiles with whatever grew there last, while the seeds last.
+function replantEmpty(where) {
+  const t = now(state);
+  let n = 0;
+  list(state, where).forEach((p, i) => { if (!p.crop && p.lastCrop && plant(state, t, i, p.lastCrop, where)) n++; });
+  return n;
+}
+
+function officeSell(t) {
+  const G = gazette(t);
+  const paper = `<div class="gz"><b>The Glowstead Gazette</b>
+    <p>Editor's tip: <b>${esc(good(G.tip).name)}</b> is the one to grow. ${G.glut !== G.tip ? `Last week's tip, ${esc(good(G.glut).name)}, is in glut.` : ''}</p>
+    <p>${esc(G.pestName)} are about: ${G.pest} crops lose 30% at harvest this week.</p>
+    <p>${esc(G.budget.head)}. ${esc(G.budget.text)}</p>
+    <p>The cash rate is ${G.cashRate.toFixed(2)}%, so the co-op lends at ${(G.loanRate * 100).toFixed(1)}% a week.</p>
+    <p><i>On the land:</i> ${esc(G.lesson)}</p></div>`;
+  const prices = CROP_ORDER.filter((id) => !CROPS[id].prize).concat(['egg', 'milk', 'pear', 'flour', 'bread', 'cheese', 'soup'])
+    .map((id) => `<span class="pr"><b>${esc(good(id).name)}</b> ${money(good(id).price * demand(t, id) * glut(state, id))} ${trend(demand(t, id))}</span>`).join('');
+  const items = Object.entries(state.crate).filter(([, n]) => n > 0);
+  const wants = miseWants(t);
+  const rows = items.map(([id, n]) => {
+    const g = good(id);
+    const blake = wants.includes(id) && miseRoom(state, t, id) > 0;
+    const bq = Math.min(n, miseRoom(state, t, id));
+    return row(`${esc(g.name)} <span class="of-n">×${n}</span>`, `Market this week ${trend(demand(t, id))}`,
+      ob('stall', id, `Stall ${money(quote(state, t, id, n, 'stall'))}`) + ob('market', id, `Market ${money(quote(state, t, id, n, 'market'))}`)
+      + (blake ? ob('blake', id, `Blake ${money(Math.round(g.price * MISE_PREMIUM * bq))}`, true, 'of-blake') : ''));
+  }).join('');
+  const pk = state.econ.pumpkins.length ? `<p class="muted">${state.econ.pumpkins.length} prize pumpkin${state.econ.pumpkins.length > 1 ? 's' : ''} waiting for the fair (heaviest ${Math.max(...state.econ.pumpkins)} kg).</p>` : '';
+  return {
+    html: `${paper}<h3>Your crate</h3>${items.length ? rows : '<p>The crate is empty. Harvest something first.</p>'}${pk}
+      <h3>Today's prices</h3><div class="prices">${prices}</div>
+      <p class="muted">The stall pays a steady 80%. The market pays this week's price, and it drops the more you sell. Nothing spoils, so you can keep crops for a better week. Blake's restaurant wants ${wants.map((id) => esc(good(id).name)).join(', ')} this week, at a quarter over the usual.</p>`,
+    act: {
+      stall: (id) => { const d = sell(state, now(state), id, state.crate[id], 'stall'); officeAct(`Sold at the stall for ${money(d)}.`); },
+      market: (id) => { const d = sell(state, now(state), id, state.crate[id], 'market'); officeAct(`Sold at the market for ${money(d)}.`); },
+      blake: (id) => { const d = supplyMise(state, now(state), id, state.crate[id]); writeMise(); officeAct(`Sent to Blake's kitchen for ${money(d)}.`); },
+    },
+  };
+}
+
+function officeShop(t, E) {
+  const ids = CROP_ORDER.filter((id) => inShop(id, t));
+  const rows = ids.map((id) => {
+    const c = CROPS[id];
+    const odd = c.season != null ? ' <span class="of-tag">this season only</span>' : '';
+    return row(`${esc(c.name)}${odd}`, `${formatDuration(c.growH)} · sells ~${money(c.price)} · you have ${state.seeds[id] || 0}`,
+      ob('seed', `${id}:1`, `1 for ${money(seedPrice(id, t))}`, state.cash >= seedPrice(id, t)) + ob('seed', `${id}:5`, `5 for ${money(seedPrice(id, t) * 5)}`, state.cash >= seedPrice(id, t) * 5));
+  }).join('');
+  return {
+    html: `<h3>Seeds</h3>${rows}<p class="muted">Rotate: the same kind of crop twice in a bed tires the soil. Beans feed it, and Saltbush Basil helps the beds beside it.</p>`,
+    act: {
+      seed: (arg) => { const [id, n] = arg.split(':'); if (buySeeds(state, now(state), id, +n)) officeAct(`Bought ${n} ${CROPS[id].name} seed${n > 1 ? 's' : ''}.`); },
+    },
+  };
+}
+
+function officeKitchen() {
+  const rows = Object.entries(RECIPES).map(([rid, R]) => {
+    const needs = Object.entries(R.needs).map(([id, n]) => `${n} ${esc(good(id).name)} (${state.crate[id] || 0})`).join(' + ');
+    return row(`${esc(R.name)}`, `${needs} → 1 ${esc(good(R.makes).name)}, worth ~${money(good(R.makes).price)}`, ob('cook', rid, 'Make', canCook(state, rid)) + ob('cookAll', rid, 'All', canCook(state, rid)));
+  }).join('');
+  return {
+    html: `${rows}<p class="muted">Turning raw crops into food is worth more than selling them raw. Eggs and milk come from the animals.</p>`,
+    act: {
+      cook: (rid) => { if (cook(state, now(state), rid)) officeAct(`Made 1 ${good(RECIPES[rid].makes).name}.`); },
+      cookAll: (rid) => { let n = 0; while (cook(state, now(state), rid)) n++; officeAct(`Made ${n} ${good(RECIPES[rid].makes).name}.`); },
+    },
+  };
+}
+
+function officeAnimals(t, E) {
+  const rows = Object.entries(ANIMALS).map(([k, A]) => {
+    const n = animalCount(state, k);
+    let sub = `${n} of ${A.max}. ${k === 'trees' ? `A pear a day each, once grown (${formatDuration(A.growH)} of power).` : `One ${good(A.good).name.toLowerCase().replace(/s$/, '')} every ${A.everyH} hours each.`}`;
+    if (k === 'trees' && n) sub += ` ${E.animals.trees.filter((a) => a >= A.growH).length} fruiting.`;
+    return row(esc(A.name), sub, ob('buy', k, `Buy ${money(A.price)}`, n < A.max && state.cash >= A.price));
+  }).join('');
+  return {
+    html: `${rows}<p class="muted">They live off the land and work while Mabel has fuel. If she runs dry they just have a rest.</p>`,
+    act: { buy: (k) => { if (buyAnimal(state, now(state), k)) officeAct(`A new ${ANIMALS[k].one} for the farm.`); } },
+  };
+}
+
+function officeDeals(t, E) {
+  const open = E.contracts.filter((c) => !c.done);
+  const taken = new Set(E.contracts.map((c) => c.id));
+  const offerRows = offers(t).filter((o) => !taken.has(o.id)).map((o) => row(`${o.qty} ${esc(good(o.good).name)} for ${money(o.price)}`, `Deliver by Sunday night. Miss it and the fee is ${money(o.price * 0.1)}.`, ob('accept', o.id, 'Accept'))).join('');
+  const openRows = open.map((c) => row(`${c.qty} ${esc(good(c.good).name)} for ${money(c.price)}`, `You have ${state.crate[c.good] || 0}. Due ${c.week === weekIndex(t) ? 'Sunday night' : 'now'}.`, ob('deliver', c.id, 'Deliver', (state.crate[c.good] || 0) >= c.qty))).join('');
+  const covered = E.insured === weekIndex(t);
+  const hands = Object.entries(HANDS).map(([k, H]) => row(esc(H.name), `${money(H.wage)} a week. ${esc(H.blurb)}`, E.hands[k] ? ob('fire', k, 'Let go', true, 'ghost') : ob('hire', k, 'Hire', state.cash >= H.wage))).join('');
+  return {
+    html: `<h3>Forward contracts</h3>${openRows}${offerRows || (openRows ? '' : '<p class="muted">No more offers this week.</p>')}
+      <p class="muted">A fixed price now, whatever the market does.</p>
+      <h3>Storm cover</h3>
+      ${row(covered ? 'Covered this week' : 'Not covered', `${money(INSURE_PREMIUM)} a week. Pays ${money(INSURE_PAYOUT)} for each dust storm while crops grow. Storms halve growth.`,
+        covered ? ob('renew', E.renew ? '0' : '1', E.renew ? 'Stop renewing' : 'Renew weekly', true, 'ghost') : ob('insure', '1', `Cover ${money(INSURE_PREMIUM)}`, state.cash >= INSURE_PREMIUM))}
+      <h3>Tractor</h3>
+      ${E.tractor ? row(E.loan > 0 ? `Loan ${money(E.loan)}` : 'Tractor paid off', E.loan > 0 ? `${(loanRate(t) * 100).toFixed(1)}% interest a week, set by the cash rate. One more crop from every harvest.` : 'One more crop from every harvest.',
+        E.loan > 0 ? ob('repay', '50', 'Repay $50', state.cash >= 1) + ob('repay', 'all', 'Repay all', state.cash >= 1) : '')
+        : row(`Tractor ${money(TRACTOR_PRICE)}`, `One more crop from every harvest. Pay cash, or borrow at ${(loanRate(t) * 100).toFixed(1)}% a week.`, ob('tractor', 'cash', 'Pay cash', state.cash >= TRACTOR_PRICE) + ob('tractor', 'loan', 'Borrow'))}
+      <h3>Farmhands</h3>${hands}`,
+    act: {
+      accept: (id) => { const o = offers(now(state)).find((x) => x.id === id); if (o && acceptContract(state, now(state), o)) officeAct('Contract signed with the co-op.'); },
+      deliver: (id) => { if (deliver(state, now(state), id)) officeAct('Delivered. The co-op paid up.'); },
+      insure: () => { if (insure(state, now(state), false)) officeAct('Covered for this week.'); },
+      renew: (v) => { E.renew = v === '1'; officeAct(v === '1' ? 'Cover will renew each Monday while there is cash.' : 'Cover ends on Sunday.'); },
+      tractor: (how) => { if (buyTractor(state, now(state), how === 'loan')) officeAct(how === 'loan' ? 'Tractor bought on a loan.' : 'Tractor bought outright.'); },
+      repay: (v) => { const d = repay(state, now(state), v === 'all' ? Infinity : 50); if (d) officeAct(`Repaid ${money(d)}.`); },
+      hire: (k) => { if (hire(state, now(state), k, true)) officeAct(`Hired a ${HANDS[k].name.toLowerCase()}. First week paid.`); },
+      fire: (k) => { hire(state, now(state), k, false); officeAct(`Your ${HANDS[k].name.toLowerCase()} is off to another farm.`); },
+    },
+  };
+}
+
+function officeFair(t, E) {
+  const nf = new Date(nextFair(t));
+  const best = E.pumpkins.length ? Math.max(...E.pumpkins) : 0;
+  const open = fairOpen(t);
+  const entered = E.fairs[weekIndex(t)];
+  let html;
+  if (open && entered) html = `<p>You entered a ${entered.kg} kg pumpkin and came ${['first', 'second', 'third'][entered.place] || 'fourth'}.${entered.prize ? ` ${entered.ribbon}, and ${money(entered.prize)}.` : ''}</p>`;
+  else if (open) html = `<p><b>The fair is on.</b> The heaviest pumpkins so far: ${rivals(t).map((k) => `${k} kg`).join(', ')}.</p>
+    ${row(best ? `Your best: ${best} kg` : 'No prize pumpkin yet', best ? 'Enter it for a ribbon and prize money.' : 'Grow a Prize Pumpkin in time for the next fair.', ob('enter', '1', 'Enter', !!best))}`;
+  else html = `<p>The next county fair is ${nf.toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long' })}.</p>
+    <p class="muted">${best ? `Your heaviest pumpkin so far is ${best} kg.` : 'A Prize Pumpkin takes a week to grow. Rich soil and watering make it heavier.'}</p>`;
+  const rib = E.ribbons.length ? `<h3>Ribbons</h3><p>${E.ribbons.map((r) => `${esc(r.ribbon)} (${r.kg} kg)`).join(', ')}</p>` : '';
+  return {
+    html: `${html}<p class="muted">Prizes: ${PRIZES.map(money).join(', ')} for first, second and third.</p>${rib}`,
+    act: { enter: () => { const r = enterFair(state, now(state)); if (r) officeAct(r.ribbon ? `${r.ribbon}! ${money(r.prize)} for a ${r.kg} kg pumpkin.` : `${r.kg} kg wasn't quite enough this time.`); } },
+  };
+}
+
+// The books: profit and loss for the week, cash in and out by day, and what the farm owns.
+function officeBooks(t) {
+  const B = books(state, t);
+  const L = books(state, t, weekIndex(t) - 1);
+  const bal = balance(state);
+  const days = cashDays(state, t);
+  const top = Math.max(10, ...days.map((d) => Math.max(d.in, d.out)));
+  const chart = `<div class="cashchart">${days.map((d) => `<div class="cd"><i class="in" style="height:${(d.in / top) * 100}%"></i><i class="out" style="height:${(d.out / top) * 100}%"></i><span>${new Date(d.at + 12 * 3600 * 1000).toLocaleDateString('en-AU', { weekday: 'narrow' })}</span></div>`).join('')}</div>`;
+  const line = (a, b, cls = '') => `<div class="bk${cls ? ` ${cls}` : ''}"><span>${a}</span><b>${b}</b></div>`;
+  const pl = Object.entries(B.income).map(([k, v]) => line(INCOME[k], money(v))).join('')
+    + Object.entries(B.costs).map(([k, v]) => line(COSTS[k], `−${money(v)}`)).join('');
+  return {
+    html: `<h3>Cash in and out, last 7 days</h3>${chart}
+      <p class="muted">Green is money in, red is money out. Farms spend first and get paid at harvest, so the gaps are normal.</p>
+      <h3>This week's profit and loss</h3>
+      ${pl || '<p class="muted">Nothing yet this week.</p>'}
+      ${line('Profit', `${B.profit < 0 ? '−' : ''}${money(Math.abs(B.profit))}`, 'tot')}
+      ${line('Cash change', `${B.net < 0 ? '−' : ''}${money(Math.abs(B.net))}`, 'tot')}
+      <p class="muted">Profit and cash differ: a tractor or a tile is cash out but not a cost, because you still own it. Loan interest is a cost that takes no cash until you repay.${L.rows.length ? ` Last week's profit was ${L.profit < 0 ? '−' : ''}${money(Math.abs(L.profit))}.` : ''}</p>
+      <h3>Balance sheet</h3>
+      ${line('Cash', money(bal.cash))}${line('Stock in the crate', money(bal.stock))}${line('Crops still growing', money(bal.growing))}${line('Tractor, animals and land', money(bal.kit))}
+      ${line('Owes on the loan', `−${money(bal.loan)}`)}${line('Equity (what is yours)', money(bal.equity), 'tot')}`,
+    act: {},
+  };
+}
+
+// The shed computer: tap a condition and an action together, see the code, and let it run the fields.
+let draftRule = { when: 'ripe', then: 'harvest', crop: 'wheat' };
+let draftQuery = { agg: 'sum', kind: 'sales' };
+let queryOut = null;
+function officeComputer() {
+  const t = now(state);
+  const R = state.econ.rules || [];
+  const C = challengeFor(t);
+  const done = challengeDone(state, t);
+  const weekly = `<div class="challenge${done ? ' done' : ''}"><b>This week's challenge</b><p>${esc(C.ask)}</p>
+    <p class="muted">${done ? `Done. +${CHALLENGE_XP} XP. A new one comes on Monday.` : `Worth ${CHALLENGE_XP} XP. A new one every Monday.`}</p></div>`;
+  const qpick = (kind, opts, lab) => opts.map((k) => `<button class="chip${draftQuery[kind] === k ? ' on' : ''}" data-do="qset" data-arg="${kind}:${k}">${lab(k)}</button>`).join('');
+  const query = `<h3>Ask the books (SQL)</h3>
+      <div class="chips">${qpick('agg', Object.keys(QUERY_AGGS), (k) => QUERY_AGGS[k])}</div>
+      <div class="chips">${qpick('kind', QUERY_KINDS, (k) => `'${k}'`)}</div>
+      <pre class="code-box">${esc(querySQL(draftQuery))}</pre>
+      <div class="row">${ob('query', '1', 'Run query')}</div>
+      ${queryOut != null ? `<pre class="code-box out">${esc(queryOut)}</pre>` : ''}`;
+  const err = checkRule(draftRule);
+  const pick = (kind, obj, lab) => Object.keys(obj).map((k) => `<button class="chip${draftRule[kind] === k ? ' on' : ''}" data-do="set" data-arg="${kind}:${k}">${lab(k)}</button>`).join('');
+  const crops = draftRule.then === 'plant' ? `<p class="muted">Which crop?</p><div class="chips">${CROP_ORDER.filter((id) => !CROPS[id].prize).map((id) => `<button class="chip${draftRule.crop === id ? ' on' : ''}" data-do="set" data-arg="crop:${id}" style="--c:${CROPS[id].glow}">${esc(CROPS[id].name)}</button>`).join('')}</div>` : '';
+  return {
+    html: `${weekly}<h3>Rules for the fields</h3><p class="muted">The old shed computer runs simple rules over your fields every time you open the farm. Tap the pieces to write one.</p>
+      <p class="muted">When</p><div class="chips">${pick('when', WHENS, (k) => esc(WHENS[k].say))}</div>
+      <p class="muted">Do</p><div class="chips">${pick('then', THENS, (k) => k)}</div>${crops}
+      <pre class="code-box">${esc(ruleCode(draftRule))}</pre>
+      ${err ? `<p class="code-err">${esc(err)}</p>` : '<p class="code-ok">Compiles. Ready to run.</p>'}
+      <div class="row">${ob('add', '1', 'Save rule', !err && R.length < MAX_RULES)}${ob('run', '1', 'Run now', R.length > 0, 'ghost')}</div>
+      <h3>Saved rules (${R.length} of ${MAX_RULES})</h3>
+      ${R.map((r, k) => row(`<code>${esc(ruleCode(r).replace(/\s+/g, ' '))}</code>`, '', ob('del', k, 'Delete', true, 'ghost'))).join('') || '<p class="muted">None yet.</p>'}
+      ${query}`,
+    act: {
+      set: (arg) => { const [k, v] = arg.split(':'); draftRule[k] = v; drawOffice(); },
+      add: () => {
+        if (!addRule(state, draftRule)) return;
+        officeAct(tryChallenge(state, now(state)) ? `Rule saved, and that's this week's challenge done. +${CHALLENGE_XP} XP.` : 'Rule saved. It runs each time you open the farm.');
+      },
+      qset: (arg) => { const [k, v] = arg.split(':'); draftQuery[k] = v; queryOut = null; drawOffice(); },
+      query: () => {
+        const v = runQuery(state, now(state), draftQuery);
+        queryOut = `${QUERY_AGGS[draftQuery.agg]}\n${draftQuery.agg === 'sum' ? `${v < 0 ? '-' : ''}$${Math.abs(v).toFixed(2)}` : v}\n(1 row)`;
+        officeAct(tryChallenge(state, now(state), draftQuery) ? `Correct, that's this week's challenge done. +${CHALLENGE_XP} XP.` : null);
+      },
+      run: () => { const d = runRules(state, now(state)); officeAct(`The rules harvested ${d.harvest}, watered ${d.water} and planted ${d.plant}.`); },
+      del: (k) => { state.econ.rules.splice(+k, 1); officeAct('Rule deleted.'); },
+    },
+  };
+}
+
+// Deliveries to Blake, for the Mise restaurant game to read later (same website, same phone).
+function writeMise() {
+  try {
+    const old = JSON.parse(store.getItem('glowstead-to-mise') || '{}');
+    old.updated = now(state);
+    old.week = state.econ.mise.week;
+    old.thisWeek = state.econ.mise.n;
+    store.setItem('glowstead-to-mise', JSON.stringify(old));
+  } catch (e) { /* fine */ }
+}
+$('actOffice').onclick = () => openOffice();
+
 // ---------- welcome back ----------
 function showModal(html) {
   $('modalCard').innerHTML = html;
@@ -758,51 +1110,79 @@ $('modal').addEventListener('click', (e) => { if (e.target === $('modal')) close
 function welcomeBack(awayH, result) {
   const t = now(state);
   const lines = [];
-  const ripe = state.plots.filter(isRipe).length;
+  const ripe = state.plots.concat(state.fields).filter(isRipe).length;
   if (result.ripened.length) lines.push(`${result.ripened.length} crop${result.ripened.length > 1 ? 's' : ''} ripened while you were gone.`);
   else if (ripe) lines.push(`${ripe} crop${ripe > 1 ? 's are' : ' is'} ripe and waiting.`);
+  const picked = Object.entries(result.picked || {}).map(([id, n]) => `${n} ${CROPS[id].name}`);
+  if (picked.length) lines.push(`Your picker brought in ${picked.join(', ')} and replanted.`);
+  const made = Object.entries(result.made || {}).map(([id, n]) => `${n} ${good(id).name.toLowerCase()}`);
+  if (made.length) lines.push(`The animals and trees gave ${made.join(', ')}.`);
+  if (result.storms) lines.push(`${result.storms} dust storm${result.storms > 1 ? 's' : ''} slowed things down${result.paid ? `, and storm cover paid $${result.paid}` : ''}.`);
+  const rd = result.rules || {};
+  if (rd.harvest || rd.water || rd.plant) lines.push(`Your shed computer's rules harvested ${rd.harvest}, watered ${rd.water} and planted ${rd.plant} tiles.`);
+  if (result.runner) lines.push(`Your market runner sold $${result.runner} worth in a good week.`);
+  for (const n of result.notes || []) lines.push(n);
   const dormant = isDormant(state);
   if (dormant && state.dormantSince) {
     const since = new Date(state.dormantSince);
-    lines.push(`Mabel ran out of fuel on ${since.toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'short' })}. The farm has been dormant for ${formatDuration((t - state.dormantSince) / HOUR)}, with everything paused exactly as you left it.`);
+    lines.push(`Mabel ran out of fuel on ${since.toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'short' })}. The farm has been paused for ${formatDuration((t - state.dormantSince) / HOUR)}, exactly as you left it.`);
   } else {
     lines.push(`Mabel has ${formatDuration(state.fuel)} of fuel left.`);
   }
+  // One-tap choices: sell or keep, replant, study.
+  const value = stallValue(state);
+  const replantable = state.plots.concat(state.fields).filter((p) => !p.crop && p.owned !== false && p.lastCrop && (state.seeds[p.lastCrop] || 0) > 0).length;
+  const choices = [];
+  if (dormant) choices.push('<button class="btn" id="wbWake">Study to start Mabel up</button>');
+  if (value > 0) choices.push(`<button class="btn" id="wbSell">Sell the crate at the stall ($${value})</button>`, '<button class="btn ghost" id="wbMarket">Check the market first</button>');
+  if (replantable) choices.push(`<button class="btn ghost" id="wbReplant">Replant ${replantable} empty bed${replantable > 1 ? 's' : ''} and tile${replantable > 1 ? 's' : ''}</button>`);
+  if (!dormant) choices.push('<button class="btn ghost" id="wbOk">Righto</button>');
   const quip = dormant
-    ? 'A fine layer of dust has settled on everything. Nobody minded.'
+    ? 'The paddock has gone quiet. It will hum again the moment you study.'
     : awayH > 72 ? 'The paddock kept busy. It did not write.' : 'The kettle is where you left it.';
-  showModal(`<h2>Welcome back</h2>
+  showModal(`<h2>While you were away</h2>
     <p>You were away ${formatDuration(awayH)}.</p>
     <ul>${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>
     <p class="quip">${quip}</p>
-    <div class="row">${dormant ? '<button class="btn" id="wbWake">Study to start Mabel up</button>' : '<button class="btn" id="wbOk">Righto</button>'}</div>`);
-  if (dormant) $('wbWake').onclick = () => { closeModal(); openStudy(); };
-  else $('wbOk').onclick = closeModal;
+    <div class="wb-choices">${choices.join('')}</div>`);
+  const on = (id, fn) => { const el = $(id); if (el) el.onclick = fn; };
+  const hide = (id) => { const el = $(id); if (el) el.hidden = true; };
+  on('wbWake', () => { closeModal(); openStudy(); });
+  on('wbOk', closeModal);
+  on('wbSell', () => { const d = sellAllAtStall(state, now(state)); save(); updateHUD(); toast(`Sold the crate at the stall for $${d}.`); hide('wbSell'); hide('wbMarket'); });
+  on('wbMarket', () => { closeModal(); openOffice('sell'); });
+  on('wbReplant', () => { const n = replantEmpty('plots') + replantEmpty('fields'); save(); updateHUD(); toast(`Replanted ${n}.`); hide('wbReplant'); });
 }
 
 function firstVisit() {
   showModal(`<h2>Welcome to Glowstead</h2>
-    <p>The world ended a while back. Out here it mostly stayed ended. But Mabel, the old farm reactor, has been coaxed back to life, and the paddock beside her has started to grow things again. Strange things. Glowing things.</p>
+    <p>A sleepy country town where a few locals with a shed full of tools and a clever computer cracked fusion. Now the town runs off-grid on Mabel, the little fusion reactor out the back, and her glow grows crops nobody has seen before. Bigger, faster, and a bit luminous.</p>
     <ul>
-      <li>Tap a plot to plant, water and harvest.</li>
-      <li>Study to keep Mabel fuelled. Each right answer to a course question is ${FUEL_RIGHT_H} hours of fuel, and a full tank lasts 8 days.</li>
-      <li>If she runs dry, the farm simply pauses until you're back. Nothing dies.</li>
-      <li>Swipe or tap the arrows to flick between the farm's cameras. Free look lets you move about yourself.</li>
+      <li>Study to keep Mabel running. Each right answer is ${FUEL_RIGHT_H} hours of power, and a full tank lasts 8 days.</li>
+      <li>Tap a garden bed to plant, water and harvest. The Farm office has the fields, the market and the rest.</li>
+      <li>Grow a mix. One crop everywhere floods the market and tires the soil.</li>
+      <li>If Mabel runs dry, the farm simply pauses until you're back. Nothing dies.</li>
+      <li>Swipe to flick between the farm's cameras.</li>
     </ul>
-    <p class="quip">In the event of survival, please enjoy your farm.</p>
+    <p class="quip">Please do not lick the produce.</p>
     <div class="row"><button class="btn" id="fvGo">Get started</button></div>`);
   $('fvGo').onclick = closeModal;
 }
 
 // ---------- menu ----------
 $('menuBtn').onclick = () => {
-  const crate = Object.entries(state.crate).filter(([, n]) => n > 0).map(([id, n]) => `${n} ${CROPS[id].name}`);
-  const seeds = CROP_ORDER.map((id) => `${state.seeds[id] || 0} ${CROPS[id].name}`);
+  const crate = Object.entries(state.crate).filter(([, n]) => n > 0).map(([id, n]) => `${n} ${good(id).name}`);
+  const seeds = CROP_ORDER.filter((id) => state.seeds[id] > 0).map((id) => `${state.seeds[id]} ${CROPS[id].name}`);
+  const pf = profile(state, now(state));
   showModal(`<button class="sheet-close" id="mClose" aria-label="Close">×</button>
     <h2>The shed</h2>
     <h3>In the crate</h3><p>${crate.length ? esc(crate.join(', ')) : 'Nothing yet. The crate lives in hope.'}</p>
-    <p class="muted">Buyers will come by in a later update. For now, it's a very satisfying pile.</p>
-    <h3>Seeds</h3><p>${esc(seeds.join(', '))}</p>
+    <p class="muted">Sell it in the Farm office.</p>
+    <h3>Seeds</h3><p>${esc(seeds.join(', ') || 'None. The shop has more.')}</p>
+    <h3>Class competition</h3>
+    <p>XP <b>${pf.xp}</b> (study ${pf.studyXP}, farm ${pf.farmXP}) · ${pf.studyDays} day${pf.studyDays === 1 ? '' : 's'} studied · ${pf.right} right answers</p>
+    <p>Check code for ${esc(pf.date)}: <span class="code">${pf.code}</span></p>
+    <p class="muted">If your class runs a competition, show your XP and this code. It stays on this phone; nothing is sent anywhere.</p>
     <div class="list">
       <button class="btn ghost" id="mPaper">Read the paper</button>
       <button class="btn ghost" id="mWireless">Tune the wireless</button>
@@ -970,7 +1350,7 @@ function start() {
   window.addEventListener('resize', resize);
   const t = now(state);
   const awayH = (t - (state.lastVisit || t)) / HOUR;
-  const result = simulate(state, t);
+  const result = tick();
   updateHUD();
   if (isNew) firstVisit();
   else if (awayH > 0.5 || isDormant(state)) welcomeBack(awayH, result);
@@ -982,7 +1362,7 @@ function start() {
     if (document.hidden) { save(); return; }
     const t2 = now(state);
     const away = (t2 - state.lastVisit) / HOUR;
-    const r = simulate(state, t2);
+    const r = tick();
     updateHUD();
     if (away > 0.5) welcomeBack(away, r);
     save();
@@ -1090,7 +1470,7 @@ function showPaper(which) {
   whichPaper = which;
   try { store.setItem(WHICH_KEY, which); } catch (e) { /* no storage */ }
   const harvested = Object.values(state.crate || {}).reduce((a, n) => a + n, 0);
-  $('paperScroll').innerHTML = renderPaper({ which, weather: scene.weather().kind, farm: { harvested, fuelH: state.fuel } });
+  $('paperScroll').innerHTML = renderPaper({ which, weather: scene.weather().kind, farm: { harvested, fuelH: state.fuel, market: (() => { const g = gazette(now(state)); return Object.assign(g, { tip: good(g.tip).name, glut: good(g.glut).name }); })() } });
   if (which === 'post') wirePost($('paperScroll'));
   $('paperScroll').scrollTop = 0;
   $('paper').dataset.paper = which;

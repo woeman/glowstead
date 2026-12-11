@@ -197,11 +197,14 @@ export function createBeds(scene, T, positions) {
     return m;
   };
   const cropMats = {};
+  // New crops reuse one of the three plant shapes (c.model) in their own colours.
+  const shapeOf = (id) => (CROPS[id] && CROPS[id].model) || id;
   for (const [id, c] of Object.entries(CROPS)) {
+    const sh = shapeOf(id);
     cropMats[id] = {
       leaf: new THREE.MeshStandardMaterial({ map: T.leaf, bumpMap: T.leafBump, bumpScale: 1.2, color: new THREE.Color(c.leaf).lerp(new THREE.Color('#ffffff'), 0.1), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.65 }),
       stalk: new THREE.MeshStandardMaterial({ color: id === 'sparkbeet' ? '#b0305e' : new THREE.Color(c.leaf).multiplyScalar(0.8), roughness: 0.6, emissive: c.glow, emissiveIntensity: 0 }),
-      fruit: new THREE.MeshStandardMaterial({ color: c.fruit, roughness: id === 'lantern' ? 0.5 : 0.4, emissive: id === 'lantern' ? '#5a9a1a' : c.glow, emissiveIntensity: 0 }),
+      fruit: new THREE.MeshStandardMaterial({ color: c.fruit, roughness: sh === 'lantern' ? 0.5 : 0.4, emissive: id === 'lantern' ? '#5a9a1a' : c.glow, emissiveIntensity: 0 }),
     };
     cropMats[id].stem = cropMats[id].stalk;
   }
@@ -222,7 +225,7 @@ export function createBeds(scene, T, positions) {
     t.colorSpace = THREE.SRGBColorSpace;
     return t;
   })();
-  for (const [id, m] of Object.entries(cropMats)) if (id !== 'sparkbeet' && id !== 'duskspud') { m.fruit.map = gourdTex; m.fruit.needsUpdate = true; }
+  for (const [id, m] of Object.entries(cropMats)) if (shapeOf(id) === 'lantern') { m.fruit.map = gourdTex; m.fruit.needsUpdate = true; }
   const flowerMat = new THREE.MeshStandardMaterial({ color: '#f2b72a', roughness: 0.6, side: THREE.DoubleSide, emissive: '#6a3a00', emissiveIntensity: 0.15 });
   const flowerGeo = (() => {
     // A five-pointed trumpet flower, open to the sky.
@@ -261,6 +264,7 @@ export function createBeds(scene, T, positions) {
     const r = rng(seed);
     const g = new THREE.Group();
     const M = cropMats[id];
+    id = shapeOf(id);
     const leaf = (geo, len, wid, yaw, tilt, y = 0) => {
       // With the photo leaves loaded, swap in the untapered blade and the leaf's own proportions.
       if (M.photo) { geo = geo === broadLeafGeo ? photoBroadGeo : photoLeafGeo; wid = len * M.aspect; }
@@ -536,7 +540,8 @@ export function createBeds(scene, T, positions) {
     });
     for (const [id, M] of Object.entries(cropMats)) {
       // The gourd glows from inside, so it needs less to look lit.
-      const k = id === 'lantern' ? 0.3 : id === 'duskspud' ? 0.55 : 1;
+      const sh = shapeOf(id);
+      const k = sh === 'lantern' ? 0.3 : sh === 'duskspud' ? 0.55 : 1;
       M.fruit.emissiveIntensity = id === 'lantern' && M_LANTERN_GLOW
         ? (dormant ? 0.1 : 1) * (0.15 + 2.6 * night) // the amber veins
         : k * (dormant ? 0.1 : 1) * (0.06 + 1.5 * night);
