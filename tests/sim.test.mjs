@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
   newState, simulate, plant, water, harvest, refuel, isRipe, isDormant,
   hoursLeft, parseSave, serialise, HOUR, DAY, FUEL_MAX_H,
+  START_FUEL_H, FUEL_RIGHT_H, FUEL_TRY_H, XP_RIGHT, XP_TRY, answer, startFocus, finishFocus, focusLeftMin, studyDays, dayKey,
 } from '../js/state.js';
 
 let passed = 0;
@@ -15,9 +16,9 @@ function test(name, fn) {
 
 const T0 = Date.UTC(2026, 11, 1, 0, 0, 0);
 
-test('a fresh farm has a full 8-day tank and six empty plots', () => {
+test('a fresh farm has three days of fuel and six empty plots', () => {
   const s = newState(T0);
-  assert.equal(s.fuel, FUEL_MAX_H);
+  assert.equal(s.fuel, START_FUEL_H);
   assert.equal(s.plots.length, 6);
   assert.ok(s.plots.every((p) => !p.crop));
 });
@@ -63,6 +64,7 @@ test('hoursLeft accounts for watering', () => {
 
 test('fuel burns one hour per hour and the farm goes dormant at zero', () => {
   const s = newState(T0);
+  s.fuel = FUEL_MAX_H;
   simulate(s, T0 + 2 * DAY);
   assert.equal(s.fuel, FUEL_MAX_H - 48);
   const r = simulate(s, T0 + 10 * DAY);
@@ -121,6 +123,7 @@ test('saves round-trip through export and import', () => {
 
 test('a weekly player never stalls: visit, refuel, harvest, replant for 8 weeks', () => {
   const s = newState(T0);
+  refuel(s, T0); // a first study session fills the tank
   for (let i = 0; i < 6; i++) plant(s, T0, i, i < 2 ? 'lantern' : 'duskspud');
   for (let w = 1; w <= 8; w++) {
     const t = T0 + w * 7 * DAY;
@@ -160,6 +163,69 @@ test('weather: a sensible mix, storms never back to back, blends smoothly', () =
     assert.ok(Math.abs(a.haze - b.haze) < 0.05 && Math.abs(a.cover - b.cover) < 0.05);
   }
   assert.equal(weatherAt(T0, 'storm').dust, 1);
+});
+
+test('a right answer adds four hours of fuel and 10 XP; a wrong one still counts a little', () => {
+  const s = newState(T0);
+  s.fuel = 10;
+  const r = answer(s, T0, 'e3', true);
+  assert.equal(r.xp, XP_RIGHT);
+  assert.equal(s.fuel, 10 + FUEL_RIGHT_H);
+  answer(s, T0, 'e3', false);
+  assert.equal(s.fuel, 10 + FUEL_RIGHT_H + FUEL_TRY_H);
+  assert.equal(s.study.xp, XP_RIGHT + XP_TRY);
+  assert.deepEqual(s.study.topics.e3, { right: 1, tries: 2 });
+  assert.equal(s.study.days[dayKey(T0)].tries, 2);
+});
+
+test('study tops the tank up to full and no further', () => {
+  const s = newState(T0);
+  s.fuel = FUEL_MAX_H - 1;
+  const r = answer(s, T0, 'f1', true);
+  assert.equal(s.fuel, FUEL_MAX_H);
+  assert.equal(r.fuelH, 1);
+});
+
+test('studying wakes a dormant farm, and growth carries on', () => {
+  const s = newState(T0);
+  s.fuel = 2;
+  plant(s, T0, 0, 'lantern');
+  simulate(s, T0 + 5 * DAY);
+  assert.ok(isDormant(s));
+  const r = answer(s, T0 + 5 * DAY, 'e1', true);
+  assert.ok(r.wasDormant);
+  assert.ok(!isDormant(s));
+  assert.equal(s.dormantSince, null);
+  simulate(s, T0 + 5 * DAY + 4 * HOUR);
+  assert.equal(s.plots[0].growth, 6);
+});
+
+test('focus time counts only the minutes actually spent, up to the length chosen', () => {
+  const s = newState(T0);
+  s.fuel = 0;
+  assert.ok(startFocus(s, T0, 25));
+  assert.equal(startFocus(s, T0, 25), false, 'one session at a time');
+  assert.equal(Math.round(focusLeftMin(s, T0 + 10 * 60000)), 15);
+  const early = finishFocus(s, T0 + 10 * 60000);
+  assert.equal(early.minutes, 10);
+  startFocus(s, T0 + DAY, 25);
+  const late = finishFocus(s, T0 + DAY + 3 * HOUR);
+  assert.equal(late.minutes, 25);
+  assert.equal(s.study.focusMin, 35);
+  assert.equal(studyDays(s), 2);
+  // Past two hours in a day, focus time earns nothing more.
+  for (let k = 0; k < 3; k++) { startFocus(s, T0 + 2 * DAY + k * HOUR, 60); finishFocus(s, T0 + 2 * DAY + (k + 1) * HOUR); }
+  assert.equal(s.study.days[dayKey(T0 + 2 * DAY)].focusMin, 120);
+});
+
+test('older saves gain an empty study record', () => {
+  const s = newState(T0);
+  const old = JSON.parse(serialise(s));
+  delete old.study;
+  const back = parseSave(JSON.stringify(old));
+  assert.equal(back.study.xp, 0);
+  answer(back, T0, 'e2', true);
+  assert.equal(back.study.right, 1);
 });
 
 console.log(`\n${passed} tests passed`);

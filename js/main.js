@@ -3,8 +3,10 @@ import { CROPS, CROP_ORDER } from './crops.js';
 import {
   HOUR, FUEL_MAX_H, now, newState, simulate, plant, water, harvest, refuel,
   isRipe, isDormant, hoursLeft, loadLocal, saveLocal, clearLocal, serialise, parseSave,
-  formatDuration,
+  formatDuration, answer, startFocus, finishFocus, focusLeftMin, studyDays,
+  FUEL_RIGHT_H, FUEL_TRY_H, XP_RIGHT, FOCUS_FUEL_PER_MIN,
 } from './state.js';
+import { loadBank, decks, nextQuestion } from './study.js';
 import { createScene } from './scene3d.js';
 import { randomBulletin } from './gags.js';
 import { renderPaper, editionDay, PAPERS, wirePost } from './paper.js';
@@ -89,8 +91,20 @@ canvas.addEventListener('pointerup', (e) => {
   const moved = Math.abs(e.clientX - down.x) + Math.abs(e.clientY - down.y);
   const quick = performance.now() - down.at < 600;
   down = null;
+  // Fixed cameras: a sideways swipe flicks to the next camera.
+  const dx = e.clientX - down.x;
+  if (scene.camMode() === 'fixed' && Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(e.clientY - down.y) * 1.3 && performance.now() - down.at < 900) {
+    down = null;
+    switchCam(dx < 0 ? 1 : -1);
+    return;
+  }
   if (moved > 10 || !quick) return;
   const hit = scene.pick(e.clientX, e.clientY);
+  if (!hit && scene.camMode() === 'fixed') {
+    down = null;
+    closeSheet();
+    return;
+  }
   if (!hit) {
     // Two quick taps on open ground zoom in there (or back out).
     const at = performance.now();
@@ -124,7 +138,11 @@ function frame(ms) {
   // While a newspaper covers the screen, the farm behind it barely needs drawing: give the phone
   // all its time for smooth scrolling.
   const reading = !$('paper').hidden;
-  if ((idle && ms - lastDrawn < 28) || (reading && ms - lastDrawn < 500)) {
+  // The fixed cameras run at a security camera's pace on phones: smooth enough, and easy on the battery.
+  const cctv = PHONE && scene.camMode() === 'fixed' && !scene.busy() && !verandah;
+  // While the focus timer runs with the study sheet open, the farm only needs the odd frame.
+  const focusing = sheetFor && sheetFor.kind === 'study' && state.study && state.study.focus;
+  if ((idle && ms - lastDrawn < (cctv ? 60 : 28)) || (cctv && ms - lastDrawn < 40) || (reading && ms - lastDrawn < 500) || (focusing && ms - lastDrawn < 250)) {
     requestAnimationFrame(frame);
     return;
   }
@@ -382,7 +400,7 @@ function seedButtons(onPick) {
 // Re-draws the open sheet. Skips if nothing changed, so buttons stay put.
 let lastSheetKey = '';
 function refreshSheet(force) {
-  if (!sheetFor || sheetFor.kind === 'plantAll') return;
+  if (!sheetFor || sheetFor.kind === 'plantAll' || sheetFor.kind === 'study') return;
   const t = now(state);
   if (sheetFor.kind === 'reactor') {
     const key = `r${Math.floor(state.fuel * 6)}`;
@@ -393,9 +411,10 @@ function refreshSheet(force) {
     showSheet(`<h2>Mabel, the farm reactor</h2>
       <div class="bar fuelbar"><span style="width:${(state.fuel / FUEL_MAX_H) * 100}%"></span></div>
       <p>${dormant ? '<b>Out of fuel.</b> The farm is dormant: nothing grows, and nothing is lost.' : `<b>${formatDuration(state.fuel)}</b> of fuel left. She'll run dry around ${runsOut.toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'short' })}, ${runsOut.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' })}.`}</p>
-      <p class="quip">A full tank lasts 8 days. Genuine reactor fuel. Probably.</p>
-      <div class="row"><button class="btn" id="sheetRefuel">${dormant ? 'Start Mabel up' : 'Top up the tank'}</button></div>`);
-    $('sheetRefuel').onclick = doRefuel;
+      <p class="muted">Study fuels her: every right answer is ${FUEL_RIGHT_H} hours of fuel, and a full tank lasts 8 days.</p>
+      <p class="quip">Runs on knowledge now. Cleaner than the old stuff, and it doesn't glow. Much.</p>
+      <div class="row"><button class="btn" id="sheetRefuel">${dormant ? 'Study to start her up' : 'Study to top her up'}</button></div>`);
+    $('sheetRefuel').onclick = openStudy;
     return;
   }
   const i = sheetFor.i;
@@ -430,7 +449,7 @@ function refreshSheet(force) {
   lastSheetKey = key;
   let status;
   if (ripe) status = '<b>Ready to harvest.</b> It will wait for you as long as it takes.';
-  else if (dormant) status = '<b>Paused.</b> The reactor is out of fuel, so nothing is growing. Refuel to carry on.';
+  else if (dormant) status = '<b>Paused.</b> The reactor is out of fuel, so nothing is growing. Study to fuel her up and carry on.';
   else status = `Ready in about <b>${formatDuration(hoursLeft(p, t))}</b>.`;
   showSheet(`<h2>${c.name}</h2>
     <div class="bar"><span style="width:${pct}%"></span></div>
@@ -452,6 +471,183 @@ function refreshSheet(force) {
     };
   }
 }
+
+// ---------- study: answering course questions and focus time fuel Mabel ----------
+let studyTab = 'q';
+let studyBank = null;
+let studyQ = null;
+let sitting = { right: 0, tries: 0, fuelH: 0, xp: 0 };
+function openStudy() {
+  haptic(8);
+  if (sheetFor && sheetFor.kind !== 'study') closeSheet();
+  selected = -1;
+  sheetFor = { kind: 'study' };
+  sitting = { right: 0, tries: 0, fuelH: 0, xp: 0 };
+  if (state.study && state.study.focus) studyTab = 'f';
+  drawStudy();
+}
+
+function studyHead() {
+  const st = state.study;
+  const pct = Math.max(0, (state.fuel / FUEL_MAX_H) * 100);
+  return `<h2>Study to fuel Mabel</h2>
+    <div class="bar fuelbar"><span id="stBar" style="width:${pct}%"></span></div>
+    <p class="muted st-line" id="stLine">${isDormant(state) ? '<b>Out of fuel.</b>' : `<b>${formatDuration(state.fuel)}</b> of fuel.`} ${st.xp.toLocaleString('en-AU')} XP · studied on ${studyDays(state)} day${studyDays(state) === 1 ? '' : 's'}</p>
+    <div class="seg" role="tablist"><button data-tab="q" aria-pressed="${studyTab === 'q'}">Questions</button><button data-tab="f" aria-pressed="${studyTab === 'f'}">Focus timer</button></div>`;
+}
+
+function wireStudyTabs() {
+  $('sheet').querySelectorAll('.seg button').forEach((b) => {
+    b.onclick = () => { studyTab = b.dataset.tab; haptic(5); drawStudy(); };
+  });
+}
+
+function updateStudyHead() {
+  if (!sheetFor || sheetFor.kind !== 'study') return;
+  const bar = $('stBar');
+  if (bar) bar.style.width = `${Math.max(0, (state.fuel / FUEL_MAX_H) * 100)}%`;
+  const line = $('stLine');
+  if (line) line.innerHTML = `${isDormant(state) ? '<b>Out of fuel.</b>' : `<b>${formatDuration(state.fuel)}</b> of fuel.`} ${state.study.xp.toLocaleString('en-AU')} XP · studied on ${studyDays(state)} day${studyDays(state) === 1 ? '' : 's'}`;
+}
+
+function drawStudy() {
+  if (studyTab === 'f') { drawFocus(); return; }
+  if (!studyBank) {
+    showSheet(`${studyHead()}<p class="muted" id="stLoad">Fetching the course questions…</p>`);
+    wireStudyTabs();
+    loadBank().then((b) => {
+      studyBank = { b, decks: decks(b) };
+      if (sheetFor && sheetFor.kind === 'study' && studyTab === 'q') drawStudy();
+    }).catch(() => {
+      const el = $('stLoad');
+      if (el) el.innerHTML = "Couldn't reach the course questions. Check you're online, then try again. <button class=\"btn ghost small\" id=\"stRetry\">Try again</button>";
+      const r = $('stRetry');
+      if (r) r.onclick = drawStudy;
+    });
+    return;
+  }
+  const ds = studyBank.decks;
+  const pickId = state.study.deck && ds.some((d) => d.id === state.study.deck) ? state.study.deck : ds[0] && ds[0].id;
+  const groups = {};
+  for (const d of ds) (groups[d.subject] = groups[d.subject] || []).push(d);
+  const select = `<label class="st-deck"><span>Questions from</span><select id="stDeck">${Object.entries(groups).map(([g, list]) => `<optgroup label="${esc(g)}">${list.map((d) => `<option value="${esc(d.id)}" ${d.id === pickId ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</optgroup>`).join('')}</select></label>`;
+  showSheet(`${studyHead()}${select}
+    <div id="stQ" class="st-q"></div>
+    <p class="muted st-sit" id="stSit">${sittingLine()}</p>`);
+  wireStudyTabs();
+  $('stDeck').onchange = (e) => { state.study.deck = e.target.value; save(); askQuestion(); };
+  state.study.deck = pickId;
+  if (studyQ && studyQ.deck === pickId && !studyQ.done) showQuestion();
+  else askQuestion();
+}
+
+function sittingLine() {
+  if (!sitting.tries) return `Each right answer: +${FUEL_RIGHT_H} h fuel and +${XP_RIGHT} XP. A wrong one still earns ${FUEL_TRY_H} h.`;
+  return `This sitting: ${sitting.right} of ${sitting.tries} right, +${formatDuration(sitting.fuelH)} fuel, +${sitting.xp} XP.`;
+}
+
+function askQuestion() {
+  const deck = studyBank.decks.find((d) => d.id === state.study.deck) || studyBank.decks[0];
+  const q = nextQuestion(studyBank.b, deck);
+  studyQ = q ? { ...q, deck: deck.id, done: false, picked: -1 } : null;
+  showQuestion();
+}
+
+function showQuestion() {
+  const el = $('stQ');
+  if (!el) return;
+  const Q = studyQ;
+  if (!Q) { el.innerHTML = '<p class="muted">No questions in this deck yet.</p>'; return; }
+  // Margin's questions are written as HTML (bold, fractions and the like), so they go in as they are.
+  el.innerHTML = `<div class="st-topic">${esc(Q.title)}</div><div class="st-qq">${Q.q}</div>
+    ${Q.o.map((o, i) => `<button class="opt${Q.done ? (i === Q.a ? ' right' : i === Q.picked ? ' wrong' : '') : ''}" data-i="${i}" ${Q.done ? 'disabled' : ''}><span class="k">${'ABCD'[i] || ''}</span><span>${o}</span></button>`).join('')}
+    ${Q.done ? `<div class="st-x"><b>${Q.picked === Q.a ? 'Correct.' : 'Not quite.'}</b> ${Q.x || ''}</div><div class="row"><button class="btn" id="stNext">Next question</button></div>` : ''}`;
+  if (Q.done) { $('stNext').onclick = () => { haptic(5); askQuestion(); }; return; }
+  el.querySelectorAll('.opt').forEach((b) => {
+    b.onclick = () => {
+      if (Q.done) return;
+      Q.done = true;
+      Q.picked = +b.dataset.i;
+      const right = Q.picked === Q.a;
+      const r = answer(state, now(state), Q.topic, right);
+      sitting.tries += 1;
+      if (right) sitting.right += 1;
+      sitting.fuelH += r.fuelH;
+      sitting.xp += r.xp;
+      haptic(right ? [10, 30, 14] : 20);
+      floatText('reactor', 0, r.fuelH > 0.01 ? `+${formatDuration(r.fuelH)} fuel` : 'Tank full', right ? '#b6ff6a' : '#ffd37a');
+      if (r.wasDormant) { wakeAt = performance.now() / 1000; toast('Mabel clanks, rattles and hums back to life.'); }
+      persistOnce();
+      save();
+      updateHUD();
+      updateStudyHead();
+      const sit = $('stSit');
+      if (sit) sit.textContent = sittingLine();
+      showQuestion();
+    };
+  });
+}
+
+function drawFocus() {
+  const t = now(state);
+  const f = state.study.focus;
+  if (!f) {
+    showSheet(`${studyHead()}
+      <p>Put the phone down and study from your notes, the textbook or the tutorial sheet. Come back when the time is up.</p>
+      <p class="muted">Every minute is ${Math.round(FOCUS_FUEL_PER_MIN * 60)} min of fuel and 1 XP, up to two hours a day. Answers earn more, because they show what you know.</p>
+      <div class="row st-mins">${[10, 25, 45].map((m) => `<button class="btn ghost" data-min="${m}">${m} min</button>`).join('')}</div>`);
+    wireStudyTabs();
+    $('sheet').querySelectorAll('[data-min]').forEach((b) => {
+      b.onclick = () => {
+        if (startFocus(state, now(state), +b.dataset.min)) { haptic(10); save(); drawFocus(); }
+      };
+    });
+    return;
+  }
+  showSheet(`${studyHead()}
+    <div class="st-clock crt" id="stClock">${clockText(focusLeftMin(state, t))}</div>
+    <p class="muted" id="stFocusLine">${focusLeftMin(state, t) > 0 ? `Focus time running: ${f.minutes} minutes. You can leave Glowstead and come back.` : 'Time is up. Well done.'}</p>
+    <div class="row"><button class="btn" id="stFocusEnd">${focusLeftMin(state, t) > 0 ? 'Stop early' : 'Collect the fuel'}</button></div>`);
+  wireStudyTabs();
+  $('stFocusEnd').onclick = endFocus;
+}
+
+function clockText(mins) {
+  const secs = Math.max(0, Math.round(mins * 60));
+  return `${String(Math.floor(secs / 60)).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`;
+}
+
+function endFocus() {
+  const r = finishFocus(state, now(state));
+  if (!r) return;
+  persistOnce();
+  save();
+  updateHUD();
+  if (r.wasDormant) wakeAt = performance.now() / 1000;
+  if (r.counted > 0) {
+    haptic([10, 30, 14]);
+    floatText('reactor', 0, `+${formatDuration(r.fuelH || 0.0001)} fuel`, '#b6ff6a');
+    toast(`${r.counted} minutes of focus: +${formatDuration(r.fuelH)} fuel and +${r.xp} XP.${r.wasDormant ? ' Mabel is running again.' : ''}`);
+  } else if (r.minutes > 0) {
+    toast("That's two hours of focus time today already. Lovely work, but it earns nothing more today.");
+  } else {
+    toast('Stopped before a full minute. No harm done.');
+  }
+  if (sheetFor && sheetFor.kind === 'study') drawFocus();
+}
+
+// Ticks the focus clock while the study sheet is open, and collects finished sessions.
+function tickFocus() {
+  const f = state.study && state.study.focus;
+  if (!f) return;
+  const left = focusLeftMin(state, now(state));
+  if (sheetFor && sheetFor.kind === 'study' && studyTab === 'f') {
+    const c = $('stClock');
+    if (c) c.textContent = clockText(left);
+  }
+  if (left <= 0) endFocus();
+}
+setInterval(tickFocus, 1000);
 
 // ---------- actions ----------
 function doRefuel() {
@@ -482,10 +678,7 @@ function doHarvestOne(i) {
   }
 }
 
-$('actRefuel').onclick = () => {
-  if (state.fuel > FUEL_MAX_H - 0.5) { toast("Mabel's already full. She appreciates the thought."); return; }
-  doRefuel();
-};
+$('actRefuel').onclick = openStudy;
 $('fuelBtn').onclick = openReactor;
 
 $('actHarvest').onclick = () => {
@@ -582,8 +775,8 @@ function welcomeBack(awayH, result) {
     <p>You were away ${formatDuration(awayH)}.</p>
     <ul>${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>
     <p class="quip">${quip}</p>
-    <div class="row">${dormant ? '<button class="btn" id="wbWake">Start Mabel up</button>' : '<button class="btn" id="wbOk">Righto</button>'}</div>`);
-  if (dormant) $('wbWake').onclick = () => { closeModal(); doRefuel(); };
+    <div class="row">${dormant ? '<button class="btn" id="wbWake">Study to start Mabel up</button>' : '<button class="btn" id="wbOk">Righto</button>'}</div>`);
+  if (dormant) $('wbWake').onclick = () => { closeModal(); openStudy(); };
   else $('wbOk').onclick = closeModal;
 }
 
@@ -592,9 +785,9 @@ function firstVisit() {
     <p>The world ended a while back. Out here it mostly stayed ended. But Mabel, the old farm reactor, has been coaxed back to life, and the paddock beside her has started to grow things again. Strange things. Glowing things.</p>
     <ul>
       <li>Tap a plot to plant, water and harvest.</li>
-      <li>Keep Mabel fuelled. A full tank lasts 8 days.</li>
+      <li>Study to keep Mabel fuelled. Each right answer to a course question is ${FUEL_RIGHT_H} hours of fuel, and a full tank lasts 8 days.</li>
       <li>If she runs dry, the farm simply pauses until you're back. Nothing dies.</li>
-      <li>Drag to move about, pinch or double-tap to zoom, and tap Turn to swing the camera round.</li>
+      <li>Swipe or tap the arrows to flick between the farm's cameras. Free look lets you move about yourself.</li>
     </ul>
     <p class="quip">In the event of survival, please enjoy your farm.</p>
     <div class="row"><button class="btn" id="fvGo">Get started</button></div>`);
@@ -803,7 +996,55 @@ function start() {
 
 start();
 
-// ---------- camera keys: one finger moves by default; the Turn key swaps it to turning ----------
+// ---------- security cameras: flick between fixed views; Free look hands the camera back ----------
+let camClock = 0;
+function camLabel() {
+  $('camName').textContent = scene.camMode() === 'fixed' ? `CAM ${scene.camIndex() + 1} · ${scene.camName()}` : 'FREE LOOK';
+}
+function camTime() {
+  const d = new Date(now(state));
+  $('camTime').textContent = d.toLocaleTimeString('en-AU', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+}
+function saveCam() {
+  try { store.setItem('glowstead-cam', JSON.stringify({ mode: scene.camMode(), ix: scene.camIndex() })); } catch { /* fine */ }
+}
+function switchCam(d) {
+  closeSheet();
+  if (scene.camMode() !== 'fixed') setFree(false);
+  scene.nextCam(d);
+  haptic(6);
+  camLabel();
+  saveCam();
+}
+function setFree(on) {
+  closeSheet();
+  scene.setCamMode(on ? 'free' : 'fixed');
+  $('camFree').setAttribute('aria-pressed', String(on));
+  $('camTurn').hidden = !on;
+  $('camHome').hidden = !on;
+  document.body.classList.toggle('free-look', on);
+  camLabel();
+  saveCam();
+}
+$('camPrev').onclick = () => switchCam(-1);
+$('camNext').onclick = () => switchCam(1);
+$('camFree').onclick = () => {
+  const on = scene.camMode() !== 'free';
+  setFree(on);
+  haptic(6);
+  toast(on ? 'Free look. Drag to move about, pinch to zoom. Tap Free again for the cameras.' : 'Back on the cameras. Swipe to change view.');
+};
+(() => {
+  let saved = null;
+  try { saved = JSON.parse(store.getItem('glowstead-cam') || 'null'); } catch { /* fine */ }
+  if (saved && Number.isInteger(saved.ix) && saved.ix > 0 && saved.ix < scene.camCount) scene.setCam(saved.ix);
+  if (saved && saved.mode === 'free') setFree(true);
+  camLabel();
+  camTime();
+  camClock = setInterval(camTime, 1000);
+})();
+
+// ---------- camera keys (free look): one finger moves by default; the Turn key swaps it to turning ----------
 $('camTurn').onclick = () => {
   const turning = scene.dragMode() !== 'turn';
   scene.setDragMode(turning ? 'turn' : 'move');

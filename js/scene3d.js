@@ -261,7 +261,16 @@ export function createScene(canvas) {
     home.portrait = portrait;
     controls.maxDistance = dist * 1.6;
     homeMinDist = 3.5;
-    if (!focused) {
+    if (!focused && camMode === 'fixed') {
+      // The cameras are bolted in place: refit the current one to the new screen shape.
+      controls.minDistance = homeMinDist;
+      const pose = camPose(camIx);
+      camBase.t.copy(pose.t);
+      camBase.p.copy(pose.p);
+      controls.target.copy(pose.t);
+      camera.position.copy(pose.p);
+      framed = true;
+    } else if (!focused) {
       controls.minDistance = homeMinDist;
       controls.target.copy(home.target);
       if (!framed) {
@@ -386,6 +395,7 @@ export function createScene(canvas) {
     focused = null;
     controls.minDistance = homeMinDist;
     // Go back to wherever the player was looking before, not all the way home.
+    if (camMode === 'fixed') { glideTo(camBase.t.clone(), camBase.p.clone(), 1.0); swayFrom = performance.now() + 1000; back = null; return; }
     if (back) glideTo(back.t, back.p, 1.0);
     else glideTo(home.target.clone(), home.pos.clone(), 1.0);
     back = null;
@@ -425,6 +435,66 @@ export function createScene(canvas) {
     controls.target.lerpVectors(glide.fT, glide.toT, e);
     camera.position.lerpVectors(glide.fP, glide.toP, e);
     if (k >= 1) glide = null;
+  }
+
+  // ---------- security cameras: fixed views of the farm, flicked between like CCTV ----------
+  // Each camera looks at a spot (t) from a spot (p). The first is the usual view of the paddock,
+  // worked out to fit the screen. Phones stand upright, so their cameras step back a little (pull).
+  const CAMS = [
+    { name: 'PADDOCK', home: true },
+    { name: 'GARDEN BEDS', t: [2.0, 0.35, 0.1], p: [3.4, 4.6, 6.4], pull: 1.35 },
+    { name: 'MABEL', t: [-3.3, 1.5, 0.3], p: [0.4, 2.9, 4.6], pull: 1.3 },
+    { name: 'BACK YARD', t: [-0.6, 0.6, -15.5], p: [4.6, 4.2, -5.4], pull: 1.15 },
+    { name: 'ROADHOUSE', t: [-1.6, 2.0, -24.0], p: [6.8, 3.4, -14.2], pull: 1.15 },
+    { name: 'HOMESTEAD', t: [12.5, 2.4, -10.5], p: [5.2, 3.6, -1.2], pull: 1.2 },
+  ];
+  let camMode = 'fixed';
+  controls.enabled = false;
+  let camIx = 0;
+  let cutAt = -10;
+  let swayFrom = 0;
+  const camBase = { t: new THREE.Vector3(), p: new THREE.Vector3() };
+  function camPose(i) {
+    const c = CAMS[i];
+    if (c.home) return { t: home.target.clone(), p: home.pos.clone() };
+    const t = new THREE.Vector3(...c.t);
+    const p = new THREE.Vector3(...c.p);
+    if (home.portrait) p.sub(t).multiplyScalar(c.pull || 1.2).add(t);
+    return { t, p };
+  }
+  function setCam(i, how = 'cut') {
+    camIx = ((i % CAMS.length) + CAMS.length) % CAMS.length;
+    focused = null;
+    back = null;
+    controls.minDistance = homeMinDist;
+    const pose = camPose(camIx);
+    camBase.t.copy(pose.t);
+    camBase.p.copy(pose.p);
+    if (how === 'glide') {
+      glideTo(pose.t, pose.p, 1.0);
+    } else {
+      glide = null;
+      controls.target.copy(pose.t);
+      camera.position.copy(pose.p);
+      cutAt = performance.now();
+    }
+    swayFrom = performance.now() + (how === 'glide' ? 1000 : 0);
+    return CAMS[camIx].name;
+  }
+  function setCamMode(m) {
+    camMode = m;
+    controls.enabled = m === 'free';
+    if (m === 'fixed') setCam(camIx, 'glide');
+  }
+  // A fixed camera sweeps slowly from side to side, like the real thing on its bracket.
+  const swayOff = new THREE.Vector3();
+  function stepSway(ms) {
+    if (camMode !== 'fixed' || glide || focused) return;
+    const k = Math.min(1, Math.max(0, (ms - swayFrom) / 2500));
+    const yaw = 0.06 * Math.sin(ms / 1000 * 0.22) * k;
+    swayOff.copy(camBase.p).sub(camBase.t).applyAxisAngle(THREE.Object3D.DEFAULT_UP, yaw);
+    controls.target.copy(camBase.t);
+    camera.position.copy(camBase.t).add(swayOff);
   }
 
   // ---------- screen positions, for the labels that float over each bed ----------
@@ -550,13 +620,15 @@ export function createScene(canvas) {
 
 
     stepGlide();
+    stepSway(info.time);
     stepBursts(t);
     controls.update();
     if (!glide) clampTarget();
     if (++frameNo % shadowEvery === 0) renderer.shadowMap.needsUpdate = true;
     governor.tick(performance.now(), info.full !== false);
     // Dormant: the finishing pass drains the colour from the whole scene.
-    post.render(t, { night, dust: w.dust, dormant });
+    const cutK = Math.max(0, 1 - (performance.now() - cutAt) / 260);
+    post.render(t, { night, dust: w.dust, dormant, cctv: camMode === 'fixed' && !focused ? 1 : 0, cut: cutK });
   }
 
   // For the private test tools: lets a test script move the camera.
@@ -567,7 +639,14 @@ export function createScene(canvas) {
     weather: () => lastWeather,
     post,
     quality: governor,
-    busy: () => !!glide,
+    busy: () => !!glide || performance.now() - cutAt < 300,
+    setCam: (i, how) => setCam(i, how),
+    nextCam: (d) => setCam(camIx + d),
+    camIndex: () => camIx,
+    camCount: CAMS.length,
+    camName: () => CAMS[camIx].name,
+    camMode: () => camMode,
+    setCamMode,
     focusOn,
     zoomAt,
     unfocus,

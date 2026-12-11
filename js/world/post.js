@@ -24,12 +24,14 @@ const GradeShader = {
     contrast: { value: 1.08 },
     saturation: { value: 1.0 },
     dormant: { value: 0 },
+    cctv: { value: 0 },
+    cut: { value: 0 },
   },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `
     uniform sampler2D tDiffuse; uniform vec2 texel; uniform float time; uniform float exposure; uniform float sharpen;
     uniform float vignette; uniform float grain; uniform float warm; uniform float contrast; uniform float saturation;
-    uniform float dormant;
+    uniform float dormant; uniform float cctv; uniform float cut;
     varying vec2 vUv;
     float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)) + time) * 43758.5453); }
     // Filmic tone mapping (the same curve three.js uses), then into screen colour.
@@ -86,6 +88,17 @@ const GradeShader = {
       vec2 cell = floor(vUv * vec2(420.0, 260.0));
       float fleck = step(0.99965, fract(sin(dot(cell, vec2(41.7, 289.3)) + floor(time * 4.0) * 7.13) * 43758.5453));
       c = mix(c, c * 0.7 + vec3(0.02), fleck * 0.45);
+      // Security camera: fine scanlines, a slow rolling band, and a burst of static when the view cuts.
+      if (cctv > 0.0) {
+        float line = mod(floor(gl_FragCoord.y * 0.5), 2.0);
+        c *= 1.0 - cctv * 0.07 * line;
+        float roll = fract(vUv.y * 0.6 - time * 0.06) - 0.5;
+        c += cctv * 0.03 * exp(-roll * roll * 180.0);
+      }
+      if (cut > 0.0) {
+        float n = hash(floor(gl_FragCoord.xy * 0.5) + floor(time * 30.0) * 17.0);
+        c = mix(c, vec3(n * 0.8 + 0.1), cut * 0.75);
+      }
       gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
     }`,
 };
@@ -149,7 +162,7 @@ export function createPost(renderer, scene, camera) {
 
   let dormantK = 0;
   let lastT = 0;
-  function render(t, { night, dust, dormant }) {
+  function render(t, { night, dust, dormant, cctv = 0, cut = 0 }) {
     // Ease in and out of the dormant look over a second and a half.
     const dt = Math.min(0.1, Math.max(0, t - lastT));
     lastT = t;
@@ -165,6 +178,8 @@ export function createPost(renderer, scene, camera) {
     u.contrast.value = 1.06 - dust * 0.05;
     u.saturation.value = 0.98 - dust * 0.1;
     u.dormant.value = dormantK;
+    u.cctv.value = cctv;
+    u.cut.value = cut;
     composer.render();
   }
 
