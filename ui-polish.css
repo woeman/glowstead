@@ -1,0 +1,168 @@
+/* v1.2 Golden hour: a cleaner, warmer finish for every screen, in step with the painted prototype.
+   Loaded after style.css and only overrides it. The newspapers keep their own looks.
+   Blur is used only on sheets and cards that come and go: always-on HUD pieces sit over the live
+   3D scene, and blurring that every frame costs too much on mid-range phones. */
+@font-face { font-family: 'Homestead Serif'; src: url(vendor/fonts/oldstandard-bold.woff2) format('woff2'); font-weight: 700; font-display: swap; }
+
+:root {
+  --glass: rgba(27, 19, 12, 0.86);
+  --glass-soft: rgba(27, 19, 12, 0.78);
+  --wash: rgba(255, 240, 220, 0.06);
+  --wash-2: rgba(255, 240, 220, 0.1);
+  --line: rgba(255, 226, 180, 0.14);
+  --line-2: rgba(255, 226, 180, 0.24);
+  --cream: #fbf1df;
+  --cream-dim: #cdb894;
+  --sun: #ffd27a;
+  --paint: var(--cream);
+  --paint-dim: var(--cream-dim);
+  --ink: var(--cream);
+  --ink-soft: var(--cream-dim);
+  --shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
+  --head: 'Homestead Serif', Georgia, 'Times New Roman', serif;
+  --btn-grad: linear-gradient(180deg, #ffc56b, #ee9327);
+}
+
+/* ---- The shared surface: warm smoked glass with a fine edge, in place of the screwed steel plate ---- */
+.panel, .fuel, .round, .sheet, .card, .banner, .key, .toast {
+  background: var(--glass);
+  background-blend-mode: normal;
+  border: 1px solid var(--line);
+  box-shadow: inset 0 1px 0 rgba(255, 240, 215, 0.08), var(--shadow);
+  color: var(--cream);
+}
+.panel::before, .sheet::before, .card::before { display: none; }
+.sheet, .card {
+  background: var(--glass-soft);
+  -webkit-backdrop-filter: blur(18px) saturate(1.25);
+  backdrop-filter: blur(18px) saturate(1.25);
+}
+
+/* Readouts keep their amber, but on dark glass rather than an old tube. */
+.crt {
+  background: var(--glass);
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 1px var(--line), var(--shadow);
+  text-shadow: 0 0 8px rgba(255, 170, 60, 0.4);
+}
+
+/* ---- Top bar ---- */
+.fuel { clip-path: none; border-radius: 18px; min-height: 40px; padding: 0 12px; gap: 8px; }
+.fuel-label { font-family: var(--plate); font-weight: 700; font-size: 13px; letter-spacing: 0.1em; color: var(--cream); opacity: 1; }
+.fuel-bar, .fuel-bar.crt { width: 58px; height: 8px; padding: 0; border-radius: 4px; background: var(--wash-2); box-shadow: none; }
+.fuel-fill { border-radius: 4px; background: linear-gradient(90deg, #ee9327, #ffd27a); filter: none; box-shadow: 0 0 8px rgba(255, 179, 71, 0.55); }
+.fuel-fill.low { background: linear-gradient(90deg, #d8452a, #ff8a5a); }
+.fuel-text { color: var(--sun); text-shadow: none; font-size: 13px; }
+.clock { min-height: 40px; border-radius: 18px; }
+.round { width: 44px; height: 44px; border-radius: 50%; }
+
+/* ---- Bottom bar: a floating glass tab bar, no hazard stripes ---- */
+.hud-bottom {
+  bottom: calc(env(safe-area-inset-bottom) + 12px);
+  gap: 2px;
+  padding: 8px 8px;
+  border-radius: 24px;
+}
+.hud-bottom::after { display: none; }
+.act {
+  min-height: 56px;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 2px;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  box-shadow: none;
+  font-family: var(--plate);
+  font-weight: 700;
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
+  color: var(--cream-dim);
+  transition: background 0.15s ease, transform 0.08s ease;
+}
+.act .ico { width: 24px; height: 24px; color: var(--amber); filter: drop-shadow(0 0 5px rgba(255, 170, 60, 0.45)); }
+.act:active:not(:disabled) { transform: scale(0.96); background: var(--wash-2); box-shadow: none; }
+.act:disabled { color: #6f6350; }
+.act-office span { font-family: var(--mono); color: var(--sun); text-shadow: none; }
+.badge { top: 2px; right: 14%; min-width: 18px; padding: 3px 5px 2px; border-radius: 9px; background: #ee6a2a; color: #fff6e8; text-shadow: none; box-shadow: 0 0 0 2px rgba(27, 19, 12, 0.9); font-size: 11px; text-align: center; }
+
+/* ---- Camera keys and the camera name ---- */
+.key { border-radius: 16px; }
+.key svg { color: var(--cream); }
+.key[aria-pressed="true"] { background: rgba(255, 179, 71, 0.18); color: var(--amber); box-shadow: inset 0 0 0 1px rgba(255, 179, 71, 0.55), var(--shadow); }
+.cam-name { border-radius: 17px; letter-spacing: 0.08em; }
+.cam-arrow { border-radius: 50%; }
+
+/* ---- Sheets and cards ---- */
+.sheet { border-radius: 24px; padding: 20px 18px 16px; }
+.card { border-radius: 24px; padding: 22px 20px 18px; }
+.sheet-grab::after { background: var(--line-2); box-shadow: none; }
+.sheet h2, .card h2 {
+  font-family: var(--head);
+  font-weight: 700;
+  font-size: 24px;
+  line-height: 1.15;
+  letter-spacing: 0;
+  text-transform: none;
+  text-shadow: none;
+  color: var(--cream);
+}
+.card h3, .of-body h3 { font-family: var(--plate); font-weight: 700; font-size: 12px; letter-spacing: 0.14em; color: var(--sun); }
+.sheet .quip, .card .quip { background: rgba(12, 8, 5, 0.55); border-radius: 12px; box-shadow: inset 0 0 0 1px var(--line); text-shadow: 0 0 6px rgba(255, 170, 60, 0.35); }
+.sheet-close { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: var(--wash); box-shadow: none; color: var(--cream); }
+.modal { background: radial-gradient(ellipse at center, rgba(18, 12, 6, 0.35), rgba(8, 5, 3, 0.72)); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+
+/* ---- Bars: smooth glowing fills rather than LED segments ---- */
+.bar { height: 8px; padding: 0; border-radius: 4px; background: var(--wash-2); box-shadow: none; }
+.bar > span { border-radius: 4px; background: linear-gradient(90deg, #6fd64a, #c9ff8a); filter: none; box-shadow: 0 0 8px rgba(182, 255, 106, 0.45); }
+.bar.fuelbar > span { background: linear-gradient(90deg, #ee9327, #ffd27a); filter: none; box-shadow: 0 0 8px rgba(255, 179, 71, 0.5); }
+
+/* ---- Buttons: sun-warmed amber, rounded, big enough for a thumb ---- */
+.row { gap: 8px; }
+.btn {
+  min-height: 44px;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--btn-grad);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 8px 20px rgba(238, 147, 39, 0.28);
+  color: #2a1606;
+  font-family: var(--plate);
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: 0.03em;
+  text-transform: none;
+  text-shadow: none;
+}
+.btn:active:not(:disabled) { transform: scale(0.97); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4); }
+.btn.ghost { background: var(--wash); color: var(--cream); border: 1px solid var(--line-2); box-shadow: none; }
+.btn.small { min-height: 34px; padding: 6px 12px; border-radius: 11px; font-size: 13px; }
+.btn.of-blake { background: linear-gradient(180deg, #8a6426, #5a3c10); color: #ffe2a8; box-shadow: inset 0 1px 0 rgba(255, 230, 180, 0.3); }
+
+/* ---- Seed list and study answers: soft rows with a coloured edge ---- */
+.seed { border: 1px solid var(--line); border-left: 4px solid var(--amber-dim); border-radius: 14px; background: var(--wash); box-shadow: none; }
+.seed b { font-family: var(--head); font-weight: 700; font-size: 17px; letter-spacing: 0; text-transform: none; }
+.seed .count { text-shadow: none; }
+.seg { border-radius: 14px; padding: 3px; gap: 3px; background: var(--wash); box-shadow: inset 0 0 0 1px var(--line); }
+.seg button { border-radius: 11px; background: transparent; font-family: var(--plate); font-weight: 700; font-size: 12.5px; color: var(--cream-dim); }
+.seg button[aria-pressed="true"] { background: rgba(255, 179, 71, 0.2); color: var(--sun); text-shadow: none; box-shadow: inset 0 0 0 1px rgba(255, 179, 71, 0.45); }
+.st-deck select { border-radius: 12px; background: rgba(12, 8, 5, 0.6); box-shadow: inset 0 0 0 1px var(--line); }
+.st-topic { font-family: var(--plate); font-weight: 700; color: var(--sun); opacity: 0.8; }
+.st-q .opt { border-radius: 12px; background: var(--wash); box-shadow: inset 0 0 0 1px var(--line); }
+.st-q .opt.right { background: rgba(120, 220, 90, 0.14); }
+.st-q .opt.wrong { background: rgba(255, 106, 74, 0.14); }
+.st-x { border-radius: 12px; }
+.of-row { border-bottom-color: var(--line); }
+.of-what b { font-size: 15.5px; }
+
+/* ---- Messages ---- */
+.toast { border-radius: 16px; color: var(--sun); text-shadow: none; }
+.banner { border-radius: 20px; overflow: hidden; }
+.banner::after { width: 4px; background: var(--btn-grad); opacity: 1; }
+.banner b { font-family: var(--head); font-weight: 700; font-size: 16px; letter-spacing: 0; text-transform: none; color: var(--sun); }
+
+/* ---- Keyboard focus and motion ---- */
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--sun); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .sheet, .act, .btn { animation: none; transition: none; }
+}
