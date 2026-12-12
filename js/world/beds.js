@@ -2,7 +2,9 @@
 import * as THREE from 'three';
 import { CROPS } from '../crops.js';
 import { isRipe } from '../state.js';
-import { rng, contactShadow, bakeGroup } from './util.js';
+import { rng, contactShadow, bakeGroup, canvasTex } from './util.js';
+
+const UP = new THREE.Vector3(0, 1, 0);
 import { heightAt, fieldSpot } from './ground.js';
 import { PHONE } from './quality.js';
 import { imgSrc } from '../paper-util.js';
@@ -279,7 +281,7 @@ export function createBeds(scene, T, positions, field = null) {
   stalkGeo.translate(0, 0.5, 0);
   const gourdGeo = gourdGeometry();
   const stemGeo = new THREE.CylinderGeometry(0.012, 0.02, 0.1, 6);
-  // For the tall crops and the trees (Will, Dec 12): a grain head, a corn cob, a trunk, a canopy.
+  // For the tall crops and the trees (Will, Dec 12): a grain head, a corn cob, a trunk.
   const headGeo = new THREE.SphereGeometry(0.03, 8, 6);
   headGeo.scale(1, 4.2, 1);
   headGeo.translate(0, 0.11, 0);
@@ -287,21 +289,77 @@ export function createBeds(scene, T, positions, field = null) {
   cobGeo.scale(1, 3.4, 1);
   const trunkGeo = new THREE.CylinderGeometry(0.06, 0.1, 1, 7);
   trunkGeo.translate(0, 0.5, 0);
-  const canopyGeo = new THREE.IcosahedronGeometry(0.5, 1);
-  {
-    // Lumpy, so the crowns don't read as balls.
-    const q = canopyGeo.attributes.position;
-    for (let i = 0; i < q.count; i++) {
-      const k = 1 + 0.16 * Math.sin(q.getX(i) * 9.1 + q.getY(i) * 5.3) * Math.cos(q.getZ(i) * 7.7);
-      q.setXYZ(i, q.getX(i) * k, q.getY(i) * k * 0.8, q.getZ(i) * k);
+  // Bark: grey-brown with long cracks running up it.
+  const barkTex = canvasTex(64, 256, (c, w, h) => {
+    const q = rng(4411);
+    c.fillStyle = '#8a7462';
+    c.fillRect(0, 0, w, h);
+    for (let k = 0; k < 60; k++) {
+      const v = 70 + Math.floor(q() * 90);
+      c.fillStyle = `rgba(${v}, ${v * 0.85 | 0}, ${v * 0.7 | 0}, 0.55)`;
+      c.fillRect(q() * w, q() * h, 1 + q() * 4, 20 + q() * 90);
     }
-    canopyGeo.computeVertexNormals();
-  }
-  const barkMat = new THREE.MeshStandardMaterial({ color: '#6b5444', roughness: 0.95 });
-  const canopyMats = {};
-  const canopyMat = (id) => canopyMats[id] || (canopyMats[id] = new THREE.MeshStandardMaterial({ color: new THREE.Color(CROPS[id].leaf).multiplyScalar(0.85), roughness: 0.85, flatShading: true }));
+    c.fillStyle = 'rgba(30, 22, 16, 0.7)';
+    for (let k = 0; k < 14; k++) c.fillRect(q() * w, q() * h, 1, 30 + q() * 120);
+  }, { repeat: [1, 2] });
+  const barkMat = new THREE.MeshStandardMaterial({ map: barkTex, color: '#b0a090', roughness: 0.95 });
+  const stakeMat = new THREE.MeshStandardMaterial({ color: '#c8b07a', roughness: 0.7 });
+  const peaFlowerMat = new THREE.MeshStandardMaterial({ color: '#f4e8f4', roughness: 0.6 });
+  // A tapered piece of branch, base at the origin, one long.
+  const limbGeo = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true);
+  limbGeo.translate(0, 0.5, 0);
+  // A leafy sprig: a twig with a few dozen small leaves round it, drawn on a card with see-through
+  // gaps between the leaves. White, so each crop tints it its own green.
+  const sprigTex = canvasTex(256, 256, (c, w, h) => {
+    const q = rng(9127);
+    c.clearRect(0, 0, w, h);
+    c.strokeStyle = 'rgba(90, 70, 50, 1)';
+    c.lineWidth = 3;
+    const twigs = [];
+    for (let k = 0; k < 5; k++) {
+      const a = -Math.PI / 2 + (q() - 0.5) * 2.2;
+      const len = 70 + q() * 50;
+      const ex = w / 2 + Math.cos(a) * len;
+      const ey = h * 0.85 + Math.sin(a) * len;
+      c.beginPath(); c.moveTo(w / 2, h * 0.85); c.lineTo(ex, ey); c.stroke();
+      twigs.push([w / 2, h * 0.85, ex, ey]);
+    }
+    for (let k = 0; k < 70; k++) {
+      const [ax, ay, bx, by] = twigs[k % twigs.length];
+      const t = 0.25 + q() * 0.85;
+      const x = ax + (bx - ax) * t + (q() - 0.5) * 30;
+      const y = ay + (by - ay) * t + (q() - 0.5) * 30;
+      if (x < 14 || x > w - 14 || y < 14 || y > h - 14) continue;
+      const v = 150 + Math.floor(q() * 105);
+      c.save();
+      c.translate(x, y);
+      c.rotate(q() * Math.PI * 2);
+      const L = 11 + q() * 9;
+      const g2 = c.createLinearGradient(-L, 0, L, 0);
+      g2.addColorStop(0, `rgb(${v * 0.75 | 0}, ${v * 0.8 | 0}, ${v * 0.75 | 0})`);
+      g2.addColorStop(1, `rgb(${v}, ${v}, ${v})`);
+      c.fillStyle = g2;
+      c.beginPath(); c.ellipse(0, 0, L, L * 0.42, 0, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = `rgba(${v * 0.6 | 0}, ${v * 0.65 | 0}, ${v * 0.55 | 0}, 0.8)`;
+      c.lineWidth = 1;
+      c.beginPath(); c.moveTo(-L * 0.9, 0); c.lineTo(L * 0.9, 0); c.stroke();
+      c.restore();
+    }
+  });
+  const sprigGeo = new THREE.PlaneGeometry(1, 1);
+  const treeLeafMats = {};
+  const treeLeafMat = (id, deep) => {
+    const key = id + (deep ? ':deep' : '');
+    if (!treeLeafMats[key]) {
+      const col = new THREE.Color(CROPS[id].leaf);
+      if (deep) col.multiplyScalar(0.55);
+      treeLeafMats[key] = new THREE.MeshStandardMaterial({ map: sprigTex, color: col, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.8 });
+    }
+    return treeLeafMats[key];
+  };
   // How many plants stand on one tile or in one bed: a single tree, or a little row of anything else.
-  const isTree = (id) => shapeOf(id) === 'tree';
+  // Trees and the climbing peas stand one to a tile (two to a bed), the rest in little rows.
+  const isTree = (id) => shapeOf(id) === 'tree' || shapeOf(id) === 'vine';
 
   // Every leaf, bud and flower is its own small mesh while a plant is built; merging them by
   // material afterwards turns a few hundred draws per bed into a handful.
@@ -312,7 +370,7 @@ export function createBeds(scene, T, positions, field = null) {
     return g;
   }
   function freePlants(group) {
-    if (!shared.size) [leafGeo, broadLeafGeo, photoLeafGeo, photoBroadGeo, cardGeo, cupGeo, flowerGeo, bulbGeo, budGeo, stalkGeo, gourdGeo, stemGeo, headGeo, cobGeo, trunkGeo, canopyGeo].forEach((x) => shared.add(x));
+    if (!shared.size) [leafGeo, broadLeafGeo, photoLeafGeo, photoBroadGeo, cardGeo, cupGeo, flowerGeo, bulbGeo, budGeo, stalkGeo, gourdGeo, stemGeo, headGeo, cobGeo, trunkGeo, limbGeo, sprigGeo].forEach((x) => shared.add(x));
     group.traverse((o) => { if (o.isMesh && !shared.has(o.geometry)) o.geometry.dispose(); });
   }
   function buildPlantParts(id, f, seed) {
@@ -354,6 +412,17 @@ export function createBeds(scene, T, positions, field = null) {
       const o = new THREE.Mesh(geo, mat);
       o.position.set(x, y, z);
       o.scale.set(sx, sy, sz);
+      o.castShadow = false;
+      g.add(o);
+      return o;
+    };
+    // A branch or stake from point a along direction d, len long, tapering from r0 to r1.
+    const limb = (a, d, len, r0, r1, mat = barkMat) => {
+      const geo = r1 === r0 ? limbGeo : new THREE.CylinderGeometry(r1, r0, 1, 6, 1, true).translate(0, 0.5, 0);
+      const o = new THREE.Mesh(geo, mat);
+      if (geo === limbGeo) o.scale.set(r0, len, r0); else o.scale.set(1, len, 1);
+      o.position.copy(a);
+      o.quaternion.setFromUnitVectors(UP, d);
       o.castShadow = false;
       g.add(o);
       return o;
@@ -419,43 +488,132 @@ export function createBeds(scene, T, positions, field = null) {
       return g;
     }
     if (id === 'tree') {
-      // A small orchard tree, three metres or so when grown: a leaning trunk, a few limbs and a
-      // lumpy crown. Rattle Beans hang their pods underneath; Saltbush carries little berries.
+      // A small orchard tree, four metres or so when grown (Will, Dec 12: less cartoony). A trunk
+      // that bends a little as it goes up, five or six limbs forking into twigs, and the leaves as
+      // clumps of leafy sprigs at the ends of the twigs, the way a real tree's crown is made,
+      // with darker sprigs deeper in for shade. Rattle Beans hang their pods underneath;
+      // Saltbush carries little berries among the leaves.
       const H = 4.4 * s;
-      const trunk = part(trunkGeo, barkMat, 0, 0, 0, 1 + f * 0.8, H * 0.5, 1 + f * 0.8);
-      trunk.rotation.z = (r() - 0.5) * 0.12;
-      const top = new THREE.Vector3(0, H * 0.5, 0).applyEuler(trunk.rotation);
-      const cm = canopyMat(cropId);
-      const crowns = [[0, 0.62, 0, 1.0], [0.42, 0.5, 0.1, 0.72], [-0.36, 0.52, -0.2, 0.75], [0.05, 0.48, 0.42, 0.7], [-0.1, 0.78, -0.05, 0.6]];
-      crowns.forEach(([cx, cy, cz, cs], k) => {
-        const w = H * 0.26 * cs;
-        const limb = part(trunkGeo, barkMat, top.x, top.y * 0.9, top.z, 0.45, Math.hypot(cx, cy - 0.5, cz) * H * 0.6 + 0.05, 0.45);
-        limb.lookAt(top.x + cx * H, top.y * 0.9 + (cy - 0.45) * H, top.z + cz * H);
-        limb.rotateX(Math.PI / 2);
-        const c = part(canopyGeo, cm, top.x + cx * H * 0.55, H * cy, top.z + cz * H * 0.55, w * 2, w * 1.6, w * 2);
-        c.rotation.y = k * 1.3;
-      });
-      // A few real leaves standing out of the crown so it isn't too smooth up close.
-      for (let k = 0; k < 10; k++) {
-        const a = (k / 10) * Math.PI * 2;
-        const l = new THREE.Mesh(leafGeo, M.leaf);
-        l.scale.set(0.14 * s, 0.22 * s, 0.22 * s);
-        l.position.set(Math.cos(a) * H * 0.3, H * (0.5 + r() * 0.25), Math.sin(a) * H * 0.3);
-        l.rotation.set(0, a + Math.PI / 2, 0);
-        l.rotateX(-0.9);
-        g.add(l);
+      const base = 0.075 + 0.05 * f;
+      // The trunk: three pieces, each leaning a little more than the last.
+      let at = new THREE.Vector3(0, 0, 0);
+      let dir = new THREE.Vector3((r() - 0.5) * 0.12, 1, (r() - 0.5) * 0.12).normalize();
+      const trunkTop = H * 0.44;
+      for (let k = 0; k < 3; k++) {
+        const len = trunkTop / 3 / dir.y;
+        const rad = base * (1 - k * 0.22);
+        limb(at, dir, len, rad, rad * 0.8);
+        at = at.clone().addScaledVector(dir, len * 0.97);
+        dir = dir.clone().add(new THREE.Vector3((r() - 0.5) * 0.2, 0, (r() - 0.5) * 0.2)).normalize();
+      }
+      const tips = [];
+      const nb = 5 + (r() < 0.5 ? 1 : 0);
+      const a0 = r() * Math.PI * 2;
+      for (let k = 0; k <= nb; k++) {
+        // The last one carries on up as the leader.
+        const lead = k === nb;
+        const a = a0 + (k / nb) * Math.PI * 2 + (r() - 0.5) * 0.6;
+        const up = lead ? 1.6 + r() : 0.55 + r() * 0.5;
+        const from = lead ? at.clone() : at.clone().addScaledVector(dir, -H * (0.02 + r() * 0.1));
+        const d = lead ? dir.clone().add(new THREE.Vector3((r() - 0.5) * 0.3, 0, (r() - 0.5) * 0.3)).normalize() : new THREE.Vector3(Math.cos(a), up, Math.sin(a)).normalize();
+        const len = H * (lead ? 0.28 : 0.3 + r() * 0.1);
+        const rad = base * (lead ? 0.6 : 0.5);
+        limb(from, d, len, rad, rad * 0.45);
+        const end = from.clone().addScaledVector(d, len);
+        tips.push([end, 1]);
+        // Two twigs off each limb, from partway along.
+        for (let j = 0; j < 2; j++) {
+          const t = 0.45 + r() * 0.35;
+          const p = from.clone().addScaledVector(d, len * t);
+          const side = a + (j ? 0.9 : -0.9) + (r() - 0.5) * 0.4;
+          const td = new THREE.Vector3(Math.cos(side) * 0.8, 0.45 + r() * 0.5, Math.sin(side) * 0.8).add(d).normalize();
+          const tl = H * (0.12 + r() * 0.08);
+          limb(p, td, tl, rad * 0.4, rad * 0.18);
+          tips.push([p.clone().addScaledVector(td, tl), 0.75]);
+        }
+      }
+      // Leafy sprigs round each twig's end, the outer ones in the light, inner ones in shade.
+      const lm = treeLeafMat(cropId, false);
+      const dm = treeLeafMat(cropId, true);
+      const crownMid = new THREE.Vector3(0, H * 0.66, 0);
+      for (const [tip, k] of tips) {
+        const cr = H * 0.13 * k;
+        const out = tip.clone().sub(crownMid).setY(0).normalize();
+        for (let q = 0; q < 7; q++) {
+          const c = part(sprigGeo, q < 5 ? lm : dm, 0, 0, 0);
+          const sc = H * (0.2 + r() * 0.08) * (0.7 + 0.3 * k);
+          c.scale.set(sc, sc, sc);
+          const v = new THREE.Vector3(r() - 0.5, (r() - 0.35) * 0.8, r() - 0.5).normalize().multiplyScalar(cr * (q < 5 ? 0.6 + r() * 0.4 : 0.2));
+          if (q >= 5) v.addScaledVector(out, -cr * 0.4);
+          c.position.copy(tip).add(v);
+          c.rotation.set((r() - 0.5) * 1.4, r() * Math.PI * 2, (r() - 0.5) * 1.4);
+        }
       }
       if (f > 0.45) {
         const pods = cropId === 'rattlebean';
-        const n = pods ? 16 : 26;
-        for (let k = 0; k < n; k++) {
-          const a = r() * Math.PI * 2;
-          const d = H * (0.16 + r() * 0.2);
-          const y = H * (0.42 + r() * 0.3);
-          if (pods) part(headGeo, M.fruit, Math.cos(a) * d, y, Math.sin(a) * d, 0.7, -1.1, 0.7);
-          else part(budGeo, M.fruit, Math.cos(a) * d, y, Math.sin(a) * d, 2.2, 2.2, 2.2);
+        for (const [tip, k] of tips) {
+          const n = pods ? (k === 1 ? 3 : 1) : (k === 1 ? 4 : 2);
+          for (let q = 0; q < n; q++) {
+            const v = new THREE.Vector3(r() - 0.5, -0.4 - r() * 0.4, r() - 0.5).normalize().multiplyScalar(H * 0.1 * k);
+            const pp = tip.clone().add(v);
+            if (pods) {
+              // Long bean pods hanging straight down on short stalks.
+              const pd = part(headGeo, M.fruit, pp.x, pp.y, pp.z, 0.6, -1.4 - r() * 0.5, 0.45);
+              pd.rotation.set((r() - 0.5) * 0.3, r() * 3, (r() - 0.5) * 0.3);
+            } else {
+              // A little bunch of berries.
+              for (let b = 0; b < 4; b++) part(budGeo, M.fruit, pp.x + (r() - 0.5) * 0.06, pp.y + (r() - 0.5) * 0.05, pp.z + (r() - 0.5) * 0.06, 1.5, 1.5, 1.5);
+            }
+          }
         }
       }
+      return g;
+    }
+    if (id === 'vine') {
+      // A tall climbing pea (Will, Dec 12: more tall crops): a teepee of three bamboo stakes about
+      // two metres high, tied at the top, with a vine winding up each one, pairs of round leaves,
+      // curling tendrils, flowers and then pods hanging off it.
+      const H = 2.1 * s;
+      const top = new THREE.Vector3((r() - 0.5) * 0.04, H, (r() - 0.5) * 0.04);
+      for (let k = 0; k < 3; k++) {
+        const a = (k / 3) * Math.PI * 2 + r() * 0.3;
+        const b0 = new THREE.Vector3(Math.cos(a) * 0.24, 0, Math.sin(a) * 0.24);
+        const sd = top.clone().add(new THREE.Vector3(0, 0.12, 0)).sub(b0);
+        const slen = sd.length();
+        limb(b0, sd.normalize(), slen + 0.12, 0.011, 0.008, stakeMat);
+        // The vine winds up the stake, reaching higher as the plant grows.
+        const reach = 0.25 + 0.72 * Math.min(1, f * 1.1);
+        const n = Math.max(3, Math.floor(18 * reach));
+        let prev = b0.clone();
+        for (let q = 1; q <= n; q++) {
+          const t = (q / n) * reach;
+          const tw = q * 1.9 + k;
+          const p = b0.clone().lerp(top, t).add(new THREE.Vector3(Math.cos(tw) * 0.035, 0, Math.sin(tw) * 0.035));
+          const seg = p.clone().sub(prev);
+          limb(prev, seg.clone().normalize(), seg.length() * 1.05, 0.006, 0.005, M.stalk);
+          prev = p;
+          // A pair of leaves at every other joint, a tendril between.
+          if (q % 2 === 0) for (const sgn of [-1, 1]) {
+            const l = new THREE.Mesh(broadLeafGeo, M.leaf);
+            const ls = (0.11 + r() * 0.04) * (0.6 + 0.4 * s);
+            l.scale.set(ls * 0.8, ls, ls);
+            l.position.copy(p);
+            l.rotation.set(0, a + Math.PI / 2 * sgn + (r() - 0.5) * 0.8, 0);
+            l.rotateX(-0.7 - r() * 0.5);
+            g.add(l);
+          } else if (f > 0.3) {
+            const td = part(stalkGeo, M.stalk, p.x, p.y, p.z, 0.4, 0.09, 0.4);
+            td.rotation.set(0.9 + r() * 0.6, r() * 6, 0);
+          }
+          if (f > 0.4 && f <= 0.8 && q % 3 === 1 && t > 0.3) part(budGeo, peaFlowerMat, p.x + Math.cos(a) * 0.04, p.y, p.z + Math.sin(a) * 0.04, 1.6, 1.3, 1.6);
+          if (f > 0.6 && q % 3 === 0 && t > 0.2) {
+            const pd = part(headGeo, M.fruit, p.x + Math.cos(tw) * 0.06, p.y - 0.03, p.z + Math.sin(tw) * 0.06, 0.75, -0.9, 0.45);
+            pd.rotation.set((r() - 0.5) * 0.4, r() * 3, (r() - 0.5) * 0.4);
+          }
+        }
+      }
+      // The twine round the top.
+      part(stalkGeo, stakeMat, top.x, top.y + 0.02, top.z, 6, 0.05, 6);
       return g;
     }
     if (id === 'sparkbeet') {

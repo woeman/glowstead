@@ -1,6 +1,6 @@
 // The wider homestead: old tech that still works (a satellite dish, a radio mast with blinking lights,
-// a solar array, a watering drone), and the junk the old world left lying about (a rusted ute,
-// shipping containers, a caravan, a fuel bowser, a toppled wind turbine, a half-buried bus).
+// a solar array, a watering drone), and the junk the old world left lying about
+// (shipping containers, a caravan, a fuel bowser, a toppled wind turbine, a half-buried bus).
 import * as THREE from 'three';
 import { rng, fbm, canvasTex, corrugatedSheet, contactShadow, bakeGroup } from './util.js';
 import { heightAt } from './ground.js';
@@ -64,6 +64,8 @@ export const JUNK_AT = {
   caravan: { x: -34.5, z: 2.5, ry: 1.75 },
   containers: [{ x: -33.5, z: -22.5, ry: 1.45 }, { x: -34.2, z: -19.2, ry: 1.52 }, { x: 37.5, z: -15, ry: -1.6 }],
   solar: { x: -35.5, z: -9.5, ry: 1.57 },
+  // The old servo's bowser, moved off the yard to stand by the caravan (Will, Dec 12).
+  bowser: { x: -32.4, z: 5.6, ry: 2.2 },
 };
 
 export function createJunk(scene, T, { dish: dishAt = null } = {}) {
@@ -97,45 +99,7 @@ export function createJunk(scene, T, { dish: dishAt = null } = {}) {
   dress(rubber, 'tyre', { repeat: [4, 1], tint: '#5a5856', bumpScale: 1.5 });
   const rustMat = M({ map: T.iron.map, color: '#a06a50', roughness: 0.9, metalness: 0.4 });
 
-  // ---------------- A rusted old ute, nose down in the dirt, one wheel gone ----------------
-  {
-    const paint = M({ map: rustPaint(R, '#7f98a6', { wear: 0.7 }), roughness: 0.8, metalness: 0.3 });
-    weather(paint.map, 'rusty-paint');
-    const ute = group(-9.5, -7.5, 0.9, 0.12);
-    ute.rotation.z = 0.06;
-    ute.rotation.x = -0.04;
-    contactShadow(ute, 0, 0, 2.8, 1.5, 0.6);
-    const body = new THREE.Group();
-    body.position.y = 0.55;
-    ute.add(body);
-    add(new THREE.BoxGeometry(4.6, 0.5, 1.75), paint, body, 0, 0.1, 0);
-    // Bonnet slopes down to the grille.
-    const bonnet = add(new THREE.BoxGeometry(1.4, 0.25, 1.7), paint, body, 1.6, 0.42, 0);
-    bonnet.rotation.z = -0.08;
-    // Cab with dark broken windows.
-    add(new THREE.BoxGeometry(1.3, 0.75, 1.65), paint, body, 0.4, 0.72, 0);
-    add(new THREE.BoxGeometry(0.06, 0.48, 1.4), glassDark, body, 1.06, 0.78, 0).rotation.z = 0.35;
-    for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.9, 0.42, 0.04), glassDark, body, 0.45, 0.82, s * 0.83);
-    // The tray, with low sides.
-    for (const [w, d, x, z] of [[2.2, 0.06, -1.2, 0.84], [2.2, 0.06, -1.2, -0.84], [0.06, 1.7, -2.28, 0]]) add(new THREE.BoxGeometry(w, 0.38, d), paint, body, x, 0.52, z);
-    add(new THREE.BoxGeometry(0.15, 0.18, 1.8), chrome, body, 2.32, 0.08, 0);
-    // Headlights, one smashed.
-    add(new THREE.CylinderGeometry(0.1, 0.1, 0.05, 14), chrome, body, 2.32, 0.3, 0.6).rotation.z = Math.PI / 2;
-    add(new THREE.CylinderGeometry(0.1, 0.1, 0.05, 14), darkMetal, body, 2.32, 0.3, -0.6).rotation.z = Math.PI / 2;
-    // Wheels: three flat tyres and a bare hub.
-    for (const [x, z, flat] of [[1.45, 0.86, true], [-1.45, 0.86, true], [-1.45, -0.86, true], [1.45, -0.86, false]]) {
-      if (flat) {
-        const wheel = add(new THREE.TorusGeometry(0.3, 0.13, 10, 20), rubber, ute, x, 0.32, z);
-        wheel.scale.set(1, 0.86, 1);
-        add(new THREE.CylinderGeometry(0.18, 0.18, 0.2, 14), darkMetal, ute, x, 0.32, z).rotation.x = Math.PI / 2;
-      } else {
-        add(new THREE.CylinderGeometry(0.2, 0.2, 0.1, 12), rustMat, ute, x, 0.12, z).rotation.x = Math.PI / 2;
-      }
-    }
-    // A spare tyre and a jerry can in the tray, because of course.
-    add(new THREE.TorusGeometry(0.28, 0.12, 8, 18), rubber, body, -1.4, 0.4, 0.2).rotation.x = Math.PI / 2;
-    add(new THREE.BoxGeometry(0.34, 0.45, 0.16), M({ color: '#6a7a3a', roughness: 0.7 }), body, -1.9, 0.55, -0.45);
-  }
+  // (The rusted ute that used to sit nose down by the shed was towed away, Will, Dec 12.)
 
   // ---------------- Shipping containers, sun-faded, one half sunk in a dune ----------------
   const container = (x, z, ry, colour, label, sink = 0, tilt = 0) => {
@@ -287,7 +251,7 @@ export function createJunk(scene, T, { dish: dishAt = null } = {}) {
 
   // ---------------- A fuel bowser from the old servo, glass dial still intact ----------------
   {
-    const bw = group(-12.3, -1.4, 1.2, 0);
+    const bw = group(JUNK_AT.bowser.x, JUNK_AT.bowser.z, JUNK_AT.bowser.ry, 0);
     const red = M({ map: rustPaint(R, '#b8382a', { size: 256, wear: 0.4 }), roughness: 0.6, metalness: 0.4 });
     weather(red.map, 'red-drum', 0.6);
     add(new THREE.BoxGeometry(0.7, 1.6, 0.5), red, bw, 0, 0.8, 0);

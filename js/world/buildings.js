@@ -1,7 +1,7 @@
-// The farmhouse, rainwater tank, power pole, billboard, sign, and the yard clutter
-// (tyres, drums, crates, the washing line) that makes the place look lived in.
+// The farmhouse, rainwater tank, power pole, Mabel's sign, and the yard clutter
+// (tyres, crates, the washing line) that makes the place look lived in.
 import * as THREE from 'three';
-import { rng, canvasTex, corrugatedSheet, contactShadow, bakeShallow } from './util.js';
+import { rng, canvasTex, contactShadow, bakeShallow } from './util.js';
 import { heightAt } from './ground.js';
 import { createHomestead } from './homestead.js';
 import { dress } from './phototex.js';
@@ -47,11 +47,6 @@ export function createBuildings(scene, T, L) {
   // ---- Materials ----
   const board = new THREE.MeshStandardMaterial({ map: T.weatherboard.map, bumpMap: T.weatherboard.bump, bumpScale: 2.5, roughness: 0.88 });
   const trim = new THREE.MeshStandardMaterial({ color: '#4f8478', roughness: 0.75, map: T.oldWood.map, bumpMap: T.oldWood.bump, bumpScale: 1 });
-  const ironMat = new THREE.MeshStandardMaterial({ map: T.iron.map, bumpMap: T.iron.bump, bumpScale: 1, roughness: 0.6, metalness: 0.55, side: THREE.DoubleSide });
-  const rustIron = new THREE.MeshStandardMaterial({ map: T.iron.map, bumpMap: T.iron.bump, bumpScale: 1, color: '#c08060', roughness: 0.8, metalness: 0.4, side: THREE.DoubleSide });
-  // Real corrugated iron once the photo loads (sheets and the tank only; drums and blades keep the painted metal).
-  dress(ironMat, 'corrugated', { tint: '#e8e8e4', bumpScale: 1 });
-  dress(rustIron, 'corrugated', { tint: '#d8a888', bumpScale: 1 });
   const timber = new THREE.MeshStandardMaterial({ map: T.oldWood.map, bumpMap: T.oldWood.bump, bumpScale: 2, color: '#c8b8a0', roughness: 0.95 });
   const darkTimber = new THREE.MeshStandardMaterial({ map: T.oldWood.map, bumpMap: T.oldWood.bump, bumpScale: 2, color: '#7a6450', roughness: 0.95 });
   const rubber = new THREE.MeshStandardMaterial({ color: '#1e1c1b', roughness: 0.85 });
@@ -134,18 +129,6 @@ export function createBuildings(scene, T, L) {
 
   // (No fence round the paddock any more: Will wanted the front farm open, Dec 12.)
 
-  // ---------------- Billboard ----------------
-  const bb = new THREE.Group();
-  bb.position.set(L.billboard.x, heightAt(L.billboard.x, L.billboard.z), L.billboard.z);
-  bb.rotation.y = L.billboard.ry;
-  scene.add(bb);
-  for (const x of [-1.9, 1.9]) mesh(new THREE.BoxGeometry(0.16, 4.4, 0.16), darkTimber, bb, x, 2.2, -0.05);
-  beam(new THREE.Vector3(-1.9, 0.8, -0.1), new THREE.Vector3(1.9, 2.6, -0.1), 0.08, darkTimber, bb);
-  mesh(new THREE.BoxGeometry(4.9, 2.3, 0.1), darkTimber, bb, 0, 3.4, -0.1);
-  const board2 = mesh(new THREE.PlaneGeometry(4.7, 2.1), new THREE.MeshStandardMaterial({ map: T.billboard.map, bumpMap: T.billboard.bump, bumpScale: 2, roughness: 0.9 }), bb, 0, 3.4, -0.04);
-  board2.rotation.z = -0.02;
-  contactShadow(bb, 0, 0, 2.6, 0.8, 0.4);
-
   // ---------------- The sign beside Mabel ----------------
   const sg = new THREE.Group();
   sg.position.set(L.sign.x, 0, L.sign.z);
@@ -156,19 +139,6 @@ export function createBuildings(scene, T, L) {
   sb.rotation.z = 0.04;
   const face = mesh(new THREE.PlaneGeometry(0.8, 0.34), new THREE.MeshStandardMaterial({ map: T.sign.map, bumpMap: T.sign.bump, bumpScale: 1.5, roughness: 0.9 }), sg, 0, 1.0, 0.067, false);
   face.rotation.z = 0.04;
-
-  // ---------------- A collapsed shed ----------------
-  const shed = new THREE.Group();
-  shed.position.set(L.shed.x, heightAt(L.shed.x, L.shed.z), L.shed.z);
-  shed.rotation.y = 0.6;
-  scene.add(shed);
-  const sheet = (w, h) => uvScale(corrugatedSheet(w, h, { pitch: 0.076, depth: 0.018 }), w / 2, h / 2);
-  mesh(sheet(3, 1.7), rustIron, shed, 0, 0.85, -1);
-  const fallen = mesh(sheet(3.1, 2.3), ironMat, shed, 0.2, 0.85, -0.1);
-  fallen.rotation.set(-Math.PI / 2 + 0.35, 0, 0.1);
-  const side = mesh(sheet(2.0, 1.2), rustIron, shed, -1.5, 0.6, 0);
-  side.rotation.y = Math.PI / 2;
-  for (const [x, z] of [[-1.5, -1], [1.5, -1], [-1.5, 1]]) mesh(new THREE.BoxGeometry(0.1, 1.8, 0.1), darkTimber, shed, x, 0.9, z);
 
   // ---------------- Ruins of an old homestead, out past the creek ----------------
   const stone = new THREE.MeshStandardMaterial({ color: '#c8a888', roughness: 1, map: T.concrete.map, bumpMap: T.concrete.bump, bumpScale: 2 });

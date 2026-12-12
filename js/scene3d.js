@@ -24,7 +24,7 @@ import { createYard, YARD_PATH } from './world/yard.js';
 import { createPond } from './world/pond.js';
 import { createTracks } from './world/tracks.js';
 import { swapPair, underpaint, streakUnder } from './world/phototex.js';
-import { heightAt, layoutField, BACK_POND } from './world/ground.js';
+import { heightAt, layoutField, BACK_POND, GUMS } from './world/ground.js';
 import { FIELD_COUNT } from './state.js';
 
 const BED_X = [-0.5, 2.0, 4.5];
@@ -34,8 +34,9 @@ const TARGET = new THREE.Vector3(0.9, 1.9, 0.4);
 // Where everything sits. Metres; +z is towards the camera at the start.
 const LAYOUT = {
   beds: BED_Z.flatMap((z) => BED_X.map((x) => ({ x, z }))),
-  // Mabel stands off to the west side now, by the old machinery, rather than out the front of the farm.
-  mabel: { x: -8.6, z: -2.2, cableTo: [] },
+  // Mabel stands by the rainwater tank now, tucked in with the house's things (Will, Dec 12),
+  // so the west side of the yard is open ground.
+  mabel: { x: 5.0, z: -4.3, cableTo: [] },
   house: { x: 12.5, z: -10.5, ry: -0.42 },
   tank: { x: 5.6, z: -6.8 },
   pole: { x: 18.2, z: 4.4 },
@@ -47,30 +48,41 @@ const LAYOUT = {
   // [x, z, radius] for the old machinery, sheds, ruins, gums and the roadhouse (Will, Dec 12).
   road: ROAD,
   clearings: [
-    [-9.5, -7.5, 3.2], [-12.3, -1.4, 2.4], [-30, -36, 3], [-14, -4, 3.4], [-32, -36, 6], [-19.5, -27, 3.5],
-    // The caravan, the containers and the solar array, moved just off the green (junk.js JUNK_AT).
-    [-34.5, 2.5, 3.6], [-33.5, -22.5, 4.2], [-34.2, -19.2, 4.2], [37.5, -15, 4.2], [-35.5, -9.5, 5.2],
-    [-10.5, 4.5, 2.2], [19, 3, 2], [-22, -22, 2.6], [28, -30, 2.6], [8, -36, 2.2],
+    [-30, -36, 3], [-32, -36, 6],
+    // The caravan, the containers, the solar array and the old bowser, moved just off the green
+    // (junk.js JUNK_AT). The ute, the broken shed and the billboard are gone (Will, Dec 12).
+    [-34.5, 2.5, 3.6], [-33.5, -22.5, 4.2], [-34.2, -19.2, 4.2], [37.5, -15, 4.2], [-35.5, -9.5, 5.2], [-32.4, 5.6, 2.4],
+    // The gums, moved out to the rim of the green (ground.js GUMS).
+    ...GUMS.map(([x, z]) => [x, z, 2.6]),
     [-1.6, -26.2, 7], [-8.7, -21.8, 2.2], [6.7, -22.6, 3.6],
     ...roadPoles().map(([x, z]) => [x, z, 1.2]),
   ],
-  // The billboards stand out along the road past the roadhouse, where billboards belong,
-  // and the yard runs straight from the paddock to the roadhouse's back step.
-  billboard: { x: -19.5, z: -27, ry: 0.5 },
+  // The hoarding stands out along the road past the roadhouse, and the yard runs straight
+  // from the paddock to the roadhouse's back step.
   hoarding: { x: -12, z: -50, ry: 0.2 },
   diner: { x: -1.6, z: -26.2, ry: -0.08 },
   yard: { path: YARD_PATH, spots: [[-3.0, -12.6, 2.9], [2.85, -16.6, 2.6], [-1.6, -26.2, 7.5]] },
-  sign: { x: -6.6, z: -0.2 },
-  shed: { x: -14, z: -4 },
+  sign: { x: 6.4, z: -2.9 },
   // The second ruin, out the back, made way for the big pond (Will, Dec 12).
   ruins: [{ x: -32, z: -36, ry: 0.3 }],
-  // The clutter sits round the edges now (by Mabel and the tank), out of the way of the planted ground.
-  tyres: [[7.6, -4.4, true, true], [8.3, -5.1, true, false], [7.2, -5.3, false, false], [-10.2, -0.6, true, true], [4.0, -4.0, true, true], [-9.6, 0.9, true, true]],
-  drums: [[8.9, -1.4, 0], [9.1, -0.5, 1], [4.4, -5.6, 2], [-10.6, -3.6, 3], [6.6, -7.6, 0]],
-  crates: [[7.8, -2.6, 0.3], [-8.0, -4.8, 0.8]],
-  clothesline: { x: -4.8, z: -3.2, ry: 0.1 },
+  // The clutter sits together by Mabel and the tank, out of the way of the planted ground.
+  // No more oil drums (Will, Dec 12).
+  tyres: [[7.6, -4.4, true, true], [8.3, -5.1, true, false], [7.2, -5.3, false, false], [8.6, -3.5, true, true], [3.0, -3.6, true, true], [9.2, -4.2, true, true]],
+  drums: [],
+  crates: [[7.8, -2.6, 0.3], [6.9, -1.6, 0.8]],
+  // The washing line, in the side yard between the tank and the house.
+  clothesline: { x: 6.2, z: -10.7, ry: 1.05 },
   farmer: { x: 6.0, z: 0.9, ry: -Math.PI / 2 - 0.35 },
   dog: { x: 6.1, z: 2.0, ry: -2.3 },
+  // What stood round the beds in tile layout 3 ([x, z, radius]): the patch round the beds keeps the
+  // tiles it had then, in the same order, so saves don't shuffle. A tile there that something now
+  // stands on hands its place to the nearest bit of ground that was freed up (ground.js).
+  nearKeep: [
+    [-8.6, -2.2, 2.3], [5.6, -6.8, 2.0], [6.0, 0.9, 0.9], [6.1, 2.0, 0.8], [-6.6, -0.2, 0.8], [18.2, 4.4, 1.2], [-4.8, -3.2, 2.6], [19.5, -1.5, 2.2],
+    [7.6, -4.4, 0.85], [8.3, -5.1, 0.85], [7.2, -5.3, 0.85], [-10.2, -0.6, 0.85], [4.0, -4.0, 0.85], [-9.6, 0.9, 0.85],
+    [8.9, -1.4, 0.75], [9.1, -0.5, 0.75], [4.4, -5.6, 0.75], [-10.6, -3.6, 0.75], [6.6, -7.6, 0.75],
+    [7.8, -2.6, 0.8], [-8.0, -4.8, 0.8],
+  ],
 };
 
 LAYOUT.field.spots = layoutField(LAYOUT, LAYOUT.field, FIELD_COUNT);

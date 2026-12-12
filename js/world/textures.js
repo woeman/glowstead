@@ -395,39 +395,6 @@ export function makeTextures(maxAniso = 8) {
     speckle(g, w, w, R, 40, ['#a89a70'], [4, 14], 0.15);
   });
 
-  T.billboard = pair(1024, 440, (g, hg, w, h) => {
-    g.fillStyle = '#ead6ae';
-    g.fillRect(0, 0, w, h);
-    const sky = g.createLinearGradient(0, 0, 0, h);
-    sky.addColorStop(0, 'rgba(120,180,210,0.6)');
-    sky.addColorStop(1, 'rgba(250,200,140,0.6)');
-    g.fillStyle = sky;
-    g.fillRect(0, 0, w, h);
-    // A tin of peaches with a cheerful glow.
-    g.fillStyle = '#c8ccc8';
-    g.fillRect(80, 120, 220, 260);
-    g.fillStyle = '#e8873e';
-    g.fillRect(80, 170, 220, 160);
-    g.fillStyle = '#f6c070';
-    g.beginPath(); g.arc(190, 250, 60, 0, Math.PI * 2); g.fill();
-    g.fillStyle = 'rgba(180,255,120,0.5)';
-    g.beginPath(); g.arc(190, 250, 90, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#7a321e';
-    g.font = 'bold 84px Georgia, serif';
-    g.fillText('GOLDEN HOUR', 330, 175);
-    g.fillText('PEACHES', 330, 280);
-    g.font = 'italic 48px Georgia, serif';
-    g.fillText('Now with 40% less fallout!', 330, 360);
-    // Weather: fading, peeling, streaks.
-    g.globalCompositeOperation = 'source-atop';
-    speckle(g, w, h, R, 220, ['#f0e6d0', '#c8b498', '#e8dcc4'], [3, 18], 0.3);
-    g.globalCompositeOperation = 'source-over';
-    rustStreaks(g, w, h, R, 20, '110,70,40', 0.4);
-    g.fillStyle = '#8a7058';
-    g.beginPath(); g.moveTo(w, 0); g.lineTo(w - 160, 0); g.lineTo(w, 130); g.fill();
-    speckle(hg, w, h, R, 200, ['#a0a0a0', '#606060'], [4, 20], 0.5);
-  });
-
   T.sign = pair(512, 220, (g, hg, w, h) => {
     g.fillStyle = '#e6d8b4';
     g.fillRect(0, 0, w, h);

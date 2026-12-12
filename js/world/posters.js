@@ -166,14 +166,6 @@ export function createPosters(scene, L, heightAt) {
     return m;
   }
 
-  // Two fresh posters pasted over the left of the old peaches billboard.
-  const bb = new THREE.Group();
-  bb.position.set(L.billboard.x, heightAt(L.billboard.x, L.billboard.z), L.billboard.z);
-  bb.rotation.y = L.billboard.ry;
-  scene.add(bb);
-  paper(bb, 1.32, 1.98, -1.55, 3.42, -0.02, 0.025, pick(0), day);
-  paper(bb, 1.32, 1.98, -0.12, 3.38, -0.015, -0.03, pick(1), day + 1);
-
   // A tall roadside hoarding facing the farm, on two posts with a strut, plywood backing.
   const hd = new THREE.Group();
   const hx = L.hoarding.x;
@@ -208,5 +200,5 @@ export function createPosters(scene, L, heightAt) {
     paper(tp, 0.42, 0.63, 0, 0, 0, 0.04, pick(4), day + 4);
   }
 
-  return { today: [pick(0), pick(1), pick(2)] };
+  return { today: [pick(2), pick(4)] };
 }

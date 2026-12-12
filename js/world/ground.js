@@ -60,10 +60,16 @@ export function layoutField(layout, F, count) {
     [layout.mabel.x, layout.mabel.z, 2.3], [layout.tank.x, layout.tank.z, 2.0],
     [layout.farmer.x, layout.farmer.z, 0.9], [layout.dog.x, layout.dog.z, 0.8],
     [layout.sign.x, layout.sign.z, 0.8], [layout.pole.x, layout.pole.z, 1.2],
-    [layout.clothesline.x, layout.clothesline.z, 2.6], [19.5, -1.5, 2.2],
+    [layout.clothesline.x, layout.clothesline.z, 2.6],
     ...layout.tyres.map(([x, z]) => [x, z, 0.85]), ...layout.drums.map(([x, z]) => [x, z, 0.75]),
     ...layout.crates.map(([x, z]) => [x, z, 0.8]),
   ];
+  // The patch round the beds picks its tiles as it did in layout 3 (see LAYOUT.nearKeep in scene3d.js).
+  const nearKeep = layout.nearKeep || keep;
+  const hits = (list, x, z) => list.some(([kx, kz, r]) => Math.hypot(x - kx, z - kz) < r + F.step / 2 * 0.6);
+  // Ground round the beds that has been freed up since then: it takes the place of any tile there
+  // that something now stands on, and the rest joins the wider farm.
+  const spare = [];
   // Out on the wider green: everything that stands on the ground (sheds, gums, old machinery).
   const wide = keep.concat(layout.clearings || []);
   const onRoad = (x, z) => {
@@ -93,7 +99,14 @@ export function layoutField(layout, F, count) {
     if (x + h > B.x0 - 0.15 && x - h < B.x1 + 0.15 && z + h > B.z0 - 0.15 && z - h < B.z1 + 0.15) continue;
     const [lx, lz] = houseLocal(x, z, layout.house);
     if (lx > -6.4 && lx < 6.4 && lz > -6.8 && lz < 8.6) continue;
-    if ((near ? keep : wide).some(([kx, kz, r]) => Math.hypot(x - kx, z - kz) < r + h * 0.6)) continue;
+    let gone = false;
+    let spareSpot = false;
+    if (near) {
+      const was = hits(nearKeep, x, z);
+      const now = hits(keep, x, z);
+      if (was && (now || hits(wide, x, z))) continue;
+      if (was) { spareSpot = true; } else gone = now;
+    } else if (hits(wide, x, z)) continue;
     if (pondAt(x, z) < 1.3) continue;
     // Nothing planted on the walking tracks (Will, Dec 12).
     if (trackGap(x, z) < 0.55) continue;
@@ -110,10 +123,28 @@ export function layoutField(layout, F, count) {
     if (onPath || layout.yard.spots.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r + 0.8)) continue;
     // Nearest the beds first; the open ground in front of the cameras a little ahead of the far side.
     const d = Math.hypot((x - 2) * 0.9, (z - 0.2) * (z < -2 ? 1.35 : 1));
-    cands.push({ x, z, d, near });
+    if (spareSpot) spare.push({ x, z, d, near: false });
+    else cands.push({ x, z, d, near, gone });
   }
   // The patch round the beds keeps its order, so tiles in older saves stay where they were.
   cands.sort((a, b) => (a.near === b.near ? a.d - b.d : a.near ? -1 : 1));
+  // A tile there that something now stands on moves to the nearest freed-up ground; any freed-up
+  // ground left over joins the wider farm.
+  spare.sort((a, b) => a.d - b.d);
+  for (const c of cands) {
+    if (!c.gone) continue;
+    let best = -1;
+    for (let k = 0; k < spare.length; k++) if (best < 0 || Math.hypot(spare[k].x - c.x, spare[k].z - c.z) < Math.hypot(spare[best].x - c.x, spare[best].z - c.z)) best = k;
+    if (best < 0) continue;
+    const [sp] = spare.splice(best, 1);
+    c.x = sp.x;
+    c.z = sp.z;
+    c.gone = false;
+  }
+  for (let k = cands.length - 1; k >= 0; k--) if (cands[k].gone) cands.splice(k, 1);
+  const wideStart = cands.findIndex((c) => !c.near);
+  cands.splice(wideStart < 0 ? cands.length : wideStart, 0, ...spare);
+  cands.sort((a, b) => (a.near === b.near ? (a.near ? 0 : a.d - b.d) : a.near ? -1 : 1));
   const n = count == null ? cands.length : count;
   for (let i = 0; i < n && i < cands.length; i++) out.push({ x: cands[i].x, z: cands[i].z });
   out.near = Math.min(out.length, cands.filter((q) => q.near).length);
@@ -150,9 +181,26 @@ export const HEAL_CORE = 0.8;
 // The whole map, out to where the dunes start (Will, Dec 12): grass all over, and every bit of it
 // can be planted out to GREEN_CORE. The red plain only shows past its ragged rim.
 export const GREEN = { x: 2, z: -8, rx: 36, rz: 30 };
+// A second oval laid over the back of it, so the green reaches further out the back, past the road
+// poles, while the front and sides stay where they were (Will, Dec 12: more of it plantable).
+export const GREEN_BACK = { x: 2, z: -13, rx: 34, rz: 31 };
 export const GREEN_CORE = 0.86;
+// The gums: [x, z, size, seed, alive]. They stood about the green; now they ring its edge, so the
+// whole green can be planted (Will, Dec 12).
+export const GUMS = [
+  [31.8, -33.9, 1.25, 11, true], [38.6, 1.2, 1.05, 12, false], [-25.5, -36.2, 1.5, 13, false],
+  [21.5, -41.8, 1.4, 14, true], [8.8, -46.1, 1.2, 16, false],
+];
+const ovalAt = (o, x, z) => Math.hypot((x - o.x) / o.rx, (z - o.z) / o.rz);
 export function greenAt(x, z) {
-  return Math.hypot((x - GREEN.x) / GREEN.rx, (z - GREEN.z) / GREEN.rz);
+  return Math.min(ovalAt(GREEN, x, z), ovalAt(GREEN_BACK, x, z));
+}
+// A point on the rim of the green at angle a, d of the way out (d near GREEN_CORE and beyond):
+// whichever oval reaches further that way.
+export function greenRim(a, d) {
+  const p = (o) => [o.x + Math.cos(a) * o.rx * d, o.z + Math.sin(a) * o.rz * d];
+  const [p1, p2] = [p(GREEN), p(GREEN_BACK)];
+  return greenAt(p1[0], p1[1]) >= greenAt(p2[0], p2[1]) ? p1 : p2;
 }
 export function healedAt(x, z) {
   const d = Math.min(greenAt(x, z), Math.hypot((x - HEAL.x) / HEAL.rx, (z - HEAL.z) / HEAL.rz), Math.hypot((x - HEAL2.x) / HEAL2.rx, (z - HEAL2.z) / HEAL2.rz));
@@ -580,8 +628,7 @@ export function createGround(scene, T, layout) {
     do {
       const a = R() * Math.PI * 2;
       const d = GREEN_CORE + 0.04 + R() * 0.3;
-      x = GREEN.x + Math.cos(a) * GREEN.rx * d;
-      z = GREEN.z + Math.sin(a) * GREEN.rz * d;
+      [x, z] = greenRim(a, d);
       heal = healedAt(x, z);
     } while ((!isClear(x, z, layout) || z > 3.5) && ++tries < 40);
     const sc = 0.7 + R() * 0.9;
@@ -664,8 +711,7 @@ export function createGround(scene, T, layout) {
   tufts('grass-dry', crossGeo(0.36, 0.32), Math.round(480 * SCENERY.grass), () => {
     const a = R() * Math.PI * 2;
     const d = GREEN_CORE + R() * 0.4;
-    const x = GREEN.x + Math.cos(a) * GREEN.rx * d;
-    const z = GREEN.z + Math.sin(a) * GREEN.rz * d;
+    const [x, z] = greenRim(a, d);
     const h = healedAt(x, z);
     return h >= 0.05 && h <= 0.6 && isClear(x, z, layout) ? [x, z] : null;
   }, 1.1, '#f0e8d8');
@@ -812,12 +858,8 @@ export function createGround(scene, T, layout) {
     lit.userData.keep = true;
     scene.add(lit);
   }
-  gum(-10.5, 4.5, 1.25, 11, true);
-  gum(19, 3, 1.05, 12);
-  gum(-22, -22, 1.5, 13);
-  gum(28, -30, 1.4, 14, true);
+  for (const [x, z, s, seed, alive] of GUMS) gum(x, z, s, seed, alive);
   gum(-38, -48, 1.7, 15);
-  gum(8, -36, 1.2, 16);
 
   // ---- Far-off mesas, flat-topped and banded, softened by haze ----
   const mesaMat = new THREE.MeshStandardMaterial({ color: '#b07a5e', roughness: 1 });

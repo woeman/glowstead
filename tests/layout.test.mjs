@@ -15,7 +15,7 @@ const src = fs.readFileSync(new URL('scene3d.js', G), 'utf8');
 const a = src.indexOf('const LAYOUT = {');
 const b = src.indexOf('\n};', a);
 const pre = src.slice(src.indexOf('const BED_X'), src.indexOf('const TARGET'));
-const LAYOUT = new Function('YARD_PATH', 'ROAD', 'roadPoles', pre + src.slice(a, b + 3).replace('const LAYOUT =', 'return'))(YARD_PATH, D.ROAD, D.roadPoles);
+const LAYOUT = new Function('YARD_PATH', 'ROAD', 'roadPoles', 'GUMS', pre + src.slice(a, b + 3).replace('const LAYOUT =', 'return'))(YARD_PATH, D.ROAD, D.roadPoles, ground.GUMS);
 
 const all = ground.layoutField(LAYOUT, LAYOUT.field, null);
 assert.equal(all.length, state.FIELD_COUNT, `ground.js lays out ${all.length} tiles, the Fields map has ${state.FIELD_COUNT}: set WIDE_TILES to ${all.length - (state.FIELD_COUNT - state.WIDE_TILES)}`);
