@@ -19,6 +19,7 @@ import {
 import { loadBank, decks, nextQuestion } from './study.js';
 import { createScene } from './scene3d.js';
 import { randomBulletin } from './gags.js';
+import { musicOn, toggleMusic } from './music.js';
 import { weatherAt } from './weather.js';
 import { renderPaper, editionDay, PAPERS, wirePost } from './paper.js';
 import { PHONE } from './world/quality.js';
@@ -1350,6 +1351,7 @@ $('menuBtn').onclick = () => {
       <button class="btn ghost" id="mGuide">Field guide</button>
       <button class="btn ghost" id="mPaper">Read the paper</button>
       <button class="btn ghost" id="mWireless">Tune the wireless</button>
+      <button class="btn ghost" id="mMusic">Music: ${musicOn() ? 'on' : 'off'}</button>
       <button class="btn ghost" id="mVerandah">Sit on the verandah (watch a day go by)</button>
       <button class="btn ghost" id="mInstall">Add to your home screen</button>
       <button class="btn ghost" id="mExport">Save a backup file</button>
@@ -1361,6 +1363,7 @@ $('menuBtn').onclick = () => {
   $('mGuide').onclick = () => fieldGuide(false);
   $('mVerandah').onclick = () => { closeModal(); startVerandah(); };
   $('mWireless').onclick = wireless;
+  $('mMusic').onclick = () => { $('mMusic').textContent = 'Music: ' + (toggleMusic() ? 'on' : 'off'); };
   $('mPaper').onclick = () => { closeModal(); openPaper(); };
   $('mInstall').onclick = installHelp;
   $('mExport').onclick = exportSave;

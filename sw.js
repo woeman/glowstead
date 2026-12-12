@@ -1,8 +1,8 @@
 // Offline support: keep a copy of the game's files so it opens without a connection.
-const CACHE = 'glowstead-v1.5.0';
+const CACHE = 'glowstead-v1.5.1';
 const FILES = [
   './', 'index.html', 'style.css', 'ui-polish.css', 'manifest.webmanifest',
-  'js/main.js', 'js/state.js', 'js/study.js', 'js/economy.js', 'js/gazette-lines.js', 'js/gazette-greening.js', 'js/world/pond.js', 'js/crops.js', 'js/crop-cards.js', 'js/scene3d.js',
+  'js/main.js', 'js/music.js', 'js/state.js', 'js/study.js', 'js/economy.js', 'js/gazette-lines.js', 'js/gazette-greening.js', 'js/world/pond.js', 'js/crops.js', 'js/crop-cards.js', 'js/scene3d.js',
   'js/world/util.js', 'js/world/textures.js', 'js/world/sky.js', 'js/world/ground.js',
   'js/world/mabel.js', 'js/world/beds.js', 'js/world/buildings.js', 'js/world/characters.js',
   'js/world/homestead.js', 'js/world/distance.js', 'js/weather.js',
@@ -34,6 +34,7 @@ self.addEventListener('activate', (e) => {
 // Network first, so updates arrive straight away; fall back to the saved copy offline.
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
+  if (new URL(e.request.url).pathname.includes('/music/')) return; // songs stream from the network and aren't stored
   e.respondWith(
     fetch(e.request)
       .then((res) => {
