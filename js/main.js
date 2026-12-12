@@ -1,5 +1,6 @@
 // Start-up, input, the main loop and all the on-screen panels.
 import { CROPS, CROP_ORDER } from './crops.js';
+import { CROP_CARDS, cardFor } from './crop-cards.js';
 import {
   HOUR, FUEL_MAX_H, now, newState, simulate, plant, water, harvest, refuel,
   isRipe, isDormant, hoursLeft, loadLocal, saveLocal, clearLocal, serialise, parseSave,
@@ -521,6 +522,7 @@ function refreshSheet(force) {
     ${ripe ? '' : `<p class="muted">${wet ? `Watered. Growing 50% faster for another ${formatDuration((p.wetUntil - t) / HOUR)}.` : 'Dry. Water it to grow 50% faster for a day.'}</p>`}
     <p class="muted">Soil ${soilWord(p.soil)}. ${c.prize ? 'One big pumpkin for the fair.' : `Harvest will be about ${yieldOf(state, i)}.`}${!c.prize && neighbours(i).some((j) => state.plots[j].crop && CROPS[state.plots[j].crop].family === 'herb') ? ' The basil next door is helping.' : ''}</p>
     <p class="quip">${esc(c.blurb)}</p>
+    ${cropFactHTML(p.crop, ripe)}
     <div class="row">${ripe ? '<button class="btn" id="sheetHarvest">Harvest</button>' : `<button class="btn" id="sheetWater" ${wet ? 'disabled' : ''}>Water</button>`}</div>`);
   if (ripe) $('sheetHarvest').onclick = () => { doHarvestOne(i); };
   else if (!wet) {
@@ -937,7 +939,8 @@ function officeFields(t) {
       const c = CROPS[p.crop];
       const ripe = isRipe(p);
       const wet = p.wetUntil > t;
-      panel = head + row(esc(c.name), ripe ? 'Ready to harvest.' : `Ready in ${formatDuration(hoursLeft(p, t))}. Soil ${soilWord(p.soil)}.${wet ? ' Watered.' : ''}`,
+      const said = ripe && cardFor(p.crop);
+      panel = head + row(esc(c.name), ripe ? `Ready to harvest.${said ? ` Mabel: “${esc(said.mabel)}”` : ''}` : `Ready in ${formatDuration(hoursLeft(p, t))}. Soil ${soilWord(p.soil)}.${wet ? ' Watered.' : ''}`,
         ripe ? ob('harvestTile', tileSel, 'Harvest') : ob('waterTile', tileSel, 'Water', !wet));
     }
   }
@@ -1017,12 +1020,20 @@ function officeShop(t, E) {
     const c = CROPS[id];
     const odd = c.season != null ? ' <span class="of-tag">this season only</span>' : '';
     return row(`${cropArt(id)}${esc(c.name)}${odd}`, `${formatDuration(c.growH)} · sells ~${money(c.price)} · you have ${state.seeds[id] || 0}`,
-      ob('seed', `${id}:1`, `1 for ${money(seedPrice(id, t))}`, state.cash >= seedPrice(id, t)) + ob('seed', `${id}:5`, `5 for ${money(seedPrice(id, t) * 5)}`, state.cash >= seedPrice(id, t) * 5));
+      ob('seed', `${id}:1`, `1 for ${money(seedPrice(id, t))}`, state.cash >= seedPrice(id, t)) + ob('seed', `${id}:5`, `5 for ${money(seedPrice(id, t) * 5)}`, state.cash >= seedPrice(id, t) * 5)
+      + (cardFor(id) ? ob('card', id, 'Crop card', true, 'ghost') : ''));
   }).join('');
   return {
     html: `<h3>Seeds</h3>${rows}<p class="muted">Rotate: the same kind of crop twice in a bed tires the soil. Beans feed it, and Saltbush Basil helps the beds beside it.</p>`,
     act: {
       seed: (arg) => { const [id, n] = arg.split(':'); if (buySeeds(state, now(state), id, +n)) officeAct(`Bought ${n} ${CROPS[id].name} seed${n > 1 ? 's' : ''}.`); },
+      card: (id) => {
+        const cc = cardFor(id);
+        if (!cc) return;
+        showModal(`<button class="sheet-close" id="ccClose" aria-label="Close">×</button>${cropCardHTML(cc)}<div class="row"><button class="btn" id="ccBack">Back to the shop</button></div>`);
+        $('ccClose').onclick = closeModal;
+        $('ccBack').onclick = closeModal;
+      },
     },
   };
 }
@@ -1284,9 +1295,37 @@ function fieldGuide(fromWelcome) {
       <li>Swipe to flick between the farm's cameras.</li>
     </ul>
     <p class="quip">Please do not lick the produce.</p>
-    <div class="row"><button class="btn" id="fgGo">${fromWelcome ? 'Enter the farm' : 'Back to the farm'}</button></div>`);
+    <div class="row"><button class="btn" id="fgGo">${fromWelcome ? 'Enter the farm' : 'Back to the farm'}</button><button class="btn ghost" id="fgCards">Crop cards</button></div>`);
   $('fgClose').onclick = closeModal;
   $('fgGo').onclick = closeModal;
+  $('fgCards').onclick = () => cropCards(fromWelcome);
+}
+
+// ---------- crop cards: real Australian crops, a farming fact each, and what Mabel says ----------
+function cropCardHTML(cc) {
+  const here = cc.game && CROPS[cc.game];
+  return `<article class="crop-card">
+    <h3>${esc(cc.name)}${here ? ` <span class="cc-tag">grown here as ${esc(here.name)}</span>` : ''}</h3>
+    <p>${esc(cc.desc)}</p>
+    <p class="muted">${esc(cc.season)} About ${esc(cc.days)} days on a real farm.</p>
+    <p class="cc-fact"><b>Farming fact</b> ${esc(cc.fact)}</p>
+    <p class="quip">Mabel: “${esc(cc.mabel)}”</p>
+  </article>`;
+}
+// A crop's farming fact where the player looks at it, and Mabel's line once it's ripe.
+function cropFactHTML(id, ripe) {
+  const cc = cardFor(id);
+  if (!cc) return '';
+  return `<p class="cc-fact"><b>Farming fact</b> ${esc(cc.fact)}</p>${ripe ? `<p class="quip">Mabel: “${esc(cc.mabel)}”</p>` : ''}`;
+}
+function cropCards(fromWelcome) {
+  showModal(`<button class="sheet-close" id="ccClose" aria-label="Close">×</button>
+    <h2>Crop cards</h2>
+    <p class="muted">Real crops from Australian paddocks. Mabel's glow grows the farm's own odd varieties, but the farming is the same.</p>
+    ${CROP_CARDS.map(cropCardHTML).join('')}
+    <div class="row"><button class="btn ghost" id="ccGuide">Back to the Field guide</button></div>`);
+  $('ccClose').onclick = closeModal;
+  $('ccGuide').onclick = () => fieldGuide(fromWelcome);
 }
 
 // After the first welcome: one nudge towards the first thing to do. Shown once per phone.
