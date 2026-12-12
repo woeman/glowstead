@@ -84,6 +84,24 @@ export function layoutField(layout, F, count) {
     }
     return false;
   };
+  // Round the back and the ends of the Galah Roadhouse the ground is planted right up to it now
+  // (Will, Dec 12: the bare patch beside it, filled with wheat in the finished farm). The front,
+  // with its door, sign and bowsers, stays open.
+  const R = layout.roadhouse;
+  const byRoadhouse = (x, z) => {
+    if (!R) return false;
+    const dx = x - R.x;
+    const dz = z - R.z;
+    if (Math.hypot(dx, dz) > 10) return false;
+    const c = Math.cos(R.ry);
+    const s = Math.sin(R.ry);
+    const lx = dx * c - dz * s;
+    const lz = dx * s + dz * c;
+    return lz < 0.5 && Math.hypot(Math.max(Math.abs(lx) - R.len / 2, 0), lz) - R.rad > 1.3;
+  };
+  const notRoadhouse = (list) => list.filter(([kx, kz]) => !(R && kx === R.x && kz === R.z));
+  const wideNoR = notRoadhouse(wide);
+  const spotsNoR = notRoadhouse(layout.yard.spots);
   const cands = [];
   const h = F.step / 2;
   for (let gx = -40; gx <= 40; gx++) for (let gz = -40; gz <= 40; gz++) {
@@ -106,10 +124,16 @@ export function layoutField(layout, F, count) {
       const now = hits(keep, x, z);
       if (was && (now || hits(wide, x, z))) continue;
       if (was) { spareSpot = true; } else gone = now;
-    } else if (hits(wide, x, z)) continue;
+    } else if (hits(byRoadhouse(x, z) ? wideNoR : wide, x, z)) continue;
     if (pondAt(x, z) < 1.3) continue;
     // Nothing planted on the walking tracks (Will, Dec 12).
-    if (trackGap(x, z) < 0.55) continue;
+    if (trackGap(x, z, true) < 0.55) continue;
+    // The front path came later: a tile round the beds that it crosses moves to freed-up ground.
+    if (trackGap(x, z) < 0.55) {
+      if (!near) continue;
+      if (spareSpot) continue;
+      gone = true;
+    }
     if (!near && onRoad(x, z)) continue;
     let onPath = false;
     const P = layout.yard.path;
@@ -120,7 +144,7 @@ export function layoutField(layout, F, count) {
       const t = Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz)));
       if (Math.hypot(x - ax - bx * t, z - az - bz * t) < 1.45) onPath = true;
     }
-    if (onPath || layout.yard.spots.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r + 0.8)) continue;
+    if (onPath || (byRoadhouse(x, z) ? spotsNoR : layout.yard.spots).some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r + 0.8)) continue;
     // Nearest the beds first; the open ground in front of the cameras a little ahead of the far side.
     const d = Math.hypot((x - 2) * 0.9, (z - 0.2) * (z < -2 ? 1.35 : 1));
     if (spareSpot) spare.push({ x, z, d, near: false });

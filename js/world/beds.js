@@ -831,6 +831,8 @@ export function createBeds(scene, T, positions, field = null) {
   function showcaseCrop(x, z) {
     // The whole west side is one big wheat field, to show what a player can do with Plant all.
     if (x < -13) return 'wheat';
+    // And the ground round the Galah Roadhouse, which used to be a bare patch (Will, Dec 12).
+    if (Math.hypot(x + 1.6, z + 26.2) < 11) return 'wheat';
     // Everywhere else: paddocks about 5 m by 4 m, each one crop, mixed up over the farm.
     const a = Math.floor((x + 200) / 5);
     const b = Math.floor((z + 200) / 3.75);
@@ -861,39 +863,100 @@ export function createBeds(scene, T, positions, field = null) {
     const byCrop = new Map();
     const soil = new THREE.InstancedMesh(fieldSoilGeo, fieldDry, FIELD_N);
     soil.receiveShadow = true;
+    // Where each tile is, for picking out the ones in view (see cullShowcase).
+    const tileX = new Float32Array(FIELD_N);
+    const tileY = new Float32Array(FIELD_N);
+    const tileZ = new Float32Array(FIELD_N);
+    const tileR = new Float32Array(FIELD_N);
     for (let i = 0; i < FIELD_N; i++) {
       const { x, z } = fieldSpot(i, field);
       const ry = (((i * 7919) % 100) / 100 - 0.5) * 0.05;
       tileM.compose(v.set(x, heightAt(x, z), z), q.setFromEuler(e.set(0, ry, 0)), sc.set(1, 1, 1));
       soil.setMatrixAt(i, tileM);
       const id = showcaseCrop(x, z);
+      tileX[i] = x;
+      tileZ[i] = z;
+      tileY[i] = heightAt(x, z) + (isTree(id) ? 1.6 : 0.5);
+      tileR[i] = isTree(id) ? 2.6 : 1.3;
       if (!byCrop.has(id)) byCrop.set(id, []);
       spotsFor(id).forEach(([sx, sz], k) => {
         const s = (isTree(id) ? 0.85 : PHONE ? 0.82 : 0.72) * (0.9 + (((i * 31 + k * 17) % 20) / 100));
         plantM.compose(v.set(sx * S + Math.sin(i + k) * 0.03, 0.03, sz * S + Math.cos(i * 3 + k) * 0.03), q.setFromEuler(e.set(0, (i * 5 + k * 11) % 6, 0)), sc.set(s, s, s));
-        byCrop.get(id).push(tileM.clone().multiply(plantM));
+        byCrop.get(id).push({ M: tileM.clone().multiply(plantM), tile: i, k });
       });
     }
     group.add(soil);
     const inv = new THREE.Matrix4();
     const rel = new THREE.Matrix4();
     const m4 = new THREE.Matrix4();
+    const meshes = [];
     for (const [id, list] of byCrop) {
       const plant = buildPlant(id, 1, 900 + SHOW_CROPS.indexOf(id));
       plant.updateMatrixWorld(true);
       inv.copy(plant.matrixWorld).invert();
+      // Far off, half the plants on a tile are enough: the ones on one diagonal (or the first of two).
+      const farKeep = isTree(id) ? () => true : PHONE ? (k) => k === 0 : (k) => k === 0 || k === 3;
+      const tileOf = Int32Array.from(list, (q) => q.tile);
+      const far = Uint8Array.from(list, (q) => (farKeep(q.k) ? 1 : 0));
       plant.traverse((o) => {
         if (!o.isMesh || !o.visible) return;
         rel.multiplyMatrices(inv, o.matrixWorld);
         const im = new THREE.InstancedMesh(o.geometry, o.material, list.length);
-        list.forEach((M, k) => im.setMatrixAt(k, m4.multiplyMatrices(M, rel)));
+        list.forEach((q, k) => im.setMatrixAt(k, m4.multiplyMatrices(q.M, rel)));
         im.castShadow = false;
         im.receiveShadow = true;
+        // Culled tile by tile instead (cullShowcase), which the whole-mesh test can't do.
         im.frustumCulled = false;
         group.add(im);
+        meshes.push({ im, all: im.instanceMatrix.array.slice(), tileOf, far });
       });
     }
-    show = { group, ver: photoVer };
+    show = { group, ver: photoVer, meshes, tileX, tileY, tileZ, tileR, seen: new Uint8Array(FIELD_N), cam: new Float32Array(32) };
+  }
+
+  // The finished farm has every tile planted: thousands of plants, which used to be drawn whether or
+  // not they were on screen. Each time the camera moves, only the tiles in view are drawn, and the
+  // ones far from the camera with half their plants, which can't be told apart from there.
+  const _frustum = new THREE.Frustum();
+  const _pv = new THREE.Matrix4();
+  const _sphere = new THREE.Sphere();
+  const FAR = 34;
+  function cullShowcase(camera) {
+    if (!show || !show.meshes || !camera) return;
+    const a = camera.matrixWorld.elements;
+    const b = camera.projectionMatrix.elements;
+    const c = show.cam;
+    let same = true;
+    for (let i = 0; i < 16; i++) {
+      if (c[i] !== a[i] || c[16 + i] !== b[i]) same = false;
+      c[i] = a[i];
+      c[16 + i] = b[i];
+    }
+    if (same) return;
+    _pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    _frustum.setFromProjectionMatrix(_pv);
+    const cx = a[12];
+    const cy = a[13];
+    const cz = a[14];
+    const { tileX, tileY, tileZ, tileR, seen } = show;
+    for (let i = 0; i < seen.length; i++) {
+      _sphere.center.set(tileX[i], tileY[i], tileZ[i]);
+      _sphere.radius = tileR[i];
+      if (!_frustum.intersectsSphere(_sphere)) seen[i] = 0;
+      else seen[i] = Math.hypot(tileX[i] - cx, tileY[i] - cy, tileZ[i] - cz) > FAR ? 2 : 1;
+    }
+    for (const { im, all, tileOf, far } of show.meshes) {
+      const out = im.instanceMatrix.array;
+      let n = 0;
+      for (let k = 0; k < tileOf.length; k++) {
+        const v = seen[tileOf[k]];
+        if (!v || (v === 2 && !far[k])) continue;
+        out.set(all.subarray(k * 16, k * 16 + 16), n * 16);
+        n++;
+      }
+      im.count = n;
+      im.instanceMatrix.needsUpdate = true;
+    }
   }
 
   const SPOTS = [[-0.62, -0.4], [0, -0.4], [0.62, -0.4], [-0.62, 0.38], [0, 0.38], [0.62, 0.38]];
@@ -959,8 +1022,9 @@ export function createBeds(scene, T, positions, field = null) {
     });
   }
 
-  function update(t, { state, now, night, dormant, selected, wind, showcase = false }) {
+  function update(t, { state, now, night, dormant, selected, wind, showcase = false, camera = null }) {
     sync(state, showcase);
+    if (showcase) cullShowcase(camera);
     state.plots.forEach((p, i) => {
       const bg = beds[i];
       const wet = p.crop && p.wetUntil > now;

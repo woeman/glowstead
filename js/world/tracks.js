@@ -14,12 +14,18 @@ export const TRACKS = [
   { pts: [[-7.4, -18.1], [-4.6, -19.3], [-2.4, -20.6], [-1.2, -21.5]], w: 0.85 },
   // From the end of the road, across the yard path, along the front of the garden beds to the gate.
   { pts: [[-4.0, -4.9], [-0.6, -3.6], [2.5, -2.75], [6.6, -2.7], [8.95, -2.7]], w: 0.5 },
+  // From the open grass at the front, through where the first patch of crops stood and up the west
+  // side of the garden beds to join the track above (Will, Dec 12). Tiles it crossed moved to
+  // ground nearby, so saves keep every tile.
+  { pts: [[-1.0, 8.4], [-1.5, 5.2], [-2.6, 2.6], [-2.85, -0.6], [-2.2, -3.4]], w: 0.55, fresh: true },
 ];
 
-// How far a point is from the nearest track's edge (negative inside it).
-export function trackGap(x, z) {
+// How far a point is from the nearest track's edge (negative inside it). With old = true, only the
+// tracks that were there before the front path (the farm's tiles were laid out round those).
+export function trackGap(x, z, old = false) {
   let best = Infinity;
-  for (const { pts, w } of TRACKS) {
+  for (const { pts, w, fresh } of TRACKS) {
+    if (old && fresh) continue;
     for (let i = 0; i < pts.length - 1; i++) {
       const [ax, az] = pts[i];
       const bx = pts[i + 1][0] - ax;
