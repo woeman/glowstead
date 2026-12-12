@@ -1,6 +1,9 @@
 /* Lessons (js/tutorial-credit.js): a run of picture cards over the farm, phone first.
    Same warm smoked glass and cream type as the rest of the Golden hour look (ui-polish.css),
-   but opaque behind the card, so no blur sits over the 3D canvas. */
+   but opaque behind the card, so no blur sits over the 3D canvas. Every animation is transform
+   and opacity only, and all of it switches off for prefers-reduced-motion (end of file).
+   Keyframes mostly give only a "from" state, so elements settle back to their own transform
+   (the clippings keep their tilt). */
 .ct-wrap {
   position: fixed;
   inset: 0;
@@ -13,7 +16,7 @@
   font-family: var(--plate);
   animation: ct-in 0.25s ease-out;
 }
-@keyframes ct-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ct-in { from { opacity: 0; } }
 .ct-card {
   position: relative;
   display: flex;
@@ -22,132 +25,235 @@
   height: min(860px, 100%);
   border-radius: 22px;
   overflow: hidden;
-  background: linear-gradient(180deg, #23180f, #160f09 70%);
-  border: 1px solid var(--line, rgba(255, 226, 180, 0.14));
-  box-shadow: inset 0 1px 0 rgba(255, 240, 215, 0.08), 0 18px 44px rgba(0, 0, 0, 0.6);
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(255, 179, 71, 0.08), transparent 60%),
+    linear-gradient(180deg, #23180f, #160f09 70%);
+  border: 1px solid rgba(255, 210, 122, 0.28);
+  /* A warm frame: a dark mat and a fine gold rule just inside the edge. */
+  box-shadow: inset 0 0 0 4px #1a110a, inset 0 0 0 5px rgba(255, 210, 122, 0.16), 0 18px 44px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(0, 0, 0, 0.5);
+  animation: ct-card-in 0.38s cubic-bezier(0.2, 0.9, 0.3, 1.1);
 }
+@keyframes ct-card-in { from { opacity: 0; transform: translateY(18px) scale(0.98); } }
+
+/* ---- Top bar: a progress track with a little harvester riding along it ---- */
 .ct-top {
   position: absolute;
   top: 0; left: 0; right: 0;
-  z-index: 2;
+  z-index: 3;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 10px 18px 14px;
-  background: linear-gradient(180deg, rgba(12, 8, 4, 0.7), transparent);
+  padding: 10px 10px 20px 16px;
+  background: linear-gradient(180deg, rgba(12, 8, 4, 0.8), rgba(12, 8, 4, 0.35) 60%, transparent);
   pointer-events: none;
 }
-.ct-pips { flex: 1; display: flex; gap: 4px; }
-.ct-pips i { flex: 1; height: 4px; border-radius: 2px; background: rgba(255, 240, 220, 0.22); }
-.ct-pips i.done { background: rgba(255, 210, 122, 0.6); }
-.ct-pips i.on { background: var(--sun, #ffd27a); box-shadow: 0 0 8px rgba(255, 179, 71, 0.7); }
+.ct-progress { position: relative; flex: 1; padding-top: 16px; }
+.ct-pips { display: flex; gap: 4px; }
+.ct-pips i { flex: 1; height: 5px; border-radius: 3px; background: rgba(255, 240, 220, 0.18); box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.4); transition: background 0.35s, box-shadow 0.35s, flex-grow 0.35s; }
+.ct-pips i.done { background: linear-gradient(90deg, #c9781e, #ffb347); }
+.ct-pips i.on { flex-grow: 1.8; background: linear-gradient(90deg, #ffb347, var(--sun, #ffd27a)); box-shadow: 0 0 9px rgba(255, 179, 71, 0.75); }
+.ct-rider { position: absolute; top: -2px; left: 5%; width: 30px; transform: translateX(-50%); transition: left 0.55s cubic-bezier(0.3, 0.8, 0.3, 1); filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.6)); }
+.ct-rider .ct-harv { display: block; width: 100%; height: auto; }
+.ct-count { min-width: 34px; font: 12px/1 var(--mono); color: var(--cream-dim, #cdb894); text-align: right; text-shadow: 0 1px 2px #000; }
 .ct-x {
   pointer-events: auto;
   width: 36px; height: 36px;
   border-radius: 50%;
   border: 1px solid var(--line-2, rgba(255, 226, 180, 0.24));
-  background: rgba(20, 12, 6, 0.6);
+  background: rgba(20, 12, 6, 0.7);
   color: var(--cream, #fbf1df);
   font-size: 22px;
   line-height: 1;
   cursor: pointer;
 }
-.ct-scrollbox { flex: 1; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
-.ct-page { padding: 0 18px 18px; font-size: 16px; line-height: 1.5; }
-.ct-page p { margin: 10px 0; }
+
+/* ---- The page and its type ---- */
+.ct-scrollbox { flex: 1; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.ct-page { padding: 0 20px 22px; font-size: 16.5px; line-height: 1.55; }
+.ct-page::after { content: ''; display: block; clear: both; }
+.ct-page p { margin: 11px 0; }
 .ct-page b { color: var(--sun, #ffd27a); font-weight: 700; }
 .ct-page h2 {
-  margin: 2px 0 6px;
+  margin: 4px 0 8px;
   font-family: var(--head, Georgia, serif);
   font-weight: 700;
-  font-size: 27px;
-  line-height: 1.15;
+  font-size: 29px;
+  line-height: 1.12;
+  letter-spacing: 0.005em;
   color: var(--cream, #fbf1df);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
   outline: none;
 }
+.ct-page h2::after { content: ''; display: block; width: 54px; height: 2px; margin-top: 9px; border-radius: 1px; background: linear-gradient(90deg, #ee9327, transparent); }
 .ct-page h3 { margin: 14px 0 4px; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--sun, #ffd27a); }
+.ct-lede::first-letter { float: left; margin: 5px 7px 0 0; font: 700 48px/0.8 var(--head, Georgia, serif); color: var(--sun, #ffd27a); }
 .ct-kicker {
   display: flex;
   justify-content: space-between;
-  margin: 14px 0 0 !important;
+  align-items: center;
+  margin: 16px 0 0 !important;
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: #ee9327;
 }
-.ct-kicker span { color: var(--cream-dim, #cdb894); letter-spacing: 0.06em; font-weight: 500; }
+.ct-kicker .k { padding: 3px 9px; border-radius: 99px; background: rgba(238, 147, 39, 0.13); box-shadow: inset 0 0 0 1px rgba(238, 147, 39, 0.35); color: #ffb347; }
+.ct-kicker span:last-child { color: var(--cream-dim, #cdb894); letter-spacing: 0.06em; font-weight: 500; }
 
-/* Pictures. Painted ones run to the card's edges and fade into it; Cedent plates sit like clippings. */
-.ct-fig { margin: 0 -18px; position: relative; }
-.ct-fig.paint img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+/* Turning cards: out to one side, in from the other. */
+.ct-page.out { opacity: 0; transition: opacity 0.14s ease-in, transform 0.14s ease-in; }
+.ct-page.out.to-next { transform: translateX(-22px); }
+.ct-page.out.to-back { transform: translateX(22px); }
+.ct-page.in-next { animation: ct-enter-r 0.34s cubic-bezier(0.2, 0.8, 0.3, 1); }
+.ct-page.in-back { animation: ct-enter-l 0.34s cubic-bezier(0.2, 0.8, 0.3, 1); }
+@keyframes ct-enter-r { from { opacity: 0; transform: translateX(28px); } }
+@keyframes ct-enter-l { from { opacity: 0; transform: translateX(-28px); } }
+/* The text under the picture settles in a beat after it. */
+.ct-page.in-next > :not(:first-child):not(.ct-sign), .ct-page.in-back > :not(:first-child):not(.ct-sign) { animation: ct-rise 0.45s 0.08s both cubic-bezier(0.2, 0.8, 0.3, 1); }
+@keyframes ct-rise { from { opacity: 0; transform: translateY(8px); } }
+
+/* ---- Pictures ---- */
+.ct-fig { margin: 0 -20px; position: relative; }
+.ct-frame { position: relative; overflow: hidden; }
+/* Painted ones run to the card's edges, drift slowly, and fade into the card. */
+.ct-fig.paint .ct-frame img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; animation: ct-drift 16s ease-out both; }
+@keyframes ct-drift { from { transform: scale(1.09) translateY(-1.5%); } to { transform: scale(1.01); } }
 .ct-fig.paint::after {
   content: '';
   position: absolute;
-  left: 0; right: 0; bottom: 0; height: 40%;
-  background: linear-gradient(180deg, transparent, #1f150d);
+  left: 0; right: 0; bottom: 0; height: 42%;
+  background: linear-gradient(180deg, transparent, rgba(31, 21, 13, 0.75) 60%, #1f150d);
   pointer-events: none;
 }
-.ct-fig.print { margin: 54px 4px 0; padding: 8px 8px 6px; background: #efe4c9 url(art/tex/paper.jpg) center / cover; border-radius: 3px; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55); transform: rotate(-0.6deg); }
-.ct-fig.print img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 1px; }
+.ct-fig.paint::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: radial-gradient(ellipse at 50% 40%, transparent 55%, rgba(20, 10, 4, 0.45));
+  pointer-events: none;
+}
+/* Steam from the old harvester on the first card. */
+.ct-puff { position: absolute; left: 44%; top: 34%; width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 246, 230, 0.55), rgba(255, 246, 230, 0) 70%); opacity: 0; animation: ct-puff 3.6s ease-out infinite; pointer-events: none; }
+.ct-puff:nth-of-type(2) { animation-delay: 1.2s; left: 46%; }
+.ct-puff:nth-of-type(3) { animation-delay: 2.4s; left: 42%; }
+@keyframes ct-puff { 0% { opacity: 0; transform: translate(0, 0) scale(0.5); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(-18px, -60px) scale(2.4); } }
+
+/* Cedent plates: taped-in newspaper clippings, warmed from indigo to sepia so they sit with the paintings. */
+.ct-fig.print {
+  margin: 58px 6px 6px;
+  padding: 9px 9px 7px;
+  isolation: isolate;
+  background: #efe4c9 url(art/tex/paper.jpg) center / cover;
+  border-radius: 2px;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.3) inset, 0 12px 26px rgba(0, 0, 0, 0.55), 0 2px 4px rgba(0, 0, 0, 0.4);
+}
+.ct-fig.print.tilt0 { transform: rotate(-0.8deg); }
+.ct-fig.print.tilt1 { transform: rotate(0.7deg); }
+.ct-fig.print.tilt2 { transform: rotate(-0.4deg); }
+/* Two strips of tape across the top corners. */
+.ct-fig.print::before, .ct-fig.print::after {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  top: -8px;
+  width: 64px; height: 20px;
+  background: linear-gradient(180deg, rgba(246, 234, 200, 0.7), rgba(226, 210, 168, 0.62));
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+.ct-fig.print::before { left: -12px; transform: rotate(-32deg); }
+.ct-fig.print::after { right: -12px; transform: rotate(28deg); }
+.ct-fig.print img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 1px; filter: grayscale(0.6) sepia(0.5) contrast(1.05); mix-blend-mode: multiply; }
 .ct-fig.print figcaption {
   display: flex;
   justify-content: space-between;
   gap: 10px;
-  padding: 6px 2px 0;
-  font: italic 14px/1.3 'Courier Body', Georgia, serif;
+  padding: 7px 2px 0;
+  font: italic 14.5px/1.3 'Courier Body', Georgia, serif;
   color: #3a2c1c;
 }
 .ct-fig.print figcaption span { font-style: normal; font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; color: #7a6548; white-space: nowrap; align-self: end; }
-/* If a picture can't load at all: a warm painted panel instead of a broken image. */
-.ct-fig.empty { min-height: 150px; background: radial-gradient(ellipse at 50% 120%, #ee9327 0%, #a8502e 35%, #3a2414 70%, #1f150d 100%); }
-.ct-fig.empty::before {
-  content: '';
-  position: absolute;
-  left: 50%; bottom: 26%;
-  width: 70px; height: 70px; margin-left: -35px;
-  border-radius: 50%;
-  background: radial-gradient(circle, #ffd890, #ffb347 60%, transparent 62%);
-  opacity: 0.8;
-}
-.ct-fig.print.empty { min-height: 160px; background: #efe4c9 url(art/tex/paper.jpg) center / cover; }
-.ct-fig.print.empty::before { display: none; }
+.ct-page > .ct-fig.print:first-child { animation: ct-pin 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.25) both; }
+@keyframes ct-pin { from { opacity: 0; transform: translateY(-14px) rotate(-3deg) scale(1.03); } }
 
-/* Readouts: the game's amber figures on dark glass. */
+/* Spots: smaller clippings set beside the text, with one strip of tape. */
+.ct-fig.print.spot { float: right; width: 44%; margin: 8px -4px 8px 14px; padding: 6px 6px 5px; }
+.ct-fig.print.spot.left { float: left; margin: 8px 14px 8px -4px; }
+.ct-fig.print.spot.small { width: 34%; }
+.ct-fig.print.spot img { aspect-ratio: auto; max-height: 190px; object-fit: contain; }
+.ct-fig.print.spot figcaption { padding-top: 4px; font-size: 12.5px; }
+.ct-fig.print.spot::before { width: 40px; height: 14px; top: -6px; left: 50%; margin-left: -20px; transform: rotate(-4deg); }
+.ct-fig.print.spot::after { display: none; }
+.ct-readout, .ct-scroll, .ct-widget, .ct-tip, .ct-choices, .ct-steps, .ct-more, .ct-chart, .ct-legend, .ct-sign, .ct-stampzone, .ct-checkbtn { clear: both; }
+
+/* If a picture can't load at all: a warm painted panel instead of a broken image. */
+.ct-fig.empty .ct-frame { min-height: 150px; background: radial-gradient(ellipse at 50% 120%, #ee9327 0%, #a8502e 35%, #3a2414 70%, #1f150d 100%); }
+.ct-fig.print.empty .ct-frame { min-height: 120px; background: none; }
+
+/* ---- Readouts: the game's amber figures on dark glass ---- */
 .ct-readout {
   display: grid;
   gap: 1px;
-  margin: 12px 0;
+  margin: 14px 0;
   border-radius: 14px;
   overflow: hidden;
   background: rgba(255, 226, 180, 0.1);
-  box-shadow: inset 0 0 0 1px var(--line, rgba(255, 226, 180, 0.14));
+  box-shadow: inset 0 0 0 1px var(--line, rgba(255, 226, 180, 0.14)), 0 6px 18px rgba(0, 0, 0, 0.25);
 }
-.ct-readout div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px; background: rgba(10, 6, 3, 0.72); }
+.ct-readout div { display: flex; justify-content: space-between; gap: 12px; padding: 9px 13px; background: rgba(10, 6, 3, 0.72); }
+.in-next .ct-readout div, .in-back .ct-readout div { animation: ct-row 0.4s calc(0.15s + var(--i, 0) * 0.07s) both ease-out; }
+@keyframes ct-row { from { opacity: 0; transform: translateX(-10px); } }
 .ct-readout dt { color: var(--cream-dim, #cdb894); font-size: 14.5px; }
 .ct-readout dd { margin: 0; text-align: right; font: 15px/1.35 var(--mono); color: var(--amber, #ffb347); text-shadow: 0 0 6px rgba(255, 170, 60, 0.45); }
 .ct-readout .hot dd { color: #ff8a5a; text-shadow: 0 0 6px rgba(255, 110, 60, 0.5); }
 .ct-readout .good dd { color: var(--glow, #b6ff6a); text-shadow: 0 0 6px rgba(160, 255, 90, 0.45); }
 
 .ct-tip {
-  padding: 10px 12px;
+  padding: 11px 13px;
   border-left: 3px solid #ee9327;
   border-radius: 4px 12px 12px 4px;
-  background: rgba(238, 147, 39, 0.1);
+  background: linear-gradient(90deg, rgba(238, 147, 39, 0.16), rgba(238, 147, 39, 0.05));
 }
-.ct-page .quip { padding: 8px 12px; border-radius: 12px; font: 14px/1.4 var(--mono); color: var(--amber, #ffb347); background: rgba(12, 8, 5, 0.55); box-shadow: inset 0 0 0 1px var(--line, rgba(255, 226, 180, 0.14)); }
+.ct-page .quip { padding: 9px 12px; border-radius: 12px; font: 14px/1.4 var(--mono); color: var(--amber, #ffb347); background: rgba(12, 8, 5, 0.55); box-shadow: inset 0 0 0 1px var(--line, rgba(255, 226, 180, 0.14)); }
 .ct-page .quip::before { content: '> '; opacity: 0.6; }
 .ct-page .muted { color: var(--cream-dim, #cdb894); font-size: 14px; }
-.ct-steps, .ct-list { margin: 8px 0; padding-left: 22px; }
-.ct-steps li, .ct-list li { margin: 6px 0; }
+.ct-small { margin: 6px 0 0 !important; font-size: 13px; line-height: 1.4; color: var(--cream-dim, #cdb894); }
+.ct-list { margin: 8px 0; padding-left: 22px; }
+.ct-list li { margin: 6px 0; }
+.ct-list li::marker { color: #ee9327; }
 
-/* The cash chart */
-.ct-chart { display: block; width: 100%; margin: 10px 0 0; }
+/* ---- Hands-on panels ---- */
+.ct-widget {
+  position: relative;
+  margin: 14px 0;
+  padding: 12px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(255, 240, 220, 0.06), rgba(10, 6, 3, 0.5));
+  box-shadow: inset 0 0 0 1px var(--line, rgba(255, 226, 180, 0.14)), 0 8px 20px rgba(0, 0, 0, 0.25);
+}
+.ct-widget .btn.small { min-height: 38px; font-size: 14px; }
+.ct-seg { display: flex; gap: 3px; padding: 3px; border-radius: 13px; background: rgba(255, 240, 220, 0.05); box-shadow: inset 0 0 0 1px var(--line, rgba(255, 226, 180, 0.14)); }
+.ct-seg button { flex: 1; min-height: 38px; padding: 4px 6px; border: 0; border-radius: 10px; background: transparent; color: var(--cream-dim, #cdb894); font: 700 13.5px/1.15 var(--plate); cursor: pointer; transition: background 0.25s, color 0.25s, box-shadow 0.25s; }
+.ct-seg button[aria-pressed='true'] { background: rgba(255, 179, 71, 0.2); color: var(--sun, #ffd27a); box-shadow: inset 0 0 0 1px rgba(255, 179, 71, 0.55); }
+.pop { animation: ct-pop 0.4s ease-out; }
+@keyframes ct-pop { 40% { transform: scale(1.05); } }
+
+/* The cash chart: bars grow from the zero line, one month after another. */
+.ct-chart { display: block; width: 100%; margin: 12px 0 0; overflow: visible; }
 .ct-chart .zero { stroke: rgba(255, 240, 220, 0.4); stroke-width: 1; stroke-dasharray: 3 3; }
+.ct-chart .bar { transform-box: fill-box; transform-origin: 50% 100%; }
+.ct-chart .bar.neg { transform-origin: 50% 0%; }
+.in-next .ct-chart .bar, .in-back .ct-chart .bar { animation: ct-grow 0.5s calc(0.25s + var(--i) * 0.06s) both cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+@keyframes ct-grow { from { transform: scaleY(0); } }
 .ct-chart .pos { fill: #ee9327; }
 .ct-chart .neg { fill: #d8452a; }
+.ct-chart .hi { fill: rgba(255, 210, 122, 0); transition: fill 0.25s; }
+.ct-chart .mo.cur .hi { fill: rgba(255, 210, 122, 0.14); }
+.ct-chart .mo.cur .bar.pos { fill: #ffc56b; }
 .ct-chart .crop { fill: var(--glow, #b6ff6a); filter: drop-shadow(0 0 3px rgba(182, 255, 106, 0.8)); }
 .ct-chart text { font: 11px var(--mono); fill: var(--cream-dim, #cdb894); text-anchor: middle; }
+.ct-chart .mo.cur text.m { fill: var(--sun, #ffd27a); }
 .ct-chart text.neg { fill: #ff8a5a; }
 .ct-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 4px 0 0 !important; font-size: 13px; color: var(--cream-dim, #cdb894); }
 .ct-legend .sw { display: inline-block; width: 10px; height: 10px; margin-right: -6px; border-radius: 2px; vertical-align: -1px; }
@@ -155,8 +261,121 @@
 .ct-legend .sw.neg { background: #d8452a; }
 .ct-legend .sw.crop { border-radius: 50%; background: var(--glow, #b6ff6a); }
 
-/* Tables */
-.ct-scroll { overflow-x: auto; margin: 10px -4px; }
+/* The cash tin: a red biscuit tin with a heap of coins that rises and falls. */
+.ct-tinbox { display: grid; grid-template-columns: 96px 1fr; gap: 6px 14px; align-items: center; }
+.ct-tinbox .ct-step, .ct-tinbox .ct-small { grid-column: 1 / -1; }
+.ct-tin { position: relative; width: 92px; height: 92px; }
+.ct-tin-body {
+  position: absolute; left: 6px; right: 6px; bottom: 0; height: 64px;
+  border-radius: 6px 6px 10px 10px;
+  background: linear-gradient(90deg, #6e1f14, #b8412a 30%, #d65a3a 45%, #a83a24 70%, #5c180f);
+  box-shadow: inset 0 3px 0 #e9c46a, inset 0 -4px 0 #e9c46a, inset 0 0 0 1px rgba(0, 0, 0, 0.4), 0 6px 10px rgba(0, 0, 0, 0.5);
+  display: grid; place-items: center;
+}
+.ct-tin-body span { font: 700 9px/1 var(--plate); letter-spacing: 0.14em; text-transform: uppercase; color: #f6dca0; padding: 3px 5px; border: 1px solid rgba(246, 220, 160, 0.6); border-radius: 3px; }
+.ct-tin::before { content: ''; position: absolute; left: 3px; right: 3px; top: 22px; height: 12px; border-radius: 50%; background: radial-gradient(ellipse, #2a120a 50%, #e9c46a 52%, #b08a3a 70%); z-index: 1; }
+.ct-pile { position: absolute; left: 16px; right: 16px; bottom: 62px; height: calc(var(--h, 30%) * 0.3); max-height: 30px; z-index: 2; border-radius: 45% 45% 4px 4px; background: repeating-linear-gradient(0deg, #c98d22 0 3px, #ffd27a 3px 5px, #e0a537 5px 7px); box-shadow: 0 -2px 6px rgba(255, 200, 90, 0.5); transition: height 0.45s cubic-bezier(0.3, 0.8, 0.3, 1.2); }
+.ct-iou { position: absolute; z-index: 3; left: 50%; top: 2px; padding: 2px 7px; border-radius: 2px; background: #f4ead2; color: #b8321c; font: 700 13px/1.2 'Courier Body', Georgia, serif; transform: translateX(-50%) rotate(-8deg) scale(0); transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.5); box-shadow: 0 3px 6px rgba(0, 0, 0, 0.4); }
+.ct-tin.short .ct-iou { transform: translateX(-50%) rotate(-8deg) scale(1); }
+.ct-tin.short .ct-tin-body { animation: ct-wobble 0.5s; }
+.ct-fx { position: absolute; inset: 0; pointer-events: none; overflow: visible; z-index: 4; }
+.ct-tinread p { margin: 0 !important; }
+.ct-mo { font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--cream-dim, #cdb894); }
+.ct-cash { font: 28px/1.15 var(--mono); color: var(--amber, #ffb347); text-shadow: 0 0 10px rgba(255, 170, 60, 0.5); }
+.ct-cash.neg { color: #ff6a4a; text-shadow: 0 0 10px rgba(255, 90, 60, 0.5); }
+.ct-flow { font-size: 13.5px; min-height: 1.4em; }
+.ct-flow .in { color: var(--glow, #b6ff6a); }
+.ct-flow .out { color: #ff8a5a; }
+.ct-step { display: flex; gap: 6px; margin-top: 4px; }
+.ct-step .btn { flex: 1; padding: 6px 8px; }
+.ct-coin { position: absolute; left: 50%; top: 22px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff3c4, #ffd27a 35%, #c98d22 75%, #8a5a10); box-shadow: 0 0 6px rgba(255, 200, 90, 0.7); opacity: 0; }
+.ct-coin.in { animation: ct-coin-in 0.7s both cubic-bezier(0.5, 0, 0.8, 0.6); }
+.ct-coin.out { animation: ct-coin-out 0.9s both cubic-bezier(0.2, 0.6, 0.4, 1); }
+@keyframes ct-coin-in { 0% { opacity: 0; transform: translate(var(--x), -70px) rotate(0deg); } 15% { opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; transform: translate(0, 6px) rotate(var(--r)) scaleX(0.4); } }
+@keyframes ct-coin-out { 0% { opacity: 1; transform: translate(0, 0) scaleX(0.5); } 60% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(70px + var(--x)), -50px) rotate(var(--r)); } }
+.ct-float { position: absolute; left: 50%; top: 0; white-space: nowrap; font: 700 14px/1 var(--mono); opacity: 0; transform: translateX(-50%); animation: ct-float 1.3s both ease-out; text-shadow: 0 1px 3px #000; }
+.ct-float.in { color: var(--glow, #b6ff6a); }
+.ct-float.out { color: #ff8a5a; left: 95%; }
+@keyframes ct-float { 0% { opacity: 0; transform: translate(-50%, 6px); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -34px); } }
+@keyframes ct-wobble { 25% { transform: rotate(-4deg); } 50% { transform: rotate(3deg); } 75% { transform: rotate(-2deg); } }
+
+/* The dealer's sign, swinging gently on two chains. */
+.ct-sign { position: relative; width: max-content; max-width: 100%; margin: 22px auto 6px; padding: 10px 18px 8px; border-radius: 6px; background: linear-gradient(180deg, #f5e7c4, #e2cc98); color: #7a1f12; text-align: center; box-shadow: 0 8px 18px rgba(0, 0, 0, 0.5), inset 0 0 0 3px #f5e7c4, inset 0 0 0 4px #b8321c; transform-origin: 50% -16px; animation: ct-swing 3.8s ease-in-out infinite alternate; }
+.ct-sign i { position: absolute; top: -16px; width: 2px; height: 16px; background: repeating-linear-gradient(180deg, #8a7a5a 0 3px, transparent 3px 5px); }
+.ct-sign i:first-child { left: 22%; }
+.ct-sign i:nth-child(2) { right: 22%; }
+.ct-sign span { display: block; font: 700 23px/1 var(--head, Georgia, serif); letter-spacing: 0.02em; text-transform: uppercase; }
+.ct-sign sup { font-size: 14px; color: #b8321c; }
+.ct-sign small { display: block; margin-top: 3px; font: 700 11px/1 var(--plate); letter-spacing: 0.2em; text-transform: uppercase; color: #5a3a1c; }
+@keyframes ct-swing { from { transform: rotate(-2.2deg); } to { transform: rotate(2.2deg); } }
+
+/* Bars that drain or grow. */
+.tr { height: 12px; border-radius: 6px; background: rgba(255, 240, 220, 0.08); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5); overflow: hidden; }
+.tr .fl { height: 100%; border-radius: 6px; background: linear-gradient(90deg, #c9781e, #ffb347); transform-origin: 0 50%; transition: transform 0.55s cubic-bezier(0.3, 0.8, 0.3, 1); }
+
+/* The 0% race. */
+.ct-race-row { display: grid; grid-template-columns: 104px 1fr 62px; align-items: center; gap: 4px 10px; margin: 6px 0 10px; font-size: 14px; }
+.ct-race-row .nm { color: var(--cream-dim, #cdb894); }
+.ct-race-row .vl { text-align: right; font: 14px var(--mono); color: var(--amber, #ffb347); }
+.ct-race-row .tag { grid-column: 2 / -1; font-size: 13px; font-weight: 700; }
+.ct-race-row .tag:empty { display: none; }
+.ct-race-row.cleared .tag { color: var(--glow, #b6ff6a); animation: ct-rise 0.35s both; }
+.ct-race-row.hot .tag { color: #ff8a5a; animation: ct-rise 0.35s both; }
+.ct-race-row.hot .fl { background: linear-gradient(90deg, #8a2414, #ff6a4a); animation: ct-throb 1.2s ease-in-out 3; }
+.ct-race-row.cleared .fl { background: var(--glow, #b6ff6a); }
+.ct-race .tr .fl { transition: none; }
+.ct-race-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ct-race-m { margin: 0 !important; font-size: 14px; color: var(--cream-dim, #cdb894); }
+.ct-race-m b { font-family: var(--mono); }
+@keyframes ct-throb { 50% { opacity: 0.55; } }
+
+/* The loans' bars. */
+.ct-barrow { display: grid; grid-template-columns: 112px 1fr 66px; align-items: center; gap: 10px; margin: 12px 2px 4px; font-size: 14px; }
+.ct-barrow .nm { color: var(--cream-dim, #cdb894); transition: color 0.3s; }
+.ct-barrow .vl { text-align: right; font: 14px var(--mono); color: var(--amber, #ffb347); }
+.ct-barrow .tr { height: 16px; border-radius: 8px; }
+.ct-barrow.win .fl { background: linear-gradient(90deg, #6aa83a, var(--glow, #b6ff6a)); box-shadow: 0 0 10px rgba(182, 255, 106, 0.5); }
+.ct-barrow.win .nm { color: var(--glow, #b6ff6a); }
+.ct-bars .ct-seg { margin-bottom: 4px; }
+.ct-barnote { min-height: 1.4em; }
+
+/* The card payoff meters. */
+.ct-payoff .ct-seg { margin: 8px 0 10px; }
+.ct-meters { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 1px; border-radius: 12px; overflow: hidden; background: rgba(255, 226, 180, 0.1); }
+.ct-meters div { display: grid; gap: 2px; padding: 8px 10px; background: rgba(10, 6, 3, 0.72); }
+.ct-meters span { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--cream-dim, #cdb894); }
+.ct-meters b { font: 400 17px/1.2 var(--mono) !important; color: var(--amber, #ffb347) !important; text-shadow: 0 0 6px rgba(255, 170, 60, 0.45); white-space: nowrap; }
+.ct-drain { height: 10px; margin: 10px 0 6px; border-radius: 5px; background: rgba(255, 240, 220, 0.08); overflow: hidden; }
+.ct-drain .fl { height: 100%; background: linear-gradient(90deg, #8a2414, #d8452a); transform-origin: 0 50%; }
+.ct-intbar { position: relative; height: 10px; border-radius: 5px; background: rgba(255, 240, 220, 0.08); }
+.ct-intbar .fl { height: 100%; border-radius: 5px; background: linear-gradient(90deg, #c9781e, #ffb347); transform: scaleX(0); transform-origin: 0 50%; }
+.ct-intbar.over .fl { background: linear-gradient(90deg, #c9781e, #ff4a2a); box-shadow: 0 0 10px rgba(255, 90, 50, 0.6); }
+.ct-intbar .mark { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--cream, #fbf1df); box-shadow: 0 0 4px #000; }
+
+/* The savings jar. */
+.ct-jarbox { display: grid; grid-template-columns: 84px 1fr; gap: 8px 14px; align-items: center; overflow: hidden; }
+.ct-jar { position: relative; width: 76px; height: 100px; margin: 0 auto; }
+.ct-jar-glass { position: absolute; inset: 10px 4px 0; border-radius: 12px 12px 16px 16px; border: 2px solid rgba(255, 240, 220, 0.45); background: linear-gradient(90deg, rgba(255, 255, 255, 0.12), transparent 30%, transparent 70%, rgba(255, 255, 255, 0.08)); }
+.ct-jar::before { content: ''; position: absolute; left: 12px; right: 12px; top: 0; height: 12px; border-radius: 3px; background: linear-gradient(180deg, #d0b06a, #8a6a2a); z-index: 2; }
+.ct-jar-fill { position: absolute; left: 7px; right: 7px; bottom: 3px; height: 82px; border-radius: 4px 4px 13px 13px; background: repeating-linear-gradient(0deg, #c98d22 0 4px, #ffd27a 4px 6px, #e0a537 6px 9px); box-shadow: 0 0 12px rgba(255, 200, 90, 0.35); transform: scaleY(0); transform-origin: 50% 100%; transition: transform 0.5s cubic-bezier(0.3, 0.8, 0.3, 1.2); }
+.ct-jar .ct-coin { top: 4px; }
+.ct-jarread p { margin: 0 !important; }
+.ct-jarread .btn { margin-top: 8px; }
+.ct-jar-road { grid-column: 1 / -1; height: 0; position: relative; transition: height 0.3s; }
+.ct-jar-road .ct-harv { position: absolute; left: -90px; bottom: 2px; width: 80px; }
+.ct-jarbox.bought .ct-jar-road { height: 50px; border-bottom: 2px dashed rgba(205, 184, 148, 0.3); }
+.ct-jarbox.bought .ct-jar-road .ct-harv { animation: ct-roll-in 1.8s 0.1s forwards cubic-bezier(0.3, 0.7, 0.4, 1); }
+@keyframes ct-roll-in { to { transform: translateX(calc(var(--run, 300px) / 2 + 50px)); } }
+
+/* The harvester's wheels turn whenever it rolls. */
+.ct-harv .wh { transform-box: fill-box; transform-origin: 50% 50%; }
+.ct-roll .ct-harv .wh, .ct-jarbox.bought .ct-harv .wh { animation: ct-spin 0.6s linear infinite; }
+.ct-jarbox.bought .ct-harv .wh { animation-iteration-count: 3; }
+.ct-harv .trim { filter: drop-shadow(0 0 2px #b6ff6a); }
+@keyframes ct-spin { to { transform: rotate(360deg); } }
+
+/* ---- Tables ---- */
+.ct-scroll { overflow-x: auto; margin: 12px -4px; }
 .ct-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .ct-table th, .ct-table td { padding: 7px 6px; text-align: left; vertical-align: top; border-bottom: 1px solid rgba(255, 226, 180, 0.12); }
 .ct-table tr:first-child th { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--cream-dim, #cdb894); font-weight: 700; }
@@ -165,13 +384,21 @@
 .ct-table tr.best th, .ct-table tr.best td b { color: var(--glow, #b6ff6a); }
 .ct-table td b { color: inherit; }
 .ct-table.cmp td:last-child { font-family: var(--plate); color: var(--cream-dim, #cdb894); white-space: normal; }
+.ct-table.cmp tr.mine { background: rgba(255, 179, 71, 0.1); }
+.ct-table.cmp tr.mine th { color: var(--sun, #ffd27a); }
+.ct-cbar { display: block; height: 5px; margin-top: 5px; width: calc(var(--w) * 100%); min-width: 3px; border-radius: 3px; background: linear-gradient(90deg, #c9781e, #ffb347); transform-origin: 0 50%; }
+.ct-table.cmp tr.mine .ct-cbar { background: linear-gradient(90deg, #ffb347, var(--sun, #ffd27a)); box-shadow: 0 0 8px rgba(255, 179, 71, 0.6); }
+.ct-verdict.grow .ct-cbar { animation: ct-barx 0.7s calc(0.2s + var(--i, 0) * 0.08s) both cubic-bezier(0.2, 0.9, 0.3, 1); }
+.ct-verdict.grow tr { animation: ct-rise 0.35s calc(var(--i, 0) * 0.05s) both; }
+@keyframes ct-barx { from { transform: scaleX(0); } }
 
-.ct-more { margin: 10px 0; padding: 8px 12px; border-radius: 12px; background: rgba(255, 240, 220, 0.05); box-shadow: inset 0 0 0 1px var(--line, rgba(255, 226, 180, 0.14)); font-size: 14.5px; }
+.ct-more { margin: 12px 0; padding: 8px 12px; border-radius: 12px; background: rgba(255, 240, 220, 0.05); box-shadow: inset 0 0 0 1px var(--line, rgba(255, 226, 180, 0.14)); font-size: 14.5px; }
 .ct-more summary { cursor: pointer; color: var(--sun, #ffd27a); font-weight: 700; }
 
-/* Choices and quiz buttons */
-.ct-choices, .ct-opts { display: grid; gap: 8px; margin: 12px 0; }
+/* ---- Your call ---- */
+.ct-choices, .ct-opts { display: grid; gap: 9px; margin: 12px 0; }
 .ct-choice, .ct-opt {
+  position: relative;
   display: grid;
   gap: 2px;
   width: 100%;
@@ -184,32 +411,124 @@
   font: 500 16px/1.3 var(--plate);
   text-align: left;
   cursor: pointer;
+  transition: transform 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.3), box-shadow 0.3s, border-color 0.3s, background 0.3s, opacity 0.3s;
 }
+.ct-choice { grid-template-columns: 58px 1fr; align-items: center; gap: 12px; padding: 8px 12px 8px 8px; }
+.ct-choice img { width: 58px; height: 58px; border-radius: 10px; object-fit: cover; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(0, 0, 0, 0.3); background: #efe4c9; }
+.ct-choice img:not(.paint) { filter: grayscale(0.6) sepia(0.5) contrast(1.05); }
+.ct-choice .tx { display: grid; gap: 2px; }
 .ct-choice b { color: var(--cream, #fbf1df); font-size: 17px; }
-.ct-choice span { color: var(--cream-dim, #cdb894); font-size: 14px; }
-.ct-choice[aria-pressed='true'] { border-color: #ee9327; background: rgba(238, 147, 39, 0.18); box-shadow: 0 0 0 1px #ee9327 inset; }
+.ct-choice .tx > span { color: var(--cream-dim, #cdb894); font-size: 14px; }
+.ct-choice.dim { opacity: 0.55; }
+.ct-choice[aria-pressed='true'] { transform: translateY(-3px) scale(1.015); border-color: #ee9327; background: rgba(238, 147, 39, 0.18); box-shadow: 0 0 0 1px #ee9327 inset, 0 10px 24px rgba(0, 0, 0, 0.45), 0 0 22px rgba(255, 179, 71, 0.35); }
+.ct-choice.lift { animation: ct-lift 0.6s ease-out; }
+.ct-choice.lift::after { content: ''; position: absolute; inset: -1px; border-radius: 14px; animation: ct-ring 0.8s ease-out both; pointer-events: none; }
+@keyframes ct-lift { 0% { transform: none; } 45% { transform: translateY(-6px) scale(1.03); } 100% { transform: translateY(-3px) scale(1.015); } }
+@keyframes ct-ring { from { box-shadow: 0 0 0 0 rgba(255, 179, 71, 0.7); } to { box-shadow: 0 0 0 12px rgba(255, 179, 71, 0); } }
+
+/* ---- Responsible lending: ticks and the stamp ---- */
+.ct-steps { margin: 10px 0; padding: 0; list-style: none; counter-reset: st; }
+.ct-steps li { position: relative; margin: 8px 0; padding: 2px 0 2px 38px; counter-increment: st; transition: opacity 0.3s; }
+.ct-steps li::before { content: counter(st); position: absolute; left: 0; top: 1px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font: 700 14px/1 var(--plate); color: #ee9327; box-shadow: inset 0 0 0 1.5px #ee9327; transition: background 0.3s, color 0.3s; }
+.ct-steps li.pending { opacity: 0.55; }
+.ct-steps li.ticked::before { content: '✓'; background: var(--glow, #b6ff6a); color: #1a2a08; box-shadow: none; animation: ct-tick 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.6); }
+@keyframes ct-tick { from { transform: scale(0.3); } }
+.ct-checkbtn { display: block; margin: 4px 0 0 38px; }
+.ct-stampzone { position: relative; }
+.ct-stamp { position: absolute; z-index: 2; right: 8px; top: 50%; padding: 5px 12px; border: 3px solid #e2553a; border-radius: 6px; color: #ff6a4a; background: rgba(40, 8, 4, 0.35); font: 700 22px/1 var(--plate); letter-spacing: 0.18em; text-transform: uppercase; opacity: 0; transform: translateY(-50%) rotate(-12deg) scale(2.4); pointer-events: none; box-shadow: inset 0 0 0 1px rgba(255, 106, 74, 0.5), 0 0 12px rgba(255, 90, 60, 0.3); }
+.ct-stampzone.stamped .ct-stamp { animation: ct-stamp 0.42s cubic-bezier(0.5, 0, 0.7, 0.4) forwards; }
+.ct-stampzone.stamped .ct-readout { animation: ct-thud 0.4s 0.38s; }
+@keyframes ct-stamp { to { opacity: 0.92; transform: translateY(-50%) rotate(-12deg) scale(1); } }
+@keyframes ct-thud { 30% { transform: translateY(3px) scale(0.99); } 60% { transform: translateY(-1px); } }
+
+/* ---- Missed repayment: the report and the late-fee tag ---- */
+.ct-report { padding: 12px 12px 14px; background: #f1e6cc url(art/tex/paper.jpg) center / cover; color: #3a2c1c; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5); border-radius: 4px; overflow: hidden; }
+.ct-report-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding-bottom: 6px; border-bottom: 2px solid #3a2c1c; }
+.ct-report-head b { color: #3a2c1c !important; font: 700 17px/1 var(--head, Georgia, serif); }
+.ct-report-head span { font: 11px/1.2 var(--mono); color: #6a5638; text-align: right; }
+.ct-report-rows { margin: 6px 0 10px; padding: 0; list-style: none; font: 13.5px/1.3 var(--mono); }
+.ct-report-rows li { display: flex; justify-content: space-between; max-width: 62%; padding: 4px 2px; border-bottom: 1px dotted rgba(58, 44, 28, 0.4); }
+.ct-report-rows em { font-style: normal; color: #2f6a1c; }
+.ct-report-rows li.miss { background: rgba(216, 69, 42, 0.14); font-weight: 700; }
+.ct-report-rows li.miss em { color: #b8321c; }
+.ct-report.missed li.miss { animation: ct-slide 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+@keyframes ct-slide { from { opacity: 0; transform: translateX(110%); } }
+.ct-report .btn { background: linear-gradient(180deg, #8a2a20, #5a1812); color: #ffe8de; box-shadow: inset 0 1px 0 rgba(255, 200, 180, 0.2); }
+.ct-report .btn:disabled { opacity: 0.6; }
+.ct-latetag { position: absolute; right: 18px; top: 52px; display: grid; justify-items: center; padding: 14px 12px 8px; border-radius: 4px 4px 10px 10px; background: #d8452a; color: #fff3e6; font: 700 11px/1.1 var(--plate); letter-spacing: 0.12em; text-transform: uppercase; box-shadow: 0 6px 12px rgba(0, 0, 0, 0.4); transform-origin: 50% -12px; opacity: 0; transform: rotate(-70deg); pointer-events: none; }
+.ct-latetag b { color: #fff3e6 !important; font: 400 22px/1.1 var(--mono); letter-spacing: 0; }
+.ct-latetag i { position: absolute; top: -12px; left: 50%; width: 2px; height: 16px; margin-left: -1px; background: #3a2c1c; }
+.ct-latetag::before { content: ''; position: absolute; top: 3px; left: 50%; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%; background: #f1e6cc; box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5); }
+.ct-report.missed .ct-latetag { animation: ct-tagswing 1.6s 0.25s both; }
+@keyframes ct-tagswing { 0% { opacity: 0; transform: rotate(-70deg); } 15% { opacity: 1; } 35% { transform: rotate(24deg); } 55% { transform: rotate(-12deg); } 75% { transform: rotate(6deg); } 100% { opacity: 1; transform: rotate(0); } }
+
+/* ---- Quiz ---- */
+.ct-opt { grid-template-columns: 28px 1fr; align-items: center; gap: 10px; }
+.ct-opt .ltr { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font: 700 13px/1 var(--plate); color: #ee9327; box-shadow: inset 0 0 0 1.5px rgba(238, 147, 39, 0.7); transition: background 0.3s, color 0.3s; }
+.in-next .ct-opt, .in-back .ct-opt { animation: ct-rise 0.4s calc(0.2s + var(--i, 0) * 0.06s) both; }
 .ct-opt.right { border-color: var(--glow, #b6ff6a); background: rgba(150, 230, 80, 0.16); }
+.ct-opt.right .ltr { background: var(--glow, #b6ff6a); color: #1a2a08; box-shadow: none; }
 .ct-opt.wrong { border-color: #d8452a; background: rgba(216, 69, 42, 0.16); }
+.ct-opt.wrong .ltr { background: #d8452a; color: #fff; box-shadow: none; }
+.ct-opt.yes { animation: ct-yes 0.6s ease-out; }
+.ct-opt.no { animation: ct-shake 0.45s; }
+@keyframes ct-yes { 0% { box-shadow: 0 0 0 0 rgba(182, 255, 106, 0.6); } 30% { transform: scale(1.03); } 100% { box-shadow: 0 0 0 14px rgba(182, 255, 106, 0); } }
+@keyframes ct-shake { 20% { transform: translateX(-7px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(2px); } }
 .ct-opt:disabled { cursor: default; opacity: 1; }
-.ct-q { font-size: 17px; }
+.ct-q { font-size: 17.5px; }
 .ct-verdict, .ct-explain { margin-top: 6px; padding: 4px 12px 8px; border-radius: 14px; background: rgba(10, 6, 3, 0.6); box-shadow: inset 0 0 0 1px var(--line, rgba(255, 226, 180, 0.14)); }
+.ct-verdict.grow, .ct-explain.grow { animation: ct-rise 0.4s both; }
 .ct-earned { color: var(--glow, #b6ff6a) !important; font-weight: 700; }
 .ct-margin { display: block; margin: 14px 0 4px; text-align: center; text-decoration: none; }
+.ct-medal { display: flex; gap: 8px; margin: 2px 0 6px; }
+.ct-medal i { width: 18px; height: 30px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; background: rgba(255, 240, 220, 0.12); box-shadow: inset 0 0 0 1px rgba(255, 226, 180, 0.25); }
+.ct-medal i.got { background: radial-gradient(ellipse at 40% 30%, #fff1c0, #ffd27a 40%, #c98d22); box-shadow: 0 0 10px rgba(255, 200, 90, 0.6); animation: ct-tick 0.5s calc(0.3s + var(--i) * 0.15s) both cubic-bezier(0.2, 0.9, 0.3, 1.6); }
+
+/* ---- Effects layer: confetti, wheat and the harvester rolling past ---- */
+.ct-fxlayer { position: absolute; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; }
+.ct-confetti { position: absolute; top: 38%; width: 8px; height: 12px; border-radius: 2px; opacity: 0; animation: ct-confetti 2.2s both cubic-bezier(0.2, 0.6, 0.5, 1); }
+.ct-confetti:nth-child(3n) { width: 6px; height: 6px; border-radius: 50%; }
+@keyframes ct-confetti { 0% { opacity: 0; transform: translate(0, 0) rotate(0); } 10% { opacity: 1; transform: translate(calc(var(--x) * 0.3), -140px) rotate(calc(var(--r) * 0.3)); } 100% { opacity: 0; transform: translate(var(--x), 260px) rotate(var(--r)); } }
+.ct-sheaf { position: absolute; left: 50%; top: 42%; width: 56px; margin-left: -28px; opacity: 0; animation: ct-sheaf 2s both cubic-bezier(0.2, 0.8, 0.4, 1); filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.5)); }
+@keyframes ct-sheaf { 0% { opacity: 0; transform: translate(0, 40px) scale(0.3) rotate(0); } 30% { opacity: 1; transform: translate(var(--x), -60px) scale(1) rotate(var(--r)); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--x), -90px) scale(0.9) rotate(var(--r)); } }
+.ct-roll { position: absolute; left: 0; bottom: 74px; width: 110px; animation: ct-roll 3.8s 0.4s both linear; }
+.ct-roll .ct-harv { display: block; width: 100%; filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.6)); animation: ct-bump 0.32s ease-in-out infinite alternate; }
+.ct-roll .dust { position: absolute; left: 0; bottom: 2px; width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle, rgba(214, 140, 80, 0.6), transparent 70%); animation: ct-dust 0.9s ease-out infinite; }
+.ct-roll .dust:nth-of-type(2) { animation-delay: 0.3s; }
+.ct-roll .dust:nth-of-type(3) { animation-delay: 0.6s; }
+@keyframes ct-roll { from { transform: translateX(-130px); } to { transform: translateX(480px); } }
+@keyframes ct-bump { to { transform: translateY(-1.5px); } }
+@keyframes ct-dust { from { opacity: 0.9; transform: translate(0, 0) scale(0.6); } to { opacity: 0; transform: translate(-30px, -12px) scale(2); } }
+.ct-grain { position: absolute; width: 6px; height: 10px; margin: -5px 0 0 -3px; border-radius: 50%; background: radial-gradient(ellipse at 40% 30%, #fff1c0, #ffd27a 45%, #c98d22); animation: ct-grain 0.9s both cubic-bezier(0.2, 0.7, 0.4, 1); }
+@keyframes ct-grain { from { opacity: 1; transform: translate(0, 0) rotate(0); } to { opacity: 0; transform: translate(var(--x), var(--y)) rotate(var(--r)); } }
 
 .ct-nav {
+  position: relative;
+  z-index: 5;
   display: flex;
   gap: 10px;
   padding: 10px 14px;
   border-top: 1px solid var(--line, rgba(255, 226, 180, 0.14));
-  background: rgba(14, 9, 5, 0.9);
+  background: linear-gradient(180deg, rgba(20, 13, 7, 0.96), rgba(12, 8, 4, 0.98));
 }
 .ct-nav .btn { flex: 1; min-height: 46px; font-size: 16px; }
 .ct-nav .ct-back { flex: 0 0 34%; }
 
+@media (max-width: 380px) {
+  .ct-page { padding: 0 16px 20px; font-size: 16px; }
+  .ct-fig { margin: 0 -16px; }
+  .ct-fig.print.spot { width: 46%; }
+  .ct-race-row { grid-template-columns: 86px 1fr 56px; }
+  .ct-barrow { grid-template-columns: 96px 1fr 58px; }
+}
 @media (min-width: 700px) {
   .ct-wrap { padding: 24px; }
   .ct-card { height: min(900px, 100%); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ct-wrap { animation: none; }
+  .ct-wrap, .ct-wrap *, .ct-wrap *::before, .ct-wrap *::after { animation: none !important; transition: none !important; }
+  .ct-stampzone.stamped .ct-stamp { opacity: 0.92; transform: translateY(-50%) rotate(-12deg) scale(1); }
+  .ct-report.missed .ct-latetag { opacity: 1; transform: none; }
+  .ct-jarbox.bought .ct-jar-road .ct-harv { left: 50%; margin-left: -40px; }
+  .ct-puff, .ct-fxlayer { display: none; }
 }
