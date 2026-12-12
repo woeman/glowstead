@@ -5,6 +5,7 @@ import { dress, loadPhoto, cardsFor } from './phototex.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, fbm, contactShadow, canvasTex } from './util.js';
 import { SCENERY } from './quality.js';
+import { trackGap } from './tracks.js';
 
 // The garden beds' patch of dug ground, which stays clear of grass and field tiles.
 export const BEDS_BOX = { x0: -1.9, x1: 5.9, z0: -2.1, z1: 2.1 };
@@ -30,6 +31,8 @@ export function isClear(x, z, layout) {
   if (Math.abs(lx) < 0.6 && lz > 5.5 && lz < 8.2) return false;
   if (Math.hypot(x - tank.x, z - tank.z) < 1.6) return false;
   if (pondAt(x, z) < 0.9) return false;
+  // The walking tracks to the roadhouse and the front gate.
+  if (trackGap(x, z) < 0.35) return false;
   // The farmed tiles grow their own grass or crops, so keep the scattered grass off them.
   if (layout.field && inField(x, z, layout.field, 0.2)) return false;
   // The back yard: keep the path and its outdoor rooms clear.
@@ -92,6 +95,8 @@ export function layoutField(layout, F, count) {
     if (lx > -6.4 && lx < 6.4 && lz > -6.8 && lz < 8.6) continue;
     if ((near ? keep : wide).some(([kx, kz, r]) => Math.hypot(x - kx, z - kz) < r + h * 0.6)) continue;
     if (pondAt(x, z) < 1.3) continue;
+    // Nothing planted on the walking tracks (Will, Dec 12).
+    if (trackGap(x, z) < 0.55) continue;
     if (!near && onRoad(x, z)) continue;
     let onPath = false;
     const P = layout.yard.path;
@@ -168,21 +173,31 @@ export function duneAt(x, z) {
 
 // The pond where the windmill used to stand, by the rainwater tank: a shallow bowl of water.
 export const POND = { x: 1.0, z: -8.2, rx: 3.7, rz: 2.6 };
+// The big pond out the back, past the roadhouse and the house, where the old ruin stood
+// (Will, Dec 12: a larger pond at the back, with a dinghy on it).
+export const BACK_POND = { x: 21.5, z: -25.5, rx: 6.4, rz: 4.6 };
+export const PONDS = [POND, BACK_POND];
+const pondE = (P, x, z) => Math.hypot((x - P.x) / P.rx, (z - P.z) / P.rz);
+// How far a point is from the nearest pond's middle (1 is the water's edge).
 export function pondAt(x, z) {
-  return Math.hypot((x - POND.x) / POND.rx, (z - POND.z) / POND.rz);
+  return Math.min(pondE(POND, x, z), pondE(BACK_POND, x, z));
 }
-// How deep the ground is dug at the pond: 0.55 m in the middle, nothing past its rim.
+// How deep the ground is dug at the ponds: 0.55 m in the middle (0.8 m in the big one), nothing past the rim.
 function pondDip(x, z) {
-  const e = pondAt(x, z);
-  if (e >= 1.05) return 0;
-  const k = Math.min(1, (1.05 - e) / 0.7);
-  return 0.55 * k * k * (3 - 2 * k);
+  let dip = 0;
+  for (const P of PONDS) {
+    const e = pondE(P, x, z);
+    if (e >= 1.05) continue;
+    const k = Math.min(1, (1.05 - e) / 0.7);
+    dip = Math.max(dip, (P === POND ? 0.55 : 0.8) * k * k * (3 - 2 * k));
+  }
+  return dip;
 }
 export function heightAt(x, z) {
   return groundAt(x, z) - pondDip(x, z);
 }
 // The ground before the pond was dug (the water sits just under this at the pond's middle).
-export function groundAt(x, z) {
+function rawGround(x, z) {
   const d = Math.hypot((x - 2) / 18, z / 9);
   // Gentler rises across the green, so tiles out on the wider farm sit flat enough to plant.
   const g = Math.min(1, Math.max(0, (greenAt(x, z) - 0.7) / 0.5));
@@ -191,6 +206,16 @@ export function groundAt(x, z) {
   const creek = Math.abs(z - 10 - Math.sin(x * 0.12) * 2.5);
   if (creek < 1.8) y -= (1.8 - creek) * 0.32;
   return y + duneAt(x, z);
+}
+let backLevel = null;
+export function groundAt(x, z) {
+  const y = rawGround(x, z);
+  // The big pond sits in a level hollow, so its water meets the bank all the way round.
+  const e = pondE(BACK_POND, x, z);
+  if (e >= 1.7) return y;
+  if (backLevel == null) backLevel = rawGround(BACK_POND.x, BACK_POND.z);
+  const k = Math.min(1, (1.7 - e) / 0.5);
+  return y + (backLevel - y) * k * k * (3 - 2 * k);
 }
 
 // One clump of grass blades as geometry, coloured from base to tip.

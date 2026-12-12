@@ -22,8 +22,9 @@ import { createPosters } from './world/posters.js';
 import { createDiner } from './world/diner.js';
 import { createYard, YARD_PATH } from './world/yard.js';
 import { createPond } from './world/pond.js';
+import { createTracks } from './world/tracks.js';
 import { swapPair, underpaint, streakUnder } from './world/phototex.js';
-import { heightAt, layoutField } from './world/ground.js';
+import { heightAt, layoutField, BACK_POND } from './world/ground.js';
 import { FIELD_COUNT } from './state.js';
 
 const BED_X = [-0.5, 2.0, 4.5];
@@ -47,7 +48,7 @@ const LAYOUT = {
   road: ROAD,
   clearings: [
     [-9.5, -7.5, 3.2], [-22, -21, 4.2], [-21.6, -18.2, 4.2], [27, -16, 4.2], [-15.5, 4, 3.6], [-12.3, -1.4, 2.4],
-    [-17.5, -7, 3.6], [-30, -36, 3], [-14, -4, 3.4], [-32, -36, 6], [26, -28, 6], [-19.5, -27, 3.5],
+    [-17.5, -7, 3.6], [-30, -36, 3], [-14, -4, 3.4], [-32, -36, 6], [-19.5, -27, 3.5],
     [-10.5, 4.5, 2.2], [19, 3, 2], [-22, -22, 2.6], [28, -30, 2.6], [8, -36, 2.2],
     [-1.6, -26.2, 7], [-8.7, -21.8, 2.2], [6.7, -22.6, 3.6],
     ...roadPoles().map(([x, z]) => [x, z, 1.2]),
@@ -60,7 +61,8 @@ const LAYOUT = {
   yard: { path: YARD_PATH, spots: [[-3.0, -12.6, 2.9], [2.85, -16.6, 2.6], [-1.6, -26.2, 7.5]] },
   sign: { x: -6.6, z: -0.2 },
   shed: { x: -14, z: -4 },
-  ruins: [{ x: -32, z: -36, ry: 0.3 }, { x: 26, z: -28, ry: -0.5 }],
+  // The second ruin, out the back, made way for the big pond (Will, Dec 12).
+  ruins: [{ x: -32, z: -36, ry: 0.3 }],
   // The clutter sits round the edges now (by Mabel and the tank), out of the way of the planted ground.
   tyres: [[7.6, -4.4, true, true], [8.3, -5.1, true, false], [7.2, -5.3, false, false], [-10.2, -0.6, true, true], [4.0, -4.0, true, true], [-9.6, 0.9, true, true]],
   drums: [[8.9, -1.4, 0], [9.1, -0.5, 1], [4.4, -5.6, 2], [-10.6, -3.6, 3], [6.6, -7.6, 0]],
@@ -198,6 +200,9 @@ export function createScene(canvas) {
   const diner = createDiner(scene, T, LAYOUT.diner);
   const yard = createYard(scene, T);
   const pond = createPond(scene, T);
+  // The big pond out the back, with a dinghy tied up on it.
+  const backPond = createPond(scene, T, BACK_POND, { seed: 777, dinghy: true });
+  createTracks(scene);
   bakeContactShadows(scene);
   bakeStatic(scene);
   fixAllNormals(scene);
@@ -591,20 +596,21 @@ export function createScene(canvas) {
     scene.fog.near = dormant ? 22 : 30 - w.haze * 18;
     scene.fog.far = 420 - w.haze * 300 - w.dust * 60;
     groundCol.copy(L.hemiG);
-    sky.update({ dir, night, sunCol: L.sun, time: t, camera, groundCol, weather: w, dustCol });
+    sky.update({ dir, night, sunCol: L.sun, time: t, camera, groundCol, weather: w, dustCol, now: info.now });
     distance.update({ horizon: scene.fog.color, night, sun: L.sun, t, dust: w.dust });
     ground.update(t, wind);
 
     const wake = info.wakeAt ? Math.max(0, 1 - (t - info.wakeAt) / 2.5) : 0;
     mabel.update(t, { dormant, fuelFrac, night, wake });
-    beds.update(t, { state, now: info.now, night, dormant, selected: info.selected, wind });
-    ground.setFieldOwned(beds.fieldOwned(state));
+    beds.update(t, { state, now: info.now, night, dormant, selected: info.selected, wind, showcase: !!info.showcase });
+    ground.setFieldOwned(beds.fieldOwned(state, !!info.showcase));
     buildings.update(t, { night, wind });
     people.update(t, { night });
     junk.update(t, { night, wind, dormant, cam: camera.position });
     diner.update(t, { night, dust: w.dust });
     yard.update(t, { night });
     pond.update(t, { wind });
+    backPond.update(t, { wind });
 
     // Steam from the chimney, drifting with the wind.
     if (!dormant && t - lastPuff > 0.8) {
