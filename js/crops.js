@@ -35,7 +35,7 @@ export const CROPS = {
     blurb: 'Takes most of the week. Lights the paddock like a pub car park.',
   },
   // ---- The farm economy's crops (v1.1). model: which plant shape the beds draw
-  // (grain, corn and tree are the tall ones Will asked for on Dec 12). ----
+  // (grain, corn, tree and the climbing vine are the tall ones Will asked for on Dec 12). ----
   saltbush: {
     name: 'Saltbush Basil', growH: 3, yield: 4, seedsBack: 2, model: 'tree',
     leaf: '#6f8f5a', fruit: '#9fcf7a', glow: '#d6ff9a', family: 'herb', price: 2,
@@ -58,7 +58,7 @@ export const CROPS = {
   },
   // Odd seasonal crops: the seed shop only stocks each one in its season.
   sherbetpea: {
-    name: 'Sherbet Pea', growH: 10, yield: 4, seedsBack: 2, model: 'sparkbeet', season: 0,
+    name: 'Sherbet Pea', growH: 10, yield: 4, seedsBack: 2, model: 'vine', season: 0,
     leaf: '#5f9a5a', fruit: '#ff9ad8', glow: '#ffc4ef', family: 'legume', price: 4,
     blurb: 'A spring thing. Fizzes faintly when picked.',
   },
