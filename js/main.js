@@ -1322,6 +1322,7 @@ $('menuBtn').onclick = () => {
       <button class="btn ghost" id="mInstall">Add to your home screen</button>
       <button class="btn ghost" id="mExport">Save a backup file</button>
       <button class="btn ghost" id="mImport">Load a backup file</button>
+      <button class="btn ghost danger" id="mReset">Reset farm (start again)</button>
     </div>
     <p class="muted">Your farm is saved on this device automatically. There are no accounts and nothing is tracked.</p>`);
   $('mClose').onclick = closeModal;
@@ -1332,7 +1333,34 @@ $('menuBtn').onclick = () => {
   $('mInstall').onclick = installHelp;
   $('mExport').onclick = exportSave;
   $('mImport').onclick = () => $('importFile').click();
+  $('mReset').onclick = confirmReset;
 };
+
+// Starting again, for players: asks first, because it can't be undone (unless they saved a backup file).
+function confirmReset() {
+  showModal(`<button class="sheet-close" id="rsClose" aria-label="Close">×</button>
+    <h2>Reset the farm?</h2>
+    <p>This wipes your farm on this device: crops, seeds, money, Mabel's fuel and your farm XP. You start again from day one.</p>
+    <p class="muted">It can't be undone. If you might want this farm back, save a backup file from the shed first.</p>
+    <div class="list">
+      <button class="btn danger" id="rsYes">Yes, wipe it and start again</button>
+      <button class="btn ghost" id="rsNo">No, keep my farm</button>
+    </div>`);
+  $('rsClose').onclick = closeModal;
+  $('rsNo').onclick = closeModal;
+  $('rsYes').onclick = resetFarm;
+}
+
+function resetFarm() {
+  clearLocal(store);
+  try { store.removeItem(PLANT_HINT_KEY); } catch (e) { /* ignore */ }
+  state = newState(Date.now());
+  save();
+  closeSheet();
+  closeModal();
+  updateHUD();
+  toast('Fresh farm. Mabel says g\'day.');
+}
 
 function exportSave() {
   simulate(state, now(state));
@@ -1467,15 +1495,7 @@ document.querySelectorAll('[data-skip]').forEach((b) => {
   };
 });
 $('devEmpty').onclick = () => { simulate(state, now(state)); state.fuel = 0.01; save(); toast('Tank nearly empty. She’ll run dry in a moment.'); };
-$('devReset').onclick = () => {
-  clearLocal(store);
-  state = newState(Date.now());
-  save();
-  closeSheet();
-  closeModal();
-  updateHUD();
-  toast('Fresh farm. Time travel reset.');
-};
+$('devReset').onclick = () => { resetFarm(); toast('Fresh farm. Time travel reset.'); };
 
 // ---------- start ----------
 function start() {
