@@ -1,0 +1,140 @@
+{
+  "app": "Glowstead",
+  "repo": "woeman/glowstead",
+  "aiBranches": [
+    "chatgpt/",
+    "grok/",
+    "gemini/"
+  ],
+  "slots": [
+    {
+      "id": "crop-art",
+      "title": "Crop portraits",
+      "kind": "image",
+      "from": "incoming/crop-art",
+      "to": "art/crops",
+      "format": "jpg",
+      "size": [
+        256,
+        256
+      ],
+      "fit": "cover",
+      "quality": 84,
+      "list": true,
+      "ids": {
+        "script": {
+          "file": "js/crops.js",
+          "expr": "CROP_ORDER"
+        }
+      },
+      "what": "Square. One painted crop, close up, on a soft dusty outback background. Shown beside the seed buttons."
+    },
+    {
+      "id": "models",
+      "title": "3D models (Meshy)",
+      "kind": "model",
+      "dir": "art/models",
+      "ext": [
+        "glb"
+      ],
+      "maxKB": 8000,
+      "list": true,
+      "listInto": {
+        "file": "art/models/models.json",
+        "key": "glb",
+        "keepExt": true
+      },
+      "what": "Binary .glb from Meshy, under 8 MB, low-poly for phones. farmer.glb replaces the farmer; other names wait for Claude to place them.",
+      "ignore": [
+        "farmer.bin",
+        "models.json"
+      ]
+    },
+    {
+      "id": "music",
+      "title": "Music",
+      "kind": "audio",
+      "dir": "music",
+      "ext": [
+        "mp3"
+      ],
+      "maxKB": 6000,
+      "list": true,
+      "what": "MP3, 2 to 4 minutes, under 6 MB. Sparse outback music: harmonica, banjo, lots of didgeridoo, percussion. Not cheerful. Every song plays in turn."
+    },
+    {
+      "id": "green-patch",
+      "title": "Gazette: From the Green Patch",
+      "kind": "json",
+      "dir": "dropins/text/green-patch",
+      "ext": [
+        "json"
+      ],
+      "maxKB": 60,
+      "list": true,
+      "inline": true,
+      "shape": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 40,
+        "items": {
+          "type": "object",
+          "required": [
+            "kind",
+            "head",
+            "body"
+          ],
+          "extra": false,
+          "props": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "greening",
+                "lesson"
+              ]
+            },
+            "head": {
+              "type": "string",
+              "min": 8,
+              "max": 48,
+              "pattern": "^[^a-z]+$"
+            },
+            "body": {
+              "type": "string",
+              "min": 120,
+              "max": 340
+            }
+          }
+        }
+      },
+      "what": "Short newspaper stories about the farm's soil and plants coming back (greening) or a real farming lesson (lesson). Grok writes these."
+    },
+    {
+      "id": "crop-lines",
+      "title": "Gazette: week-ahead crop headlines",
+      "kind": "json",
+      "dir": "dropins/text/crop-lines",
+      "ext": [
+        "json"
+      ],
+      "maxKB": 60,
+      "list": true,
+      "inline": true,
+      "shape": {
+        "type": "object",
+        "keys": "^(saltbush|sparkbeet|rattlebean|wheat|duskspud|lantern|prize|sherbetpea|miragemelon|embercorn|frostradish):(wanted|glut)$",
+        "values": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": {
+            "type": "string",
+            "min": 15,
+            "max": 70
+          }
+        }
+      },
+      "what": "Headlines hinting that buyers will want a crop next week (<crop>:wanted) or that there will be too much of it (<crop>:glut). Grok writes these."
+    }
+  ]
+}

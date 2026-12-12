@@ -1,0 +1,64 @@
+{
+ "about": "Made by tools/dropins.mjs build. Do not edit by hand; it is rebuilt after every merge.",
+ "slots": {
+  "crop-art": [
+   {
+    "name": "duskspud",
+    "path": "art/crops/duskspud.jpg"
+   },
+   {
+    "name": "embercorn",
+    "path": "art/crops/embercorn.jpg"
+   },
+   {
+    "name": "frostradish",
+    "path": "art/crops/frostradish.jpg"
+   },
+   {
+    "name": "lantern",
+    "path": "art/crops/lantern.jpg"
+   },
+   {
+    "name": "miragemelon",
+    "path": "art/crops/miragemelon.jpg"
+   },
+   {
+    "name": "prize",
+    "path": "art/crops/prize.jpg"
+   },
+   {
+    "name": "sherbetpea",
+    "path": "art/crops/sherbetpea.jpg"
+   },
+   {
+    "name": "sparkbeet",
+    "path": "art/crops/sparkbeet.jpg"
+   },
+   {
+    "name": "wheat",
+    "path": "art/crops/wheat.jpg"
+   }
+  ],
+  "models": [],
+  "music": [
+   {
+    "name": "glowstead-1",
+    "path": "music/glowstead-1.mp3"
+   },
+   {
+    "name": "glowstead-2",
+    "path": "music/glowstead-2.mp3"
+   },
+   {
+    "name": "glowstead-3",
+    "path": "music/glowstead-3.mp3"
+   },
+   {
+    "name": "glowstead-4",
+    "path": "music/glowstead-4.mp3"
+   }
+  ],
+  "green-patch": [],
+  "crop-lines": []
+ }
+}

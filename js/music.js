@@ -8,6 +8,8 @@ const el = new Audio();
 el.preload = 'none';
 el.volume = VOL;
 let at = Math.floor(Math.random() * SONGS.length), unlocked = false;
+// Drop-ins (AI-GUIDE.md): any new mp3 merged into music/ joins the playlist.
+if ((typeof window !== 'undefined' && window.DROPINS)) window.DROPINS.ready.then(() => window.DROPINS.list('music').forEach((it) => { if (!SONGS.includes(it.path)) SONGS.push(it.path); }));
 
 export const musicOn = () => { try { return localStorage.getItem(KEY) !== 'off'; } catch (e) { return true; } };
 function play() {

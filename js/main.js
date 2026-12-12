@@ -473,6 +473,8 @@ function placeTags() {
 
 // Painted crop portraits (Will's Gemini art). Crops without one just show their name.
 const CROP_ART = new Set(['sparkbeet', 'duskspud', 'lantern', 'wheat', 'sherbetpea', 'prize', 'miragemelon', 'embercorn', 'frostradish']);
+// Drop-ins (AI-GUIDE.md): a portrait converted into art/crops/ after a merge is listed in dropins/manifest.json.
+if ((typeof window !== 'undefined' && window.DROPINS)) window.DROPINS.ready.then(() => window.DROPINS.list('crop-art').forEach((it) => CROP_ART.add(it.name)));
 const cropArt = (id) => (CROP_ART.has(id) ? `<span class="crop-art" style="background-image:url(${(typeof window !== 'undefined' && window.__glowAssets && window.__glowAssets[`art/crops/${id}.jpg`]) || `art/crops/${id}.jpg`})" aria-hidden="true"></span>` : '');
 
 function seedButtons(onPick, plot) {

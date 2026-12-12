@@ -78,6 +78,13 @@ export const CROP_LINES = {
     "Lantern Gourd oversupply expected next week"
   ]
 };
+// Drop-ins (AI-GUIDE.md): Grok's extra lines in dropins/text/crop-lines/ join these lists.
+if ((typeof window !== 'undefined' && window.DROPINS)) window.DROPINS.json('crop-lines').then((a) => a.forEach((o) => Object.entries(o || {}).forEach(([k, v]) => {
+  if (!Array.isArray(v)) return;
+  const list = CROP_LINES[k] || (CROP_LINES[k] = []);
+  v.forEach((t) => { if (typeof t === 'string' && !list.includes(t)) list.push(t); });
+})));
+
 
 // Pest lines, keyed by the crop family the pest attacks.
 export const PEST_LINES = {
