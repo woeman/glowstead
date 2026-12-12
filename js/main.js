@@ -1374,6 +1374,7 @@ $('menuBtn').onclick = () => {
     <div class="list">
       <button class="btn ghost" id="mGuide">Field guide</button>
       <button class="btn ghost" id="mPaper">Read the paper</button>
+      <button class="btn ghost" id="mTour">Economics tour in Margin (inflation and jobs)</button>
       <button class="btn ghost" id="mWireless">Tune the wireless</button>
       <button class="btn ghost" id="mMusic">Music: ${musicOn() ? 'on' : 'off'}</button>
       <button class="btn ghost" id="mShowcase">${showcase ? 'Show my own farm' : 'Show the finished farm (preview)'}</button>
@@ -1391,6 +1392,12 @@ $('menuBtn').onclick = () => {
   $('mWireless').onclick = wireless;
   $('mMusic').onclick = () => { $('mMusic').textContent = 'Music: ' + (toggleMusic() ? 'on' : 'off'); };
   $('mPaper').onclick = () => { closeModal(); openPaper(); };
+  // Margin's guided macro tour (AD/AS told through Glowstead and Mise); #tour-glowstead makes its back link return here.
+  $('mTour').onclick = () => {
+    location.href = location.hostname === 'woeman.github.io'
+      ? new URL('../margin/#tour-glowstead', location.href).href
+      : 'https://woeman.github.io/margin/#tour-glowstead';
+  };
   $('mInstall').onclick = installHelp;
   $('mExport').onclick = exportSave;
   $('mImport').onclick = () => $('importFile').click();
