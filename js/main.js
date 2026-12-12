@@ -220,9 +220,33 @@ function frame(ms) {
     if (k >= 1) stopVerandah();
     else hour = (verandah.fromHour + k * 24) % 24;
   }
-  scene.render({ time: ms, hour, state, now: t, selected, wakeAt, full: !idle && !reading });
+  scene.render({ time: ms, hour, state, now: t, selected, wakeAt, showcase, full: !idle && !reading });
   placeTags();
   requestAnimationFrame(frame);
+}
+
+// The finished farm (Will, Dec 12): until Glowstead launches, the farm opens with every tile
+// planted and ripe, so the end goal is on show. It's only a picture: the save underneath is
+// untouched, and the switch (top of the screen, and in the shed) goes back to your own farm.
+// The choice is kept on this device.
+const SHOWCASE_KEY = 'glowstead-showcase';
+let showcase = (() => { try { return store.getItem(SHOWCASE_KEY) !== 'off'; } catch (e) { return true; } })();
+function setShowcase(on) {
+  showcase = on;
+  try { store.setItem(SHOWCASE_KEY, on ? 'on' : 'off'); } catch (e) { /* ignore */ }
+  const b = document.getElementById('showcaseBtn');
+  if (b) {
+    b.classList.toggle('on', on);
+    b.textContent = on ? 'Finished farm preview · tap for your farm' : 'Your farm · tap to see the finished farm';
+  }
+}
+{
+  const b = document.createElement('button');
+  b.id = 'showcaseBtn';
+  b.className = 'showcase-btn';
+  b.onclick = () => setShowcase(!showcase);
+  document.body.appendChild(b);
+  setShowcase(showcase);
 }
 
 function localHour(t) {
@@ -1352,6 +1376,7 @@ $('menuBtn').onclick = () => {
       <button class="btn ghost" id="mPaper">Read the paper</button>
       <button class="btn ghost" id="mWireless">Tune the wireless</button>
       <button class="btn ghost" id="mMusic">Music: ${musicOn() ? 'on' : 'off'}</button>
+      <button class="btn ghost" id="mShowcase">${showcase ? 'Show my own farm' : 'Show the finished farm (preview)'}</button>
       <button class="btn ghost" id="mVerandah">Sit on the verandah (watch a day go by)</button>
       <button class="btn ghost" id="mInstall">Add to your home screen</button>
       <button class="btn ghost" id="mExport">Save a backup file</button>
@@ -1361,6 +1386,7 @@ $('menuBtn').onclick = () => {
     <p class="muted">Your farm is saved on this device automatically. There are no accounts and nothing is tracked.</p>`);
   $('mClose').onclick = closeModal;
   $('mGuide').onclick = () => fieldGuide(false);
+  $('mShowcase').onclick = () => { closeModal(); setShowcase(!showcase); };
   $('mVerandah').onclick = () => { closeModal(); startVerandah(); };
   $('mWireless').onclick = wireless;
   $('mMusic').onclick = () => { $('mMusic').textContent = 'Music: ' + (toggleMusic() ? 'on' : 'off'); };

@@ -586,6 +586,25 @@ test('saves from before the open ground keep their tiles and get the new ground 
   assert.ok(back.fields.slice(36).every((f) => !f.owned && !f.crop));
   assert.equal(back.fields.filter((f) => f.owned).length, START_TILES + 1);
 });
+test('saves from the 691-tile farm lose only the tiles under the back pond and the roadhouse track', () => {
+  const old = calm(T0);
+  delete old.tileLayout;
+  // A 691-tile save: a wheat tile before the gone ones, one under the pond, one after it.
+  old.fields = Array.from({ length: 691 }, (_, i) => Object.assign({}, old.fields[0], { owned: i < START_TILES, crop: null }));
+  for (const i of [300, 570, 690]) Object.assign(old.fields[i], { owned: true, crop: 'wheat' });
+  const cash = old.cash;
+  const seeds = old.seeds.wheat || 0;
+  const back = parseSave(serialise(old));
+  assert.equal(back.fields.length, FIELD_COUNT);
+  assert.equal(back.fields[300].crop, 'wheat');
+  // 690 had 49 gone tiles before it, all of them.
+  assert.equal(back.fields[690 - 49].crop, 'wheat');
+  assert.equal(back.fields.filter((f) => f.crop).length, 2);
+  assert.equal(back.cash, cash + 30);
+  assert.equal(back.seeds.wheat, seeds + 1);
+  // Loading again changes nothing.
+  assert.deepEqual(parseSave(serialise(back)).fields, back.fields);
+});
 test('the week ahead: the Gazette outlook comes true next week', () => {
   for (let k = 0; k < 40; k++) {
     const t = T0 + k * 3.5 * DAY;

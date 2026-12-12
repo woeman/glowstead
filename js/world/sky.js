@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { rng } from './util.js';
+import { PHONE } from './quality.js';
 
 // Value noise and layered noise, shared by the cloud and night shaders.
 const NOISE = `
@@ -50,8 +51,28 @@ export function createSky(scene, renderer, T) {
   gradeSky(sky.material);
   group.add(sky);
 
-  // ---- Night: a deep gradient with the Milky Way across it ----
-  const BAND = new THREE.Vector3(0.35, 0.55, 0.76).normalize();
+  // ---- Night: the real southern sky over Sydney's latitude, turning with the real time ----
+  // Everything at night lives in one group whose frame is the sky itself (x towards the March
+  // equinox, z towards the south celestial pole's opposite), turned each frame by the real sidereal
+  // time. So the Milky Way, the Magellanic Clouds and the constellations stand where they really
+  // are at that hour: Orion up on a summer night, the Southern Cross and Scorpius in winter.
+  // The constellations aren't labelled; their stars are just a little brighter (Will, Dec 12).
+  const celestial = new THREE.Group();
+  celestial.matrixAutoUpdate = false;
+  group.add(celestial);
+  const eq = (raH, decD) => {
+    const a = (raH / 12) * Math.PI;
+    const d = (decD * Math.PI) / 180;
+    return new THREE.Vector3(Math.cos(d) * Math.cos(a), Math.cos(d) * Math.sin(a), Math.sin(d));
+  };
+  // The galactic pole: the Milky Way runs round the sky at right angles to it.
+  const BAND = eq(12.857, 27.13);
+  const LMC = eq(5.39, -69.76);
+  const SMC = eq(0.88, -72.83);
+  // The Coalsack beside the Southern Cross: the Emu in the Sky's head; its neck and body are the
+  // dark lanes running from there along the Milky Way towards Scorpius.
+  const COAL = eq(12.85, -62.5);
+  const EMU = eq(17.6, -29);
   const nightMat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     transparent: true,
@@ -59,54 +80,100 @@ export function createSky(scene, renderer, T) {
     fog: false,
     uniforms: {
       amount: { value: 0 },
-      top: { value: new THREE.Color('#040818') },
-      bot: { value: new THREE.Color('#24203f') },
+      top: { value: new THREE.Color('#03061a') },
+      bot: { value: new THREE.Color('#2a2546') },
+      glowCol: { value: new THREE.Color('#5a3c48') },
       band: { value: BAND },
+      lmc: { value: LMC },
+      smc: { value: SMC },
+      coal: { value: COAL },
+      emu: { value: EMU },
     },
-    vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: `uniform float amount; uniform vec3 top; uniform vec3 bot; uniform vec3 band; varying vec3 vDir;
+    vertexShader: `varying vec3 vDir; varying float vUp;
+      void main(){ vDir = normalize(position); vUp = normalize((modelMatrix * vec4(position, 0.0)).xyz).y;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+    fragmentShader: `uniform float amount; uniform vec3 top; uniform vec3 bot; uniform vec3 glowCol; uniform vec3 band;
+      uniform vec3 lmc; uniform vec3 smc; uniform vec3 coal; uniform vec3 emu; varying vec3 vDir; varying float vUp;
       ${NOISE}
       void main(){
-        float h = clamp(vDir.y * 2.2 + 0.08, 0.0, 1.0);
+        float h = clamp(vUp * 2.2 + 0.08, 0.0, 1.0);
         vec3 c = mix(bot, top, sqrt(h));
-        // The Milky Way: a soft band, broken up by dark dust lanes.
+        // A soft glow low on the horizon all the way round: the last of the dusk and the faint airglow.
+        c += glowCol * exp(-max(vUp, 0.0) * 9.0) * 0.55;
+        c += vec3(0.05, 0.12, 0.08) * exp(-abs(vUp - 0.06) * 18.0) * 0.35;
+        // The Milky Way: a wide soft band with a brighter core, broken up by dark dust lanes.
         float b = dot(vDir, band);
-        float glow = exp(-b * b / 0.018);
-        vec2 q = vec2(atan(vDir.z, vDir.x) * 3.0, b * 14.0);
+        vec2 q = vec2(atan(vDir.y, vDir.x) * 3.0, b * 14.0);
         float n = fbm(q * 2.0);
-        float lanes = smoothstep(0.35, 0.75, fbm(q * 3.5 + 4.0));
-        c += vec3(0.55, 0.58, 0.8) * glow * (0.05 + 0.16 * n) * (1.0 - 0.6 * lanes) * smoothstep(-0.05, 0.25, vDir.y);
-        c += vec3(0.9, 0.75, 0.6) * exp(-b * b / 0.004) * 0.05 * n;
+        float clumps = fbm(q * 5.0 + 2.0);
+        float lanes = smoothstep(0.38, 0.72, fbm(q * 3.5 + 4.0)) * exp(-b * b / 0.006);
+        // The Emu: darker lanes from the Coalsack along the band towards Scorpius.
+        float emuLine = smoothstep(0.55, 0.98, dot(normalize(vDir - band * b), normalize(mix(coal, emu, 0.5) - band * dot(mix(coal, emu, 0.5), band))));
+        lanes = max(lanes, emuLine * exp(-b * b / 0.0025) * 0.55);
+        float wide = exp(-b * b / 0.03);
+        float core = exp(-b * b / 0.006);
+        vec3 mw = vec3(0.5, 0.55, 0.82) * wide * (0.05 + 0.14 * n) + vec3(0.95, 0.82, 0.66) * core * (0.08 + 0.22 * clumps * n);
+        c += mw * (1.0 - 0.75 * lanes);
+        // The Coalsack itself: a dark blot beside the Cross.
+        c *= 1.0 - 0.65 * smoothstep(0.9975, 0.9995, dot(vDir, coal));
+        // The Magellanic Clouds: two small soft smudges near the south pole.
+        c += vec3(0.62, 0.64, 0.8) * (smoothstep(0.9955, 0.9995, dot(vDir, lmc)) * 0.12 + smoothstep(0.9982, 0.9998, dot(vDir, smc)) * 0.08) * (0.6 + 0.6 * n);
+        c *= smoothstep(-0.05, 0.02, vUp) * 0.6 + 0.4;
         gl_FragColor = vec4(c, amount);
         #include <colorspace_fragment>
       }`,
   });
   const night = new THREE.Mesh(new THREE.SphereGeometry(380, 48, 24), nightMat);
   night.renderOrder = -2;
-  group.add(night);
+  celestial.add(night);
 
-  // Stars: a scatter everywhere, thicker along the Milky Way.
+  // Stars: one draw for all of them. Thousands everywhere (fewer on phones), thicker along the
+  // Milky Way, then the real bright stars of the southern sky on top.
   const pos = [];
   const sizes = [];
   const tints = [];
   const tmp = new THREE.Vector3();
   const side = new THREE.Vector3(1, 0, 0).cross(BAND).normalize();
   const side2 = BAND.clone().cross(side).normalize();
-  for (let i = 0; i < 2600; i++) {
-    if (i < 1500) {
-      const th = R() * Math.PI * 2;
-      const ph = Math.acos(0.02 + R() * 0.98);
-      tmp.set(Math.sin(ph) * Math.cos(th), Math.cos(ph), Math.sin(ph) * Math.sin(th));
+  const COUNT = PHONE ? 4200 : 9000;
+  const tint = (warm) => tints.push(0.82 + warm * 0.18, 0.86 + R() * 0.1, 1.0 - warm * 0.28);
+  for (let i = 0; i < COUNT; i++) {
+    if (i < COUNT * 0.55) {
+      tmp.set(R() * 2 - 1, R() * 2 - 1, R() * 2 - 1);
+      if (tmp.lengthSq() > 1 || tmp.lengthSq() < 0.01) { i--; continue; }
+      tmp.normalize();
     } else {
       const a = R() * Math.PI * 2;
-      const off = (R() + R() + R() - 1.5) * 0.18;
+      const off = (R() + R() + R() - 1.5) * 0.16;
       tmp.copy(side).multiplyScalar(Math.cos(a)).addScaledVector(side2, Math.sin(a)).addScaledVector(BAND, off).normalize();
-      if (tmp.y < 0) tmp.multiplyScalar(-1);
     }
     pos.push(tmp.x * 360, tmp.y * 360, tmp.z * 360);
-    sizes.push(R() < 0.035 ? 2.8 : 0.8 + R() * 1.1);
-    const warm = R();
-    tints.push(0.85 + warm * 0.15, 0.88 + R() * 0.1, 1.0 - warm * 0.2);
+    // Mostly faint pinpricks, a few brighter ones.
+    const r = R();
+    sizes.push(r < 0.02 ? 2.4 + R() * 0.8 : r < 0.15 ? 1.4 + R() * 0.6 : 0.6 + R() * 0.8);
+    tint(R());
+  }
+  // The named stars: [right ascension in hours, declination in degrees, magnitude, warmth 0 blue to 1 red].
+  const BRIGHT = [
+    // The Southern Cross and the Pointers.
+    [12.443, -63.1, 0.8, 0.1], [12.795, -59.69, 1.25, 0.1], [12.519, -57.11, 1.6, 0.9], [12.252, -58.75, 2.8, 0.2], [12.356, -60.4, 3.6, 0.7],
+    [14.66, -60.83, -0.1, 0.55], [14.064, -60.37, 0.6, 0.15],
+    // Orion (the Saucepan, upside down from here).
+    [5.919, 7.41, 0.5, 1], [5.242, -8.2, 0.1, 0.05], [5.418, 6.35, 1.6, 0.1], [5.796, -9.67, 2.1, 0.1],
+    [5.679, -1.94, 1.7, 0.1], [5.603, -1.2, 1.7, 0.1], [5.533, -0.3, 2.2, 0.1], [5.585, 9.93, 3.4, 0.2], [5.588, -5.39, 3.8, 0.3], [5.59, -4.8, 4.2, 0.3],
+    // Scorpius, with red Antares at its heart and the sting curling round.
+    [16.49, -26.43, 1.0, 1], [16.091, -19.81, 2.6, 0.1], [16.006, -22.62, 2.3, 0.1], [15.981, -26.11, 2.9, 0.1], [16.353, -25.59, 2.9, 0.1],
+    [16.598, -28.22, 2.8, 0.1], [16.836, -34.29, 2.3, 0.75], [16.864, -38.05, 3.0, 0.1], [16.909, -42.36, 3.6, 0.6], [17.203, -43.24, 3.3, 0.3],
+    [17.622, -43.0, 1.9, 0.4], [17.793, -40.13, 3.0, 0.4], [17.708, -39.03, 2.4, 0.1], [17.56, -37.1, 1.6, 0.1], [17.513, -37.3, 2.7, 0.1],
+    // A few of the brightest others: Sirius, Canopus, Achernar, Arcturus, Vega, Altair, Fomalhaut, Spica, Aldebaran.
+    [6.752, -16.72, -1.46, 0.15], [6.399, -52.7, -0.7, 0.35], [1.629, -57.24, 0.5, 0.1], [14.261, 19.18, -0.05, 0.8],
+    [18.616, 38.78, 0.0, 0.15], [19.846, 8.87, 0.8, 0.3], [22.961, -29.62, 1.2, 0.3], [13.42, -11.16, 1.0, 0.1], [4.599, 16.51, 0.9, 0.9],
+  ];
+  for (const [ra, dec, mag, warm] of BRIGHT) {
+    tmp.copy(eq(ra, dec));
+    pos.push(tmp.x * 360, tmp.y * 360, tmp.z * 360);
+    sizes.push(Math.min(5.2, 2.2 * Math.pow(2.512, (2.2 - mag) * 0.42)));
+    tints.push(0.8 + warm * 0.2, 0.84 + (1 - Math.abs(warm - 0.5)) * 0.1, 1.0 - warm * 0.4);
   }
   const starGeo = new THREE.BufferGeometry();
   starGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -119,18 +186,38 @@ export function createSky(scene, renderer, T) {
     blending: THREE.AdditiveBlending,
     uniforms: { amount: { value: 0 }, time: { value: 0 }, pr: { value: renderer.getPixelRatio() } },
     vertexShader: `attribute float size; attribute vec3 tint; uniform float time; uniform float pr; varying float vTw; varying vec3 vTint;
-      void main(){ vTw = 0.65 + 0.35 * sin(time * 2.3 + position.x * 0.13 + position.z * 0.07); vTint = tint;
-        // Stars near the horizon fade into the haze.
-        vTw *= smoothstep(0.0, 60.0, position.y);
-        gl_PointSize = size * pr; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      void main(){ vTw = 0.7 + 0.3 * sin(time * (1.6 + fract(position.y * 0.37) * 2.4) + position.x * 0.13 + position.z * 0.07); vTint = tint;
+        // Stars near the horizon fade into the haze, and twinkle harder there.
+        float up = normalize((modelMatrix * vec4(position, 0.0)).xyz).y;
+        vTw *= smoothstep(0.0, 0.17, up);
+        gl_PointSize = size * pr * (size > 2.0 ? 1.0 : 0.9 + 0.1 * vTw); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: `uniform float amount; varying float vTw; varying vec3 vTint;
-      void main(){ float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.0, d);
+      void main(){ float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.0, d); a *= a * 1.4;
         gl_FragColor = vec4(vTint, a * amount * vTw); }`,
   });
   const stars = new THREE.Points(starGeo, starMat);
   stars.frustumCulled = false;
   stars.renderOrder = -1;
-  group.add(stars);
+  celestial.add(stars);
+  // From the sky's frame to the farm's: east is -x and north is +z here (the sun rises at -x).
+  const LAT = (-33.9 * Math.PI) / 180;
+  const LON = 151.2;
+  const toFarm = new THREE.Matrix4().set(
+    0, -1, 0, 0,
+    Math.cos(LAT), 0, Math.sin(LAT), 0,
+    -Math.sin(LAT), 0, Math.cos(LAT), 0,
+    0, 0, 0, 1,
+  );
+  const spin = new THREE.Matrix4();
+  function turnSky(ms) {
+    // Local sidereal time, in radians.
+    const days = ms / 86400000 + 2440587.5 - 2451545.0;
+    const lst = (((18.697374558 + 24.06570982441908 * days + LON / 15) % 24) / 12) * Math.PI;
+    spin.makeRotationZ(-lst);
+    celestial.matrix.multiplyMatrices(toFarm, spin);
+    celestial.matrixWorldNeedsUpdate = true;
+  }
+  turnSky(Date.now());
 
   // ---- Moon, and a soft halo round the sun ----
   const moon = new THREE.Sprite(new THREE.SpriteMaterial({ map: T.glow, color: '#f4f0e0', transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
@@ -237,7 +324,7 @@ export function createSky(scene, renderer, T) {
   const white = new THREE.Color('#ffffff');
   const cTmp = new THREE.Color();
   function update(info) {
-    const { dir, night: n, sunCol, time, camera, groundCol, weather: w, dustCol } = info;
+    const { dir, night: n, sunCol, time, camera, groundCol, weather: w, dustCol, now } = info;
     group.position.copy(camera.position);
     const sunH = Math.max(0, Math.min(1, dir.y * 2.5));
     u.sunPosition.value.copy(dir).multiplyScalar(100);
@@ -253,8 +340,7 @@ export function createSky(scene, renderer, T) {
     const clearSky = 1 - w.cover * 0.85 - w.dust * 0.9;
     starMat.uniforms.amount.value = Math.max(0, n - 0.35) * 1.6 * Math.max(0, clearSky);
     starMat.uniforms.time.value = time;
-    stars.rotation.y = time * 0.0008;
-    night.rotation.y = stars.rotation.y;
+    turnSky(typeof now === 'number' ? now : Date.now());
 
     // Moon opposite the sun.
     const md = dir.clone().multiplyScalar(-1);

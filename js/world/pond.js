@@ -6,12 +6,16 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, canvasTex } from './util.js';
 import { heightAt, groundAt, pondAt, POND } from './ground.js';
+import { createDinghy } from './dinghy.js';
 
-export function createPond(scene, T) {
-  const R = rng(4242);
+// P is which pond (POND by the house, BACK_POND out the back); the big one gets a dinghy.
+export function createPond(scene, T, P = POND, { seed = 4242, dinghy = false } = {}) {
+  const R = rng(seed);
+  // How much bigger than the house pond: more reeds and flowers round a longer bank.
+  const grow = (P.rx + P.rz) / (POND.rx + POND.rz);
   const g = new THREE.Group();
   scene.add(g);
-  const waterY = groundAt(POND.x, POND.z) - 0.14;
+  const waterY = groundAt(P.x, P.z) - 0.14;
 
   // ---- The water: a glossy surface that mirrors the sky, with soft ripples drifting across ----
   const ripples = canvasTex(256, 256, (c, w, h) => {
@@ -31,7 +35,7 @@ export function createPond(scene, T) {
     }
   }, { srgb: false });
   ripples.wrapS = ripples.wrapT = THREE.RepeatWrapping;
-  ripples.repeat.set(3, 2.2);
+  ripples.repeat.set(3 * grow, 2.2 * grow);
   const waterMat = new THREE.MeshStandardMaterial({
     color: '#2f5a62', roughness: 0.06, metalness: 0.15, envMapIntensity: 1.25,
     normalMap: ripples, normalScale: new THREE.Vector2(0.18, 0.18), transparent: true, opacity: 0.92,
@@ -39,20 +43,20 @@ export function createPond(scene, T) {
   // Deeper in the middle, clearer and browner at the shallow edge.
   const wGeo = new THREE.CircleGeometry(1, 64);
   wGeo.rotateX(-Math.PI / 2);
-  wGeo.scale(POND.rx * 1.04, 1, POND.rz * 1.04);
+  wGeo.scale(P.rx * 1.04, 1, P.rz * 1.04);
   const water = new THREE.Mesh(wGeo, waterMat);
-  water.position.set(POND.x, waterY, POND.z);
+  water.position.set(P.x, waterY, P.z);
   water.receiveShadow = true;
   g.add(water);
   // The pond floor: dark silt, seen through the water near the edge.
   const floor = new THREE.Mesh(wGeo, new THREE.MeshStandardMaterial({ color: '#3a3226', roughness: 1 }));
-  floor.position.set(POND.x, waterY - 0.25, POND.z);
+  floor.position.set(P.x, waterY - 0.25, P.z);
   g.add(floor);
 
   // A point on the bank: angle a round the pond, e how far out (1 is the water's edge).
   const bank = (a, e) => {
-    const x = POND.x + Math.cos(a) * POND.rx * e;
-    const z = POND.z + Math.sin(a) * POND.rz * e;
+    const x = P.x + Math.cos(a) * P.rx * e;
+    const z = P.z + Math.sin(a) * P.rz * e;
     return [x, z, Math.max(heightAt(x, z), waterY - 0.05)];
   };
 
@@ -85,7 +89,7 @@ export function createPond(scene, T) {
   const headGeo = mergeGeometries(headParts);
   const reedMat = new THREE.MeshStandardMaterial({ color: '#6f8a3c', roughness: 0.8 });
   const headMat = new THREE.MeshStandardMaterial({ color: '#5a3a22', roughness: 0.9 });
-  const CLUMPS = 46;
+  const CLUMPS = Math.round(46 * grow);
   const reeds = new THREE.InstancedMesh(reedGeo, reedMat, CLUMPS);
   const heads = new THREE.InstancedMesh(headGeo, headMat, CLUMPS);
   const m4 = new THREE.Matrix4();
@@ -127,8 +131,8 @@ export function createPond(scene, T) {
     // In two drifts, on the far side of the water.
     const a = (i < PADS / 2 ? -2.2 : -0.6) + (R() - 0.5) * 0.9;
     const d = 0.35 + R() * 0.5;
-    const x = POND.x + Math.cos(a) * POND.rx * d;
-    const z = POND.z + Math.sin(a) * POND.rz * d;
+    const x = P.x + Math.cos(a) * P.rx * d;
+    const z = P.z + Math.sin(a) * P.rz * d;
     const sc = 0.7 + R() * 0.7;
     m4.compose(v.set(x, waterY + 0.006, z), q.setFromEuler(e3.set(0, R() * 6, 0)), s3.set(sc, 1, sc));
     pads.setMatrixAt(i, m4);
@@ -180,11 +184,11 @@ export function createPond(scene, T) {
   const ln = lushGeo.attributes.normal;
   for (let i = 0; i < ln.count; i++) ln.setXYZ(i, ln.getX(i) * 0.3, 0.95, ln.getZ(i) * 0.3);
   const lushMat = new THREE.MeshStandardMaterial({ map: leafTex, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.85 });
-  const LUSH = 70;
+  const LUSH = Math.round(70 * grow);
   const lush = new THREE.InstancedMesh(lushGeo, lushMat, LUSH);
   const bloomGeo = new THREE.IcosahedronGeometry(0.035, 0);
   const bloomMat = new THREE.MeshStandardMaterial({ roughness: 0.7 });
-  const BLOOMS = 160;
+  const BLOOMS = Math.round(160 * grow);
   const blooms = new THREE.InstancedMesh(bloomGeo, bloomMat, BLOOMS);
   const bcols = ['#f4d860', '#f8f2e4', '#e86aa8', '#9a7ae0', '#f49a50'].map((x) => new THREE.Color(x));
   for (let i = 0; i < LUSH; i++) {
@@ -228,13 +232,16 @@ export function createPond(scene, T) {
     return d;
   });
 
+  const boat = dinghy ? createDinghy(g, P, waterY, R) : null;
+
   function update(t, { wind = 1 } = {}) {
+    if (boat) boat.update(t, wind);
     ripples.offset.set((t * 0.012 * wind) % 1, (t * 0.008) % 1);
     waterMat.normalScale.setScalar(0.12 + 0.1 * Math.min(2, wind));
     ducks.forEach((d, k) => {
       const a = t * 0.05 + k * 0.9;
-      const x = POND.x + Math.cos(a) * POND.rx * 0.45;
-      const z = POND.z + Math.sin(a) * POND.rz * 0.45 + k * 0.25;
+      const x = P.x + Math.cos(a) * P.rx * 0.45;
+      const z = P.z + Math.sin(a) * P.rz * 0.45 + k * 0.25;
       d.position.set(x, waterY + Math.sin(t * 1.6 + k) * 0.008, z);
       d.rotation.y = -a - Math.PI / 2 + Math.sin(t * 0.4 + k) * 0.2;
     });
