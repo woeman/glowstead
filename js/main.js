@@ -408,13 +408,17 @@ function placeTags() {
   }
 }
 
+// Painted crop portraits (Will's Gemini art). Crops without one just show their name.
+const CROP_ART = new Set(['sparkbeet', 'duskspud', 'lantern', 'wheat', 'sherbetpea', 'prize', 'miragemelon', 'embercorn', 'frostradish']);
+const cropArt = (id) => (CROP_ART.has(id) ? `<span class="crop-art" style="background-image:url(art/crops/${id}.jpg)" aria-hidden="true"></span>` : '');
+
 function seedButtons(onPick, plot) {
   const have = CROP_ORDER.filter((id) => (state.seeds[id] || 0) > 0);
   const html = have.map((id) => {
     const c = CROPS[id];
     const n = state.seeds[id] || 0;
-    return `<button class="seed" data-crop="${id}" ${n ? '' : 'disabled'}>
-      <b>${c.name}</b><span class="count">${n} seed${n === 1 ? '' : 's'}</span>
+    return `<button class="seed${CROP_ART.has(id) ? ' has-art' : ''}" data-crop="${id}" ${n ? '' : 'disabled'}>
+      ${cropArt(id)}<b>${c.name}</b><span class="count">${n} seed${n === 1 ? '' : 's'}</span>
       <span class="info">Ready in ${formatDuration(c.growH)}.${plot && plot.last && plot.last === c.family && c.family !== 'legume' ? ' <em>Same kind as last time: the soil will tire.</em>' : ''} ${esc(c.blurb)}</span></button>`;
   }).join('');
   return { html: `<div class="seeds">${html || '<p>No seeds left.</p>'}</div><div class="row"><button class="btn ghost small" id="seedShop">Buy more seeds</button></div>`, wire: () => { document.querySelectorAll('.seed').forEach((b) => { b.onclick = () => onPick(b.dataset.crop); }); $('seedShop').onclick = () => openOffice('shop'); } };
@@ -957,7 +961,7 @@ function officeShop(t, E) {
   const rows = ids.map((id) => {
     const c = CROPS[id];
     const odd = c.season != null ? ' <span class="of-tag">this season only</span>' : '';
-    return row(`${esc(c.name)}${odd}`, `${formatDuration(c.growH)} · sells ~${money(c.price)} · you have ${state.seeds[id] || 0}`,
+    return row(`${cropArt(id)}${esc(c.name)}${odd}`, `${formatDuration(c.growH)} · sells ~${money(c.price)} · you have ${state.seeds[id] || 0}`,
       ob('seed', `${id}:1`, `1 for ${money(seedPrice(id, t))}`, state.cash >= seedPrice(id, t)) + ob('seed', `${id}:5`, `5 for ${money(seedPrice(id, t) * 5)}`, state.cash >= seedPrice(id, t) * 5));
   }).join('');
   return {
