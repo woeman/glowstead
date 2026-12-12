@@ -18,6 +18,7 @@ import {
 import { loadBank, decks, nextQuestion } from './study.js';
 import { createScene } from './scene3d.js';
 import { randomBulletin } from './gags.js';
+import { weatherAt } from './weather.js';
 import { renderPaper, editionDay, PAPERS, wirePost } from './paper.js';
 import { PHONE } from './world/quality.js';
 
@@ -48,7 +49,44 @@ const canvas = $('scene');
 const bootBulletin = randomBulletin();
 $('bootMsg').innerHTML = `<b>${bootBulletin.from.toUpperCase()}</b><br>${bootBulletin.text}`;
 await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 30)));
-const scene = createScene(canvas);
+// If this browser can't start 3D at all (no WebGL, or the graphics driver refuses), the farm still
+// runs: a stand-in with no picture keeps the HUD, the bottom bar, the Farm office and study working.
+let no3D = false;
+let scene;
+try {
+  scene = createScene(canvas);
+} catch (err) {
+  console.error('Glowstead: 3D would not start', err);
+  no3D = true;
+  scene = flatScene();
+}
+function flatScene() {
+  let camMode = 'fixed';
+  let dragMode = 'move';
+  let forced = null;
+  const nothing = () => {};
+  return {
+    setDragMode: (m) => { dragMode = m; }, dragMode: () => dragMode, goHome: nothing,
+    resize: nothing, render: nothing, pick: () => null,
+    weather: () => weatherAt(Date.now(), forced),
+    busy: () => false,
+    setCam: nothing, nextCam: nothing, camIndex: () => 0, camCount: 1, camName: () => 'NO PICTURE',
+    camMode: () => camMode, setCamMode: (m) => { camMode = m; },
+    focusOn: nothing, zoomAt: nothing, unfocus: nothing,
+    project: () => ({ x: 0, y: 0, on: false, d: 0 }),
+    burst: nothing,
+    setWeather: (kind) => { forced = kind || null; },
+  };
+}
+// The start-up screen goes once the first picture is drawn (see frame). Safe to call more than once.
+let bootGone = false;
+function hideBoot() {
+  if (bootGone) return;
+  bootGone = true;
+  clearTimeout(window.glowBootSlow);
+  $('boot').classList.add('done');
+  setTimeout(() => { $('boot').hidden = true; }, 700);
+}
 let selected = -1;
 let wakeAt = 0;
 let verandah = null; // { start, fromHour }
@@ -170,9 +208,8 @@ function frame(ms) {
   if (!booted) {
     booted = true;
     // Leave the start-up screen long enough to read the bulletin; a tap skips it.
-    const hide = () => { $('boot').classList.add('done'); setTimeout(() => { $('boot').hidden = true; }, 700); };
-    $('boot').addEventListener('pointerdown', hide, { once: true });
-    setTimeout(hide, Math.max(600, 3200 - (performance.now() - bootAt)));
+    $('boot').addEventListener('pointerdown', hideBoot, { once: true });
+    setTimeout(hideBoot, Math.max(600, 3200 - (performance.now() - bootAt)));
   }
   const t = now(state);
   let hour = localHour(t);
@@ -234,12 +271,12 @@ function updateHUD() {
 
 // ---------- messages ----------
 let toastTimer = 0;
-function toast(msg) {
+function toast(msg, ms = 3200) {
   const el = $('toast');
   el.textContent = msg;
   el.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.hidden = true; }, 3200);
+  toastTimer = setTimeout(() => { el.hidden = true; }, ms);
 }
 
 function esc(s) {
@@ -1154,11 +1191,24 @@ function writeMise() {
 $('actOffice').onclick = () => openOffice();
 
 // ---------- welcome back ----------
-function showModal(html) {
+let plantHintDue = false; // set by the first welcome: closing it shows the planting hint once
+// look: 'welcome' sits the card low with a light backdrop, so the farm stays in view.
+function showModal(html, look) {
   $('modalCard').innerHTML = html;
+  $('modal').classList.toggle('welcoming', look === 'welcome');
+  $('modalCard').classList.toggle('welcome', look === 'welcome');
   $('modal').hidden = false;
 }
-function closeModal() { $('modal').hidden = true; }
+function closeModal() {
+  $('modal').hidden = true;
+  if (plantHintDue) { plantHintDue = false; setTimeout(plantHint, 500); }
+  else if (flatNoteDue) { flatNoteDue = false; flatNote(); }
+}
+// Said once a session when there's no 3D picture, after any card in the way is closed.
+let flatNoteDue = false;
+function flatNote() {
+  toast('This browser can’t show the farm in 3D. Everything else works: use the bottom bar and the Farm office.', 9000);
+}
 $('modal').addEventListener('click', (e) => { if (e.target === $('modal')) closeModal(); });
 
 function welcomeBack(awayH, result) {
@@ -1208,8 +1258,22 @@ function welcomeBack(awayH, result) {
   on('wbReplant', () => { const n = replantEmpty('plots') + replantEmpty('fields'); save(); updateHUD(); toast(`Replanted ${n}.`); hide('wbReplant'); });
 }
 
+// First visit: a short welcome over the farm. The full explanation lives in the Field guide.
 function firstVisit() {
-  showModal(`<h2>Welcome to Glowstead</h2>
+  plantHintDue = true;
+  showModal(`<div class="welcome-title">Glowstead</div>
+    <p class="welcome-line">Study to power Mabel. Grow crops that glow.</p>
+    <button class="btn big" id="fvGo">Enter the farm</button>
+    <button class="link-btn" id="fvGuide">Field guide</button>
+    <p class="quip">Please do not lick the produce.</p>`, 'welcome');
+  $('fvGo').onclick = closeModal;
+  $('fvGuide').onclick = () => fieldGuide(true);
+}
+
+// The Field guide: how the farm works. Opened from the welcome, and any time from the shed (Menu).
+function fieldGuide(fromWelcome) {
+  showModal(`<button class="sheet-close" id="fgClose" aria-label="Close">×</button>
+    <h2>Field guide</h2>
     <p>A sleepy country town where a few locals with a shed full of tools and a clever computer cracked fusion. Now the town runs off-grid on Mabel, the little fusion reactor out the back, and her glow grows crops nobody has seen before. Bigger, faster, and a bit luminous.</p>
     <p>That patch of green round the farm is their work too. They bioengineered the soil, and within reach of the homestead the dust has turned back into ground that grows things again. Every bit of it can be planted.</p>
     <ul>
@@ -1220,8 +1284,20 @@ function firstVisit() {
       <li>Swipe to flick between the farm's cameras.</li>
     </ul>
     <p class="quip">Please do not lick the produce.</p>
-    <div class="row"><button class="btn" id="fvGo">Get started</button></div>`);
-  $('fvGo').onclick = closeModal;
+    <div class="row"><button class="btn" id="fgGo">${fromWelcome ? 'Enter the farm' : 'Back to the farm'}</button></div>`);
+  $('fgClose').onclick = closeModal;
+  $('fgGo').onclick = closeModal;
+}
+
+// After the first welcome: one nudge towards the first thing to do. Shown once per phone.
+const PLANT_HINT_KEY = 'glowstead-hint-plant';
+function plantHint() {
+  if (store.getItem(PLANT_HINT_KEY) || !state.plots.some((p) => !p.crop)) {
+    if (no3D) flatNote();
+    return;
+  }
+  try { store.setItem(PLANT_HINT_KEY, '1'); } catch (e) { /* fine */ }
+  toast(no3D ? 'This browser can’t show the farm in 3D, but it all still works. Tap Plant on the bottom bar to sow your first seeds.' : 'Tap an empty bed to plant your first seeds.', no3D ? 9000 : 7000);
 }
 
 // ---------- menu ----------
@@ -1239,6 +1315,7 @@ $('menuBtn').onclick = () => {
     <p>Check code for ${esc(pf.date)}: <span class="code">${pf.code}</span></p>
     <p class="muted">If your class runs a competition, show your XP and this code. It stays on this phone; nothing is sent anywhere.</p>
     <div class="list">
+      <button class="btn ghost" id="mGuide">Field guide</button>
       <button class="btn ghost" id="mPaper">Read the paper</button>
       <button class="btn ghost" id="mWireless">Tune the wireless</button>
       <button class="btn ghost" id="mVerandah">Sit on the verandah (watch a day go by)</button>
@@ -1248,6 +1325,7 @@ $('menuBtn').onclick = () => {
     </div>
     <p class="muted">Your farm is saved on this device automatically. There are no accounts and nothing is tracked.</p>`);
   $('mClose').onclick = closeModal;
+  $('mGuide').onclick = () => fieldGuide(false);
   $('mVerandah').onclick = () => { closeModal(); startVerandah(); };
   $('mWireless').onclick = wireless;
   $('mPaper').onclick = () => { closeModal(); openPaper(); };
@@ -1408,6 +1486,11 @@ function start() {
   const result = tick();
   updateHUD();
   if (isNew) firstVisit();
+  if (no3D) {
+    hideBoot();
+    if ($('modal').hidden) flatNote();
+    else if (!plantHintDue) flatNoteDue = true;
+  }
   else if (awayH > 0.5 || isDormant(state)) welcomeBack(awayH, result);
   save();
   if (new URLSearchParams(location.search).has('dev')) openDev();
