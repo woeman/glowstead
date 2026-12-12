@@ -320,6 +320,12 @@ async function loadSharp() {
   console.error('sharp is not installed: run  npm install --prefix /tmp/sharp sharp@0.33  and set SHARP_DIR=/tmp/sharp, then build again');
   process.exit(1);
 }
+// where a converted picture goes: <to>/<prefix><name><suffix>.<format>, or a path built from the name (outName)
+function outPath(s, stem) {
+  const fmt = s.format || 'webp';
+  if (s.outName) return stem.replace(new RegExp(s.outName.match), s.outName.path) + '.' + fmt;
+  return `${s.to}/${s.prefix || ''}${stem}${s.suffix || ''}.${fmt}`;
+}
 async function build() {
   const conf = loadConf();
   let sharp = null;
@@ -332,8 +338,8 @@ async function build() {
       const {errs} = checkFile(conf, s, f);
       if (errs.length) { log.push(`skipped ${f}: ${errs.join('; ')}`); continue; }
       const fmt = s.format || 'webp', [W, H] = s.size || [null, null];
-      const outFile = `${s.to}/${s.prefix || ''}${stemOf(f)}${s.suffix || ''}.${fmt}`;
-      fs.mkdirSync(path.join(ROOT, s.to), {recursive: true});
+      const outFile = outPath(s, stemOf(f));
+      fs.mkdirSync(path.dirname(path.join(ROOT, outFile)), {recursive: true});
       let img = sharp(path.join(ROOT, f)).rotate();
       if (W) img = img.resize(W, H, {fit: s.fit || 'cover', position: s.position || 'centre', background: {r: 0, g: 0, b: 0, alpha: 0}});
       const q = s.quality || 82;
@@ -373,7 +379,8 @@ async function build() {
   if (prev !== next) fs.writeFileSync(path.join(ROOT, 'dropins/manifest.json'), next);
   fs.writeFileSync(path.join(ROOT, 'dropins/WANTED.md'), wantedText(conf));
   for (const l of log) console.log(l);
-  for (const cmd of conf.after || []) {
+  const converted = log.some(l => !l.startsWith('skipped'));
+  for (const cmd of [...(conf.after || []), ...(converted ? conf.afterConvert || [] : [])]) {   // afterConvert: only when a picture came in
     console.log('running: ' + cmd.join(' '));
     execFileSync(cmd[0], cmd.slice(1), {cwd: ROOT, stdio: 'inherit'});
   }
@@ -387,7 +394,7 @@ function wantedText(conf) {
     const ids = idsFrom(s.ids);
     if (!ids || !ids.size || s.noWanted) continue;
     const fmt = s.from ? (s.format || 'webp') : (s.ext || [])[0];
-    const have = new Set(walk(s.out).map(stemOf).map(n => s.prefix && n.startsWith(s.prefix) ? n.slice(s.prefix.length) : n).map(n => s.suffix && n.endsWith(s.suffix) ? n.slice(0, -s.suffix.length) : n));
+    const have = s.outName ? new Set([...ids].filter(i => exists(outPath(s, i)))) : new Set(walk(s.out).map(stemOf).map(n => s.prefix && n.startsWith(s.prefix) ? n.slice(s.prefix.length) : n).map(n => s.suffix && n.endsWith(s.suffix) ? n.slice(0, -s.suffix.length) : n));
     const done = idsFrom(s.done) || new Set();
     const waiting = new Set(walk(s.home).map(stemOf));
     const miss = [...ids].filter(i => !have.has(i) && !done.has(i) && !waiting.has(i)).sort();
