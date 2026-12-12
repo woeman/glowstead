@@ -61,6 +61,8 @@ const LAYOUT = {
   // from the paddock to the roadhouse's back step.
   hoarding: { x: -12, z: -50, ry: 0.2 },
   diner: { x: -1.6, z: -26.2, ry: -0.08 },
+  // Its footprint (diner.js: a 9 m body with 2.2 m round ends), for planting round its back.
+  roadhouse: { x: -1.6, z: -26.2, ry: -0.08, len: 9, rad: 2.2 },
   yard: { path: YARD_PATH, spots: [[-3.0, -12.6, 2.9], [2.85, -16.6, 2.6], [-1.6, -26.2, 7.5]] },
   sign: { x: 6.4, z: -2.9 },
   // The second ruin, out the back, made way for the big pond (Will, Dec 12).
@@ -493,8 +495,9 @@ export function createScene(canvas) {
     { name: 'THE FARM', home: true },
     // Standing on the front verandah, looking out over the farm between the posts.
     { name: 'FRONT PORCH', t: [5.5, 0.5, 1.5], p: [12.13, 1.88, -5.74], pull: 1 },
-    // Out in the front garden, far enough back that the whole verandah and its roof sit in the frame.
-    { name: 'VERANDAH', t: [10.08, 1.5, -6.54], p: [11.26, 1.9, 4.56], pull: 1.1 },
+    // Just past the corner of the picket fence, looking in over the front garden at the verandah,
+    // on clear lawn where no tile is, so no orchard tree can stand in the way (Will, Dec 12).
+    { name: 'VERANDAH', t: [10.08, 1.5, -6.54], p: [14.71, 2.3, -0.75], pull: 1 },
     // From the end of the back porch, out over the pond, the fire pit and the pergola.
     { name: 'BACK PORCH', t: [2.6, 0.7, -12.5], p: [10.4, 1.85, -17.0], pull: 1 },
     // From the west side of the yard, so the rainwater tank stays out of the way.
@@ -625,7 +628,7 @@ export function createScene(canvas) {
 
     const wake = info.wakeAt ? Math.max(0, 1 - (t - info.wakeAt) / 2.5) : 0;
     mabel.update(t, { dormant, fuelFrac, night, wake });
-    beds.update(t, { state, now: info.now, night, dormant, selected: info.selected, wind, showcase: !!info.showcase });
+    beds.update(t, { state, now: info.now, night, dormant, selected: info.selected, wind, showcase: !!info.showcase, camera });
     ground.setFieldOwned(beds.fieldOwned(state, !!info.showcase));
     buildings.update(t, { night, wind });
     people.update(t, { night });
