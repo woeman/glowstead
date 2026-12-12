@@ -1,5 +1,5 @@
 // Offline support: keep a copy of the game's files so it opens without a connection.
-const CACHE = 'glowstead-v1.3.4';
+const CACHE = 'glowstead-v1.3.5';
 const FILES = [
   './', 'index.html', 'style.css', 'ui-polish.css', 'manifest.webmanifest',
   'js/main.js', 'js/state.js', 'js/study.js', 'js/economy.js', 'js/gazette-lines.js', 'js/gazette-greening.js', 'js/world/pond.js', 'js/crops.js', 'js/crop-cards.js', 'js/scene3d.js',
@@ -16,7 +16,7 @@ const FILES = [
   'art/crops/sparkbeet.jpg', 'art/crops/duskspud.jpg', 'art/crops/lantern.jpg', 'art/crops/wheat.jpg', 'art/crops/sherbetpea.jpg', 'art/crops/prize.jpg', 'art/crops/miragemelon.jpg', 'art/crops/embercorn.jpg', 'art/crops/frostradish.jpg',
   'art/map/stage-1.jpg', 'art/map/stage-2.jpg', 'art/map/stage-3.jpg', 'art/map/stage-4.jpg',
   'art/boot/homestead.jpg', 'art/tex/wear.jpg', 'art/tex/paper.jpg', 'art/tex/paper-grey.jpg',
-  'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/monochrome-512.png',
+  'icons/favicon-32.png', 'icons/favicon-48.png', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png',
 ];
 
 self.addEventListener('install', (e) => {
