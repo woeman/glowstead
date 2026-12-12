@@ -1,62 +1,242 @@
 [
-  {"kind": "crop", "headline": "City bakers crying out for more Glowstead wheat next week"},
-  {"kind": "crop", "headline": "Wool buyers queuing for local fleeces already"},
-  {"kind": "crop", "headline": "Barley boom as brewers phone the district"},
-  {"kind": "crop", "headline": "Canola set to cash in as oil demand spikes"},
-  {"kind": "crop", "headline": "Cattle prices looking bullish for next sales"},
-  {"kind": "crop", "headline": "Sheep stations smile as lamb demand climbs"},
-  {"kind": "crop", "headline": "Cotton buyers circling the district next week"},
-  {"kind": "crop", "headline": "Sorghum surge with feedlots hungry for grain"},
-  {"kind": "crop", "headline": "Chickpeas finding favour with the exporters"},
-  {"kind": "crop", "headline": "Hay stacks set to sell high to drought regions"},
-  {"kind": "crop", "headline": "Oats in demand for the city horse set"},
-  {"kind": "crop", "headline": "Lucerne looking lucrative for dairy buyers"},
-  {"kind": "crop", "headline": "Mango madness as tropical buyers want fruit"},
-  {"kind": "crop", "headline": "Sunflower seeds shining for the oil crushers"},
-  {"kind": "crop", "headline": "Spud prices set to jump – dig deep next week"},
-  {"kind": "pest", "headline": "Locusts massing on the western horizon – spray or pray"},
-  {"kind": "pest", "headline": "Flies thick as soup next week, say the old hands"},
-  {"kind": "pest", "headline": "Aphids spotted on the canola – check the leaves"},
-  {"kind": "pest", "headline": "Mice on the march after the grain spills"},
-  {"kind": "pest", "headline": "Army worms marching toward the sorghum"},
-  {"kind": "pest", "headline": "Heliothis moths expected in the cotton"},
-  {"kind": "pest", "headline": "Red-legged earth mites stirring in the pasture"},
-  {"kind": "pest", "headline": "Fruit flies buzzing the mango trees already"},
-  {"kind": "pest", "headline": "Grasshoppers gathering for next week's feast"},
-  {"kind": "pest", "headline": "Weevils in the wheat store – check the silos"},
-  {"kind": "pest", "headline": "Caterpillars crawling through the cabbage patch"},
-  {"kind": "pest", "headline": "Whitefly cloud building over the greens"},
-  {"kind": "pest", "headline": "Lucerne flea numbers climbing fast"},
-  {"kind": "pest", "headline": "Slugs sliding in after the next rain"},
-  {"kind": "pest", "headline": "Thrips thronging on the onions"},
-  {"kind": "budget", "headline": "Council rates rebate tipped for next week's farm budget"},
-  {"kind": "budget", "headline": "Diesel rebate expected to fatten the bottom line"},
-  {"kind": "budget", "headline": "Fence subsidy on the cards for next week"},
-  {"kind": "budget", "headline": "Water allocation looking cheaper in the new budget"},
-  {"kind": "budget", "headline": "Stockyard grant applications open next week"},
-  {"kind": "budget", "headline": "Fertiliser tax break rumoured for the district"},
-  {"kind": "budget", "headline": "Drought relief funds flowing next week"},
-  {"kind": "budget", "headline": "Shearing shed upgrade money available"},
-  {"kind": "budget", "headline": "Seed purchase rebate whispered in town"},
-  {"kind": "budget", "headline": "Machinery loan interest cut in budget talks"},
-  {"kind": "budget", "headline": "Silage wrap subsidy for the season"},
-  {"kind": "budget", "headline": "Bore drilling support announced for next week"},
-  {"kind": "budget", "headline": "Pasture improvement grant landing soon"},
-  {"kind": "budget", "headline": "Electric fence rebate for the sheep yards"},
-  {"kind": "budget", "headline": "Transport subsidy for grain trucks next week"},
-  {"kind": "rate", "headline": "Cash rate tipped to ease next week – loans cheaper"},
-  {"kind": "rate", "headline": "Interest rates holding steady, say the city bankers"},
-  {"kind": "rate", "headline": "Rate cut expected – time to buy that new tractor"},
-  {"kind": "rate", "headline": "Cash rate rise on the cards for next Tuesday"},
-  {"kind": "rate", "headline": "Borrowing costs looking lighter next week"},
-  {"kind": "rate", "headline": "Fixed rates dropping for farm mortgages"},
-  {"kind": "rate", "headline": "Variable rate pause expected from the bank"},
-  {"kind": "rate", "headline": "Overdrafts cheaper if the rate eases"},
-  {"kind": "rate", "headline": "Livestock finance rates tipped to fall"},
-  {"kind": "rate", "headline": "Equipment loans looking more attractive"},
-  {"kind": "rate", "headline": "Cash rate decision next week – fingers crossed"},
-  {"kind": "rate", "headline": "Interest on silos and sheds may drop"},
-  {"kind": "rate", "headline": "Rate hike feared – hold off on big spends"},
-  {"kind": "rate", "headline": "Bankers say rates steady for the harvest"},
-  {"kind": "rate", "headline": "Cheaper money for the next crop plant"}
+  {
+    "kind": "crop",
+    "headline": "Wheat buyers circling after the dry spell lifts"
+  },
+  {
+    "kind": "crop",
+    "headline": "Barley prices tipped to jump as feedlots stock up"
+  },
+  {
+    "kind": "crop",
+    "headline": "Canola in hot demand for next week's oil press"
+  },
+  {
+    "kind": "crop",
+    "headline": "Sorghum orders rolling in from the northern buyers"
+  },
+  {
+    "kind": "crop",
+    "headline": "Oats looking good for the porridge millers"
+  },
+  {
+    "kind": "crop",
+    "headline": "Lucerne hay buyers sniffing around already"
+  },
+  {
+    "kind": "crop",
+    "headline": "Chickpeas wanted for the export ships"
+  },
+  {
+    "kind": "crop",
+    "headline": "Mung beans tipped to sell fast next week"
+  },
+  {
+    "kind": "crop",
+    "headline": "Cotton gins calling for more bales"
+  },
+  {
+    "kind": "crop",
+    "headline": "Maize feeders lining up for the silos"
+  },
+  {
+    "kind": "crop",
+    "headline": "Lentils in short supply for the city markets"
+  },
+  {
+    "kind": "crop",
+    "headline": "Sunflower seeds sought by the crushers"
+  },
+  {
+    "kind": "crop",
+    "headline": "Faba beans wanted for the stock feed"
+  },
+  {
+    "kind": "crop",
+    "headline": "Field peas popping as a favourite for next delivery"
+  },
+  {
+    "kind": "crop",
+    "headline": "Triticale for the cattle – market firm next week"
+  },
+  {
+    "kind": "pest",
+    "headline": "Locusts spotted heading this way on the next wind"
+  },
+  {
+    "kind": "pest",
+    "headline": "Mice on the march through the grain silos"
+  },
+  {
+    "kind": "pest",
+    "headline": "Aphids building up on the canola leaves"
+  },
+  {
+    "kind": "pest",
+    "headline": "Heliothis moths expected in the cotton next week"
+  },
+  {
+    "kind": "pest",
+    "headline": "Armyworms marching towards the pastures"
+  },
+  {
+    "kind": "pest",
+    "headline": "Fruit flies on the move from the coast"
+  },
+  {
+    "kind": "pest",
+    "headline": "Red-legged earth mites waking up early"
+  },
+  {
+    "kind": "pest",
+    "headline": "Lucerne flea numbers climbing fast"
+  },
+  {
+    "kind": "pest",
+    "headline": "Grasshoppers gathering for a feed"
+  },
+  {
+    "kind": "pest",
+    "headline": "Weevils in the stored grain – check the bins"
+  },
+  {
+    "kind": "pest",
+    "headline": "Slugs sliding in after the next rain"
+  },
+  {
+    "kind": "pest",
+    "headline": "Thrips thronging on the onions and flowers"
+  },
+  {
+    "kind": "pest",
+    "headline": "Cutworms cutting into the seedling beds"
+  },
+  {
+    "kind": "pest",
+    "headline": "Wireworms waiting in the soil for next planting"
+  },
+  {
+    "kind": "pest",
+    "headline": "Budworms budding up on the beans"
+  },
+  {
+    "kind": "budget",
+    "headline": "Council rates due – tighten the belt next week"
+  },
+  {
+    "kind": "budget",
+    "headline": "Fuel rebate change coming through on Friday"
+  },
+  {
+    "kind": "budget",
+    "headline": "Fertilizer subsidy up for review next sitting"
+  },
+  {
+    "kind": "budget",
+    "headline": "Water allocation fees rising with the season"
+  },
+  {
+    "kind": "budget",
+    "headline": "Diesel tax tweak expected in the next budget"
+  },
+  {
+    "kind": "budget",
+    "headline": "Insurance premiums climbing after the storms"
+  },
+  {
+    "kind": "budget",
+    "headline": "Freight charges set to lift for the long hauls"
+  },
+  {
+    "kind": "budget",
+    "headline": "Seed costs jumping with the next order"
+  },
+  {
+    "kind": "budget",
+    "headline": "Machinery parts more expensive next delivery"
+  },
+  {
+    "kind": "budget",
+    "headline": "Labour rates for the harvest crews up"
+  },
+  {
+    "kind": "budget",
+    "headline": "Power prices for the pumps going higher"
+  },
+  {
+    "kind": "budget",
+    "headline": "Vet bills for the stock on the rise"
+  },
+  {
+    "kind": "budget",
+    "headline": "Fencing wire costs increasing next shipment"
+  },
+  {
+    "kind": "budget",
+    "headline": "Grain storage fees adjusted for the season"
+  },
+  {
+    "kind": "budget",
+    "headline": "Chemical spray prices firming next week"
+  },
+  {
+    "kind": "rate",
+    "headline": "Cash rate hold tipped – but watch the next decision"
+  },
+  {
+    "kind": "rate",
+    "headline": "Interest rates steady, good for the farm overdraft"
+  },
+  {
+    "kind": "rate",
+    "headline": "Reserve watching inflation – rate call next week"
+  },
+  {
+    "kind": "rate",
+    "headline": "Borrowing costs may ease if the rains come"
+  },
+  {
+    "kind": "rate",
+    "headline": "Fixed rates looking better for the next loan"
+  },
+  {
+    "kind": "rate",
+    "headline": "Variable rates holding for the season ahead"
+  },
+  {
+    "kind": "rate",
+    "headline": "Bank margins under review – good for farmers"
+  },
+  {
+    "kind": "rate",
+    "headline": "Cash rate decision due – markets quiet so far"
+  },
+  {
+    "kind": "rate",
+    "headline": "Overdraft interest stable for next month"
+  },
+  {
+    "kind": "rate",
+    "headline": "Loan rates tipped to stay put through harvest"
+  },
+  {
+    "kind": "rate",
+    "headline": "Savings rates low – better to invest in seed"
+  },
+  {
+    "kind": "rate",
+    "headline": "Mortgage rates firm for the homestead"
+  },
+  {
+    "kind": "rate",
+    "headline": "Business loan rates under the spotlight"
+  },
+  {
+    "kind": "rate",
+    "headline": "Rate cut hopes fading with the dry"
+  },
+  {
+    "kind": "rate",
+    "headline": "Cash rate pause expected – time to plan ahead"
+  }
 ]
