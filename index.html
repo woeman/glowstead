@@ -27,6 +27,21 @@
       <div id="bootMsg" class="boot-msg"></div>
     </div>
   </div>
+  <script>
+    // Safety net for the start-up screen. It normally goes once the farm's first picture is drawn
+    // (js/main.js). If that hasn't happened after 25 seconds (a very slow phone, software-only 3D,
+    // or a file that never arrived), say so and let a tap through instead of waiting forever.
+    window.glowBootSlow = setTimeout(function () {
+      var boot = document.getElementById('boot');
+      if (!boot || boot.hidden || boot.classList.contains('done')) return;
+      var line = boot.querySelector('.boot-line');
+      if (line) line.textContent = 'Mabel is taking her time. Tap to carry on.';
+      boot.addEventListener('pointerdown', function () {
+        boot.classList.add('done');
+        setTimeout(function () { boot.hidden = true; }, 700);
+      }, { once: true });
+    }, 25000);
+  </script>
   <canvas id="scene" aria-label="Your farm, through its security cameras. Swipe to change camera, tap a garden bed or the reactor."></canvas>
 
   <header class="hud-top">

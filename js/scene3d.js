@@ -455,15 +455,16 @@ export function createScene(canvas) {
     { name: 'THE FARM', home: true },
     // Standing on the front verandah, looking out over the farm between the posts.
     { name: 'FRONT PORCH', t: [5.5, 0.5, 1.5], p: [12.13, 1.88, -5.74], pull: 1 },
-    // In the front garden at eye height, looking at the verandah (the roof stays at the top edge).
-    { name: 'VERANDAH', t: [10.08, 1.35, -6.54], p: [10.92, 1.5, 1.39], pull: 1 },
+    // Out in the front garden, far enough back that the whole verandah and its roof sit in the frame.
+    { name: 'VERANDAH', t: [10.08, 1.5, -6.54], p: [11.26, 1.9, 4.56], pull: 1.1 },
     // From the end of the back porch, out over the pond, the fire pit and the pergola.
     { name: 'BACK PORCH', t: [2.6, 0.7, -12.5], p: [10.4, 1.85, -17.0], pull: 1 },
     // From the west side of the yard, so the rainwater tank stays out of the way.
     { name: 'BACK YARD', t: [-0.6, 0.6, -15.5], p: [-5.2, 4.4, -6.0], pull: 1.15 },
     { name: 'MABEL', t: [-8.6, 1.4, -2.2], p: [-5.4, 2.7, 2.4], pull: 1.3 },
-    // Eye height, well back, so the buildings sit in the frame rather than their roofs filling it.
-    { name: 'ROADHOUSE', t: [-1.6, 1.5, -26.0], p: [7.6, 2.6, -13.4], pull: 1.1 },
+    // Eye height, out on open ground south-east of the roadhouse, clear of the cottage and the pergola
+    // (the old spot sat against the cottage's back wall, and on phones stepped back inside it).
+    { name: 'ROADHOUSE', t: [-1.6, 1.5, -26.0], p: [6.6, 2.2, -18.0], pull: 1.05 },
     // On the roadhouse's front step, looking back up the yard to the farm and the house.
     { name: 'ROADHOUSE FRONT', t: [8.0, 0.8, -9.0], p: [-3.43, 1.65, -22.13], pull: 1 },
     // Side on, from the east, across the planted ground.
