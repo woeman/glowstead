@@ -43,6 +43,8 @@ export const LOAN_RATE = 0.03; // the tractor loan's usual rate per week (the re
 // One letter per square of the map. Paddock letters are tiles you can farm; the rest is the farm around them:
 // T gum tree, ~ creek, = the track, S the shed, D the dam. Every other square (o) is open ground,
 // unfenced and yours to plant once you take it on, so the whole farm can be farmed.
+// How many tiles ground.js lays out over the wider green (tests/layout.test.mjs checks the two agree).
+export const WIDE_TILES = 555;
 export const FIELD_MAP = [
   'TcccToddT',
   'occcooddd',
@@ -64,6 +66,9 @@ export const FIELD_MAP = [
   'ooooooooo',
   'ooooooooo',
   'TooooooTT',
+  // The wider farm: the rest of the green, right out to the dunes, every patch of it plantable
+  // (Will, Dec 12: the entire map grassy and plantable). Nearest the house first.
+  ...Array.from({ length: Math.ceil(WIDE_TILES / 9) }, (_, r) => 'w'.repeat(Math.min(9, WIDE_TILES - r * 9))),
 ];
 export const FIELD_COLS = FIELD_MAP[0].length;
 export const FIELD_ROWS = FIELD_MAP.length;
@@ -76,15 +81,18 @@ export const PADDOCKS = {
   f: { name: 'Bottom paddock' },
   g: { name: 'Dam paddock' },
   o: { name: 'Open ground', open: true },
+  w: { name: 'The wider farm', open: true },
 };
 // Every farmable square in order: the house beds first (you start owning those), then the rest as you read the map.
 export const FIELD_POS = (() => {
   const out = [];
   FIELD_MAP.forEach((line, r) => [...line].forEach((ch, c) => { if (PADDOCKS[ch]) out.push({ c, r, pad: ch }); }));
   // The open ground comes last, so tiles in saves from before it was farmable keep their numbers.
-  return out.filter((q) => q.pad === 'h').concat(out.filter((q) => q.pad !== 'h' && q.pad !== 'o'), out.filter((q) => q.pad === 'o'));
+  // The wider farm comes after that, for the same reason.
+  return out.filter((q) => q.pad === 'h').concat(out.filter((q) => q.pad !== 'h' && q.pad !== 'o' && q.pad !== 'w'), out.filter((q) => q.pad === 'o'), out.filter((q) => q.pad === 'w'));
 })();
 export const FIELD_COUNT = FIELD_POS.length;
+const FIELD_AT = new Map(FIELD_POS.map((q, i) => [`${q.c},${q.r}`, i]));
 export const START_TILES = 6;
 export function tilePrice(owned) {
   return 30 + 5 * Math.max(0, owned - START_TILES);
@@ -483,7 +491,7 @@ export function neighbours(i, where = 'plots') {
   if (where === 'fields') {
     const me = FIELD_POS[i];
     if (!me) return [];
-    return FIELD_POS.map((q, j) => (Math.abs(q.c - me.c) + Math.abs(q.r - me.r) === 1 ? j : -1)).filter((j) => j >= 0);
+    return [[0, -1], [1, 0], [0, 1], [-1, 0]].map(([dc, dr]) => FIELD_AT.get(`${me.c + dc},${me.r + dr}`)).filter((j) => j != null);
   }
   const cols = 3, rows = 2;
   const col = i % cols, row = Math.floor(i / cols), out = [];
@@ -550,8 +558,16 @@ function reap(s, i, t, where = 'plots') {
 
 // ---- Saving ----
 
+// A tile nobody has bought or touched. Saves leave these off the end of the map (loading puts them back),
+// so the whole map's worth of ground doesn't make every save big.
+function untouched(p) {
+  return !!p && !p.owned && !p.crop && !p.growth && !p.wetH && !p.last && !p.lastCrop && (p.soil == null || p.soil === 1);
+}
 export function serialise(s) {
-  return JSON.stringify(s);
+  const f = Array.isArray(s.fields) ? s.fields : [];
+  let n = f.length;
+  while (n > START_TILES && untouched(f[n - 1])) n--;
+  return JSON.stringify(n === f.length ? s : Object.assign({}, s, { fields: f.slice(0, n) }));
 }
 
 export function parseSave(text) {

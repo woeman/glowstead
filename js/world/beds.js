@@ -179,25 +179,28 @@ export function createBeds(scene, T, positions, field = null) {
     g.computeVertexNormals();
     return g;
   })();
-  const tiles = [];
-  if (field) {
-    for (let i = 0; i < FIELD_N; i++) {
-      const { x, z } = fieldSpot(i, field);
-      const g = new THREE.Group();
-      g.position.set(x, heightAt(x, z), z);
-      g.rotation.y = (R() - 0.5) * 0.05;
-      g.visible = false;
-      scene.add(g);
-      const soilMat = new THREE.MeshStandardMaterial({ map: T.soil.map, bumpMap: T.soil.bump, bumpScale: 3, roughness: 1, color: '#ffffff' });
-      soilMats.push(soilMat);
-      const soil = new THREE.Mesh(fieldSoilGeo, soilMat);
-      soil.receiveShadow = true;
-      g.add(soil);
-      const plants = new THREE.Group();
-      plants.position.y = 0.03;
-      g.add(plants);
-      tiles.push({ g, plants, soilMat, key: '', sway: [] });
-    }
+  // Tiles are only built once something is planted on them, so a farm the size of the whole map
+  // costs nothing for the ground you haven't planted. All tiles share two soil materials (dry, watered).
+  const fieldDry = new THREE.MeshStandardMaterial({ map: T.soil.map, bumpMap: T.soil.bump, bumpScale: 3, roughness: 1, color: '#ffffff' });
+  const fieldWet = new THREE.MeshStandardMaterial({ map: T.soil.map, bumpMap: T.soil.bump, bumpScale: 3, roughness: 0.5, color: '#7a7680' });
+  soilMats.push(fieldDry, fieldWet);
+  const tiles = Array.from({ length: FIELD_N }, () => null);
+  function tileAt(i) {
+    if (tiles[i]) return tiles[i];
+    const { x, z } = fieldSpot(i, field);
+    const g = new THREE.Group();
+    g.position.set(x, heightAt(x, z), z);
+    g.rotation.y = (((i * 7919) % 100) / 100 - 0.5) * 0.05;
+    g.visible = false;
+    scene.add(g);
+    const soil = new THREE.Mesh(fieldSoilGeo, fieldDry);
+    soil.receiveShadow = true;
+    g.add(soil);
+    const plants = new THREE.Group();
+    plants.position.y = 0.03;
+    g.add(plants);
+    tiles[i] = { g, plants, soil, key: '', sway: [] };
+    return tiles[i];
   }
 
   // ---- Crops ----
@@ -550,9 +553,12 @@ export function createBeds(scene, T, positions, field = null) {
     });
     // The open ground: owned tiles show as tilled earth, planted ones with four plants in two rows.
     if (!tiles.length || !Array.isArray(state.fields)) return;
-    tiles.forEach((tg, i) => {
+    tiles.forEach((_, i) => {
       const p = state.fields[i];
-      tg.g.visible = !!(p && p.owned && p.crop);
+      const on = !!(p && p.owned && p.crop);
+      if (!on && !tiles[i]) return;
+      const tg = tileAt(i);
+      tg.g.visible = on;
       const f = p && p.owned && p.crop && CROPS[p.crop] ? Math.min(1, p.growth / CROPS[p.crop].growH) : 0;
       const key = p && p.owned && p.crop && CROPS[p.crop] ? `${p.crop}:${Math.floor(f * 6)}` : '';
       if (key === tg.key) return;
@@ -594,10 +600,8 @@ export function createBeds(scene, T, positions, field = null) {
     });
     if (Array.isArray(state.fields)) tiles.forEach((tg, i) => {
       const p = state.fields[i];
-      if (!tg.g.visible || !p) return;
-      const wet = p.crop && p.wetUntil > now;
-      tg.soilMat.color.set(wet ? '#7a7680' : '#ffffff');
-      tg.soilMat.roughness = wet ? 0.5 : 1;
+      if (!tg || !tg.g.visible || !p) return;
+      tg.soil.material = p.crop && p.wetUntil > now ? fieldWet : fieldDry;
       tg.sway.forEach((pl, k) => {
         pl.rotation.z = Math.sin(t * 1.3 + i * 1.7 + k) * 0.04 * wind;
         pl.rotation.x = Math.sin(t * 1.1 + i + k) * 0.02 * wind;

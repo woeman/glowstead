@@ -11,6 +11,22 @@ export const ROAD = [
   [-4.5, -4.5], [-7.5, -10], [-9, -16], [-12, -28], [-18, -45], [-22, -62], [-24, -85], [-30, -110], [-38, -140], [-44, -160],
 ];
 
+// Where the telegraph poles stand: every 16 m along the road, 5 m off to one side.
+export function roadPoles() {
+  const curve = new THREE.CatmullRomCurve3(ROAD.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal');
+  const n = Math.floor(curve.getLength() / 16);
+  const pt = new THREE.Vector3();
+  const tan = new THREE.Vector3();
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const t = (i + 0.5) / n;
+    curve.getPointAt(t, pt);
+    curve.getTangentAt(t, tan);
+    out.push([pt.x - tan.z * 5, pt.z + tan.x * 5]);
+  }
+  return out;
+}
+
 export function createDistance(scene, T) {
   const R = rng(9001);
 
