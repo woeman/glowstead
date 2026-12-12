@@ -47,8 +47,9 @@ const LAYOUT = {
   // [x, z, radius] for the old machinery, sheds, ruins, gums and the roadhouse (Will, Dec 12).
   road: ROAD,
   clearings: [
-    [-9.5, -7.5, 3.2], [-22, -21, 4.2], [-21.6, -18.2, 4.2], [27, -16, 4.2], [-15.5, 4, 3.6], [-12.3, -1.4, 2.4],
-    [-17.5, -7, 3.6], [-30, -36, 3], [-14, -4, 3.4], [-32, -36, 6], [-19.5, -27, 3.5],
+    [-9.5, -7.5, 3.2], [-12.3, -1.4, 2.4], [-30, -36, 3], [-14, -4, 3.4], [-32, -36, 6], [-19.5, -27, 3.5],
+    // The caravan, the containers and the solar array, moved just off the green (junk.js JUNK_AT).
+    [-34.5, 2.5, 3.6], [-33.5, -22.5, 4.2], [-34.2, -19.2, 4.2], [37.5, -15, 4.2], [-35.5, -9.5, 5.2],
     [-10.5, 4.5, 2.2], [19, 3, 2], [-22, -22, 2.6], [28, -30, 2.6], [8, -36, 2.2],
     [-1.6, -26.2, 7], [-8.7, -21.8, 2.2], [6.7, -22.6, 3.6],
     ...roadPoles().map(([x, z]) => [x, z, 1.2]),
@@ -195,14 +196,24 @@ export function createScene(canvas) {
   const buildings = createBuildings(scene, T, LAYOUT);
   scene.children.filter((c) => c.isGroup && !before.has(c)).forEach(bakeGroup);
   const people = createCharacters(scene, LAYOUT);
-  const junk = createJunk(scene, T);
+  // The satellite dish sits up on the homestead's ridge (homestead.js: roof apex 6.66 m up, ridge
+  // running 1.4 m either side of the middle), off to one side of the middle.
+  const H = LAYOUT.house;
+  const dlx = -0.7;
+  const dlz = 0;
+  const junk = createJunk(scene, T, { dish: {
+    x: H.x + dlx * Math.cos(H.ry) + dlz * Math.sin(H.ry),
+    y: heightAt(H.x, H.z) + 6.6,
+    z: H.z - dlx * Math.sin(H.ry) + dlz * Math.cos(H.ry),
+    ry: H.ry,
+  } });
   const posters = createPosters(scene, LAYOUT, heightAt);
   const diner = createDiner(scene, T, LAYOUT.diner);
   const yard = createYard(scene, T);
   const pond = createPond(scene, T);
   // The big pond out the back, with a dinghy tied up on it.
   const backPond = createPond(scene, T, BACK_POND, { seed: 777, dinghy: true });
-  createTracks(scene);
+  const tracks = createTracks(scene);
   bakeContactShadows(scene);
   bakeStatic(scene);
   fixAllNormals(scene);
@@ -611,6 +622,7 @@ export function createScene(canvas) {
     yard.update(t, { night });
     pond.update(t, { wind });
     backPond.update(t, { wind });
+    tracks.update({ night });
 
     // Steam from the chimney, drifting with the wind.
     if (!dormant && t - lastPuff > 0.8) {

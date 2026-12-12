@@ -279,6 +279,29 @@ export function createBeds(scene, T, positions, field = null) {
   stalkGeo.translate(0, 0.5, 0);
   const gourdGeo = gourdGeometry();
   const stemGeo = new THREE.CylinderGeometry(0.012, 0.02, 0.1, 6);
+  // For the tall crops and the trees (Will, Dec 12): a grain head, a corn cob, a trunk, a canopy.
+  const headGeo = new THREE.SphereGeometry(0.03, 8, 6);
+  headGeo.scale(1, 4.2, 1);
+  headGeo.translate(0, 0.11, 0);
+  const cobGeo = new THREE.SphereGeometry(0.045, 10, 8);
+  cobGeo.scale(1, 3.4, 1);
+  const trunkGeo = new THREE.CylinderGeometry(0.06, 0.1, 1, 7);
+  trunkGeo.translate(0, 0.5, 0);
+  const canopyGeo = new THREE.IcosahedronGeometry(0.5, 1);
+  {
+    // Lumpy, so the crowns don't read as balls.
+    const q = canopyGeo.attributes.position;
+    for (let i = 0; i < q.count; i++) {
+      const k = 1 + 0.16 * Math.sin(q.getX(i) * 9.1 + q.getY(i) * 5.3) * Math.cos(q.getZ(i) * 7.7);
+      q.setXYZ(i, q.getX(i) * k, q.getY(i) * k * 0.8, q.getZ(i) * k);
+    }
+    canopyGeo.computeVertexNormals();
+  }
+  const barkMat = new THREE.MeshStandardMaterial({ color: '#6b5444', roughness: 0.95 });
+  const canopyMats = {};
+  const canopyMat = (id) => canopyMats[id] || (canopyMats[id] = new THREE.MeshStandardMaterial({ color: new THREE.Color(CROPS[id].leaf).multiplyScalar(0.85), roughness: 0.85, flatShading: true }));
+  // How many plants stand on one tile or in one bed: a single tree, or a little row of anything else.
+  const isTree = (id) => shapeOf(id) === 'tree';
 
   // Every leaf, bud and flower is its own small mesh while a plant is built; merging them by
   // material afterwards turns a few hundred draws per bed into a handful.
@@ -289,13 +312,14 @@ export function createBeds(scene, T, positions, field = null) {
     return g;
   }
   function freePlants(group) {
-    if (!shared.size) [leafGeo, broadLeafGeo, photoLeafGeo, photoBroadGeo, cardGeo, cupGeo, flowerGeo, bulbGeo, budGeo, stalkGeo, gourdGeo, stemGeo].forEach((x) => shared.add(x));
+    if (!shared.size) [leafGeo, broadLeafGeo, photoLeafGeo, photoBroadGeo, cardGeo, cupGeo, flowerGeo, bulbGeo, budGeo, stalkGeo, gourdGeo, stemGeo, headGeo, cobGeo, trunkGeo, canopyGeo].forEach((x) => shared.add(x));
     group.traverse((o) => { if (o.isMesh && !shared.has(o.geometry)) o.geometry.dispose(); });
   }
   function buildPlantParts(id, f, seed) {
     const r = rng(seed);
     const g = new THREE.Group();
     const M = cropMats[id];
+    const cropId = id;
     id = shapeOf(id);
     const leaf = (geo, len, wid, yaw, tilt, y = 0) => {
       // With the photo leaves loaded, swap in the untapered blade and the leaf's own proportions.
@@ -326,6 +350,114 @@ export function createBeds(scene, T, positions, field = null) {
       return g;
     }
     const s = 0.35 + 0.65 * Math.min(1, f * 1.15);
+    const part = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => {
+      const o = new THREE.Mesh(geo, mat);
+      o.position.set(x, y, z);
+      o.scale.set(sx, sy, sz);
+      o.castShadow = false;
+      g.add(o);
+      return o;
+    };
+    if (id === 'grain') {
+      // Tall, thin wheat: a clump of stalks up to about a metre, each with a long seed head that
+      // ripens gold, and narrow blades low down. A tile of it, or a paddock, reads as a wheat field.
+      const n = 9 + Math.floor(f * 5);
+      const H = 1.35 * s;
+      for (let k = 0; k < n; k++) {
+        const a = r() * Math.PI * 2;
+        const d = Math.sqrt(r()) * 0.16;
+        const h = H * (0.82 + r() * 0.3);
+        const lean = (r() - 0.5) * 0.18;
+        const st = part(stalkGeo, M.stalk, Math.cos(a) * d, 0, Math.sin(a) * d, 0.8, h, 0.8);
+        st.rotation.set(lean, a, lean * 0.6);
+        if (f > 0.35) {
+          const hd = part(headGeo, M.fruit, 0, 0, 0, 1, 0.6 + f * 0.5, 1);
+          hd.position.copy(st.position).add(new THREE.Vector3(0, h, 0).applyEuler(st.rotation));
+          hd.rotation.set(lean * 2 + 0.15, a, lean);
+        }
+        if (k % 2 === 0) {
+          const bl = new THREE.Mesh(leafGeo, M.leaf);
+          bl.scale.set(0.035, 0.45 * s, 0.45 * s);
+          bl.position.set(Math.cos(a) * d, h * 0.25, Math.sin(a) * d);
+          bl.rotation.set(0, a + 1.3, 0);
+          bl.rotateX(-0.6 - r() * 0.4);
+          g.add(bl);
+        }
+      }
+      return g;
+    }
+    if (id === 'corn') {
+      // A tall corn plant, taller than the farmer when grown: a thick stalk, long arching leaves
+      // all the way up, a tassel on top and two cobs in their husks that glow at night.
+      const H = 2.4 * s;
+      part(stalkGeo, M.stalk, 0, 0, 0, 3.2, H, 3.2);
+      const nl = 6 + Math.floor(f * 4);
+      for (let k = 0; k < nl; k++) {
+        const y = H * (0.12 + 0.8 * (k / nl));
+        const yaw = k * 2.4 + r() * 0.5;
+        const l = new THREE.Mesh(leafGeo, M.leaf);
+        l.scale.set(0.09 * s, 0.7 * s * (1.1 - k / nl * 0.5), 0.7 * s);
+        l.position.y = y;
+        l.rotation.set(0, yaw, 0);
+        l.rotateX(-0.95 - r() * 0.3);
+        g.add(l);
+      }
+      if (f > 0.5) for (let k = 0; k < 7; k++) {
+        const ts = part(stalkGeo, M.fruit, 0, H, 0, 0.5, 0.22 * s, 0.5);
+        ts.rotation.set(0.35 + r() * 0.4, k * 0.9, 0);
+      }
+      if (f > 0.4) for (const [y, yaw] of [[0.45, 0.4], [0.58, 3.4]]) {
+        const cob = part(cobGeo, M.fruit, Math.cos(yaw) * 0.07, H * y, Math.sin(yaw) * 0.07, 0.6 + f * 0.5, 0.6 + f * 0.5, 0.6 + f * 0.5);
+        cob.rotation.set(0, -yaw, 0.45);
+        const husk = new THREE.Mesh(leafGeo, M.leaf);
+        husk.scale.set(0.08, 0.22, 0.22);
+        husk.position.copy(cob.position).add(new THREE.Vector3(0, -0.12, 0));
+        husk.rotation.set(0, yaw, 0);
+        husk.rotateX(-0.25);
+        g.add(husk);
+      }
+      return g;
+    }
+    if (id === 'tree') {
+      // A small orchard tree, three metres or so when grown: a leaning trunk, a few limbs and a
+      // lumpy crown. Rattle Beans hang their pods underneath; Saltbush carries little berries.
+      const H = 4.4 * s;
+      const trunk = part(trunkGeo, barkMat, 0, 0, 0, 1 + f * 0.8, H * 0.5, 1 + f * 0.8);
+      trunk.rotation.z = (r() - 0.5) * 0.12;
+      const top = new THREE.Vector3(0, H * 0.5, 0).applyEuler(trunk.rotation);
+      const cm = canopyMat(cropId);
+      const crowns = [[0, 0.62, 0, 1.0], [0.42, 0.5, 0.1, 0.72], [-0.36, 0.52, -0.2, 0.75], [0.05, 0.48, 0.42, 0.7], [-0.1, 0.78, -0.05, 0.6]];
+      crowns.forEach(([cx, cy, cz, cs], k) => {
+        const w = H * 0.26 * cs;
+        const limb = part(trunkGeo, barkMat, top.x, top.y * 0.9, top.z, 0.45, Math.hypot(cx, cy - 0.5, cz) * H * 0.6 + 0.05, 0.45);
+        limb.lookAt(top.x + cx * H, top.y * 0.9 + (cy - 0.45) * H, top.z + cz * H);
+        limb.rotateX(Math.PI / 2);
+        const c = part(canopyGeo, cm, top.x + cx * H * 0.55, H * cy, top.z + cz * H * 0.55, w * 2, w * 1.6, w * 2);
+        c.rotation.y = k * 1.3;
+      });
+      // A few real leaves standing out of the crown so it isn't too smooth up close.
+      for (let k = 0; k < 10; k++) {
+        const a = (k / 10) * Math.PI * 2;
+        const l = new THREE.Mesh(leafGeo, M.leaf);
+        l.scale.set(0.14 * s, 0.22 * s, 0.22 * s);
+        l.position.set(Math.cos(a) * H * 0.3, H * (0.5 + r() * 0.25), Math.sin(a) * H * 0.3);
+        l.rotation.set(0, a + Math.PI / 2, 0);
+        l.rotateX(-0.9);
+        g.add(l);
+      }
+      if (f > 0.45) {
+        const pods = cropId === 'rattlebean';
+        const n = pods ? 16 : 26;
+        for (let k = 0; k < n; k++) {
+          const a = r() * Math.PI * 2;
+          const d = H * (0.16 + r() * 0.2);
+          const y = H * (0.42 + r() * 0.3);
+          if (pods) part(headGeo, M.fruit, Math.cos(a) * d, y, Math.sin(a) * d, 0.7, -1.1, 0.7);
+          else part(budGeo, M.fruit, Math.cos(a) * d, y, Math.sin(a) * d, 2.2, 2.2, 2.2);
+        }
+      }
+      return g;
+    }
     if (id === 'sparkbeet') {
       // A rosette of upright leaves on magenta stalks, and the glowing crown at the soil.
       const n = 6 + Math.floor(f * 4);
@@ -539,7 +671,9 @@ export function createBeds(scene, T, positions, field = null) {
   let show = null;
   const SHOW_CROPS = Object.keys(CROPS);
   function showcaseCrop(x, z) {
-    // Paddocks about 5 m by 4 m, each one crop, mixed up over the farm.
+    // The whole west side is one big wheat field, to show what a player can do with Plant all.
+    if (x < -13) return 'wheat';
+    // Everywhere else: paddocks about 5 m by 4 m, each one crop, mixed up over the farm.
     const a = Math.floor((x + 200) / 5);
     const b = Math.floor((z + 200) / 3.75);
     const h = (((a * 73856093) ^ (b * 19349663)) >>> 0) % 9973;
@@ -559,7 +693,7 @@ export function createBeds(scene, T, positions, field = null) {
     group.userData.keep = true;
     scene.add(group);
     const S = field.size;
-    const spots = PHONE ? [[-0.24, -0.25], [0.24, 0.25]] : [[-0.24, -0.25], [0.24, -0.25], [-0.24, 0.25], [0.24, 0.25]];
+    const spotsFor = (id) => (isTree(id) ? [[0, 0]] : PHONE ? [[-0.24, -0.25], [0.24, 0.25]] : [[-0.24, -0.25], [0.24, -0.25], [-0.24, 0.25], [0.24, 0.25]]);
     const tileM = new THREE.Matrix4();
     const plantM = new THREE.Matrix4();
     const q = new THREE.Quaternion();
@@ -576,8 +710,8 @@ export function createBeds(scene, T, positions, field = null) {
       soil.setMatrixAt(i, tileM);
       const id = showcaseCrop(x, z);
       if (!byCrop.has(id)) byCrop.set(id, []);
-      spots.forEach(([sx, sz], k) => {
-        const s = (PHONE ? 0.82 : 0.72) * (0.9 + (((i * 31 + k * 17) % 20) / 100));
+      spotsFor(id).forEach(([sx, sz], k) => {
+        const s = (isTree(id) ? 0.85 : PHONE ? 0.82 : 0.72) * (0.9 + (((i * 31 + k * 17) % 20) / 100));
         plantM.compose(v.set(sx * S + Math.sin(i + k) * 0.03, 0.03, sz * S + Math.cos(i * 3 + k) * 0.03), q.setFromEuler(e.set(0, (i * 5 + k * 11) % 6, 0)), sc.set(s, s, s));
         byCrop.get(id).push(tileM.clone().multiply(plantM));
       });
@@ -605,11 +739,15 @@ export function createBeds(scene, T, positions, field = null) {
   }
 
   const SPOTS = [[-0.62, -0.4], [0, -0.4], [0.62, -0.4], [-0.62, 0.38], [0, 0.38], [0.62, 0.38]];
+  // In the finished farm the six beds near the cameras are full too, of the glowing crops.
+  const BED_SHOW = ['sparkbeet', 'lantern', 'duskspud', 'sherbetpea', 'frostradish', 'miragemelon'];
   function sync(state, showcase = false) {
-    state.plots.forEach((p, i) => {
+    state.plots.forEach((real, i) => {
       const bg = beds[i];
+      const shown = showcase && BED_SHOW[i % BED_SHOW.length];
+      const p = shown ? { crop: shown, growth: CROPS[shown].growH } : real;
       const f = p.crop ? Math.min(1, p.growth / CROPS[p.crop].growH) : 0;
-      const key = p.crop ? `${p.crop}:${Math.floor(f * 12)}` : '';
+      const key = p.crop ? `${p.crop}:${Math.floor(f * 12)}${shown ? ':show' : ''}` : '';
       bg.earth.visible = !!p.crop;
       if (bg.shade) bg.shade.visible = !!p.crop;
       if (key === bg.key) return;
@@ -618,8 +756,9 @@ export function createBeds(scene, T, positions, field = null) {
       bg.plants.clear();
       bg.sway = [];
       if (!p.crop) return;
-      SPOTS.forEach(([sx, sz], k) => {
+      (isTree(p.crop) ? [[-0.5, 0], [0.5, 0]] : SPOTS).forEach(([sx, sz], k) => {
         const pl = buildPlant(p.crop, f, i * 31 + k * 7 + 1);
+        if (isTree(p.crop)) pl.scale.setScalar(0.62);
         pl.position.set(sx * (BED_W / 2) * 0.95 + Math.sin(i + k * 3) * 0.04, 0, sz * (BED_D / 2) + Math.cos(i * 2 + k) * 0.04);
         pl.rotation.y = (i * 7 + k * 13) % 6;
         bg.plants.add(pl);
@@ -651,11 +790,11 @@ export function createBeds(scene, T, positions, field = null) {
       tg.sway = [];
       if (!key) return;
       const S = field.size;
-      [[-0.24, -0.25], [0.24, -0.25], [-0.24, 0.25], [0.24, 0.25]].forEach(([sx, sz], k) => {
+      (isTree(p.crop) ? [[0, 0]] : [[-0.24, -0.25], [0.24, -0.25], [-0.24, 0.25], [0.24, 0.25]]).forEach(([sx, sz], k) => {
         const pl = buildPlant(p.crop, f, 500 + i * 17 + k * 5);
         pl.position.set(sx * S + Math.sin(i + k) * 0.03, 0, sz * S + Math.cos(i * 3 + k) * 0.03);
         pl.rotation.y = (i * 5 + k * 11) % 6;
-        pl.scale.setScalar(0.72);
+        pl.scale.setScalar(isTree(p.crop) ? 0.85 : 0.72);
         tg.plants.add(pl);
         tg.sway.push(pl);
       });
@@ -705,5 +844,5 @@ export function createBeds(scene, T, positions, field = null) {
 
   return { hits: beds.map((b) => b.hit), update, // For each patch of grass: the farm's tiles, then the six beds. 2 where something is planted (the
   // crop takes the ground), 0 where it's grass.
-  fieldOwned: (state, showcase = false) => tiles.map((_, i) => { const p = state.fields && state.fields[i]; return showcase || (p && p.owned && p.crop) ? 2 : 0; }).concat(beds.map((_, i) => (state.plots && state.plots[i] && state.plots[i].crop ? 2 : 0))) };
+  fieldOwned: (state, showcase = false) => tiles.map((_, i) => { const p = state.fields && state.fields[i]; return showcase || (p && p.owned && p.crop) ? 2 : 0; }).concat(beds.map((_, i) => (showcase || (state.plots && state.plots[i] && state.plots[i].crop) ? 2 : 0))) };
 }

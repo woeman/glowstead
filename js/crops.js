@@ -34,19 +34,20 @@ export const CROPS = {
     family: 'gourd', price: 7,
     blurb: 'Takes most of the week. Lights the paddock like a pub car park.',
   },
-  // ---- The farm economy's crops (v1.1). model: which plant shape the beds draw. ----
+  // ---- The farm economy's crops (v1.1). model: which plant shape the beds draw
+  // (grain, corn and tree are the tall ones Will asked for on Dec 12). ----
   saltbush: {
-    name: 'Saltbush Basil', growH: 3, yield: 4, seedsBack: 2, model: 'sparkbeet',
+    name: 'Saltbush Basil', growH: 3, yield: 4, seedsBack: 2, model: 'tree',
     leaf: '#6f8f5a', fruit: '#9fcf7a', glow: '#d6ff9a', family: 'herb', price: 2,
     blurb: 'Ready in an afternoon. Smells like a beach car park.',
   },
   wheat: {
-    name: 'Dust Wheat', growH: 24, yield: 6, seedsBack: 3, model: 'duskspud',
+    name: 'Dust Wheat', growH: 24, yield: 6, seedsBack: 3, model: 'grain',
     leaf: '#9a8f4a', fruit: '#e0c46a', glow: '#ffe9a0', family: 'grain', price: 2,
     blurb: 'Mill it into flour. Bake the flour into bread. Sell the bread for more.',
   },
   rattlebean: {
-    name: 'Rattle Bean', growH: 18, yield: 4, seedsBack: 2, model: 'sparkbeet',
+    name: 'Rattle Bean', growH: 18, yield: 4, seedsBack: 2, model: 'tree',
     leaf: '#4c7a46', fruit: '#a7c95a', glow: '#e8ff8a', family: 'legume', price: 3,
     blurb: 'Puts the goodness back in tired soil. Rattles when it is cross.',
   },
@@ -67,7 +68,7 @@ export const CROPS = {
     blurb: 'A summer melon. Looks closer than it is.',
   },
   embercorn: {
-    name: 'Ember Corn', growH: 30, yield: 5, seedsBack: 2, model: 'duskspud', season: 2,
+    name: 'Ember Corn', growH: 30, yield: 5, seedsBack: 2, model: 'corn', season: 2,
     leaf: '#8a7a3a', fruit: '#ff7a3a', glow: '#ffb07a', family: 'grain', price: 4,
     blurb: 'An autumn corn that stays warm in the hand.',
   },
