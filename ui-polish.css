@@ -216,3 +216,25 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 /* Will, Dec 12: a clear way to start over, at the foot of the Farm office. */
 .of-reset { margin: 22px 0 6px; padding-top: 14px; border-top: 1px solid var(--line-2); text-align: center; }
 .of-reset p { margin: 6px 0 0; font-size: 12px; }
+
+/* The finished-farm switch (preview while Glowstead isn't launched). */
+.showcase-btn {
+  position: fixed;
+  top: calc(env(safe-area-inset-top) + 62px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  max-width: calc(100vw - 24px);
+  padding: 5px 12px;
+  border: 1px solid rgba(255, 214, 140, 0.35);
+  border-radius: 999px;
+  background: rgba(20, 14, 10, 0.62);
+  color: rgba(255, 236, 200, 0.82);
+  font: 600 12px/1.2 var(--font-ui, system-ui, sans-serif);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.showcase-btn.on { border-color: rgba(182, 255, 106, 0.55); color: #e9ffd0; }

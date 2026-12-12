@@ -44,7 +44,13 @@ export const LOAN_RATE = 0.03; // the tractor loan's usual rate per week (the re
 // T gum tree, ~ creek, = the track, S the shed, D the dam. Every other square (o) is open ground,
 // unfenced and yours to plant once you take it on, so the whole farm can be farmed.
 // How many tiles ground.js lays out over the wider green (tests/layout.test.mjs checks the two agree).
-export const WIDE_TILES = 555;
+export const WIDE_TILES = 506;
+// The farm had 691 tiles for a few hours on Dec 12; then the big back pond and the track to the
+// roadhouse took these 49 (numbers in that 691-tile farm). Saves from then drop them, and get back
+// the tile price and any seed that was in the ground.
+// Which layout of tiles a save was made with: 2 is the farm with the back pond and the tracks.
+export const TILE_LAYOUT = 2;
+export const GONE_FROM_691 = [439, 483, 570, 575, 577, 582, 584, 588, 589, 591, 593, 594, 599, 601, 602, 604, 606, 607, 608, 610, 612, 615, 616, 617, 620, 621, 622, 623, 626, 627, 628, 633, 636, 637, 640, 643, 646, 648, 649, 650, 654, 656, 659, 661, 664, 667, 670, 676, 679];
 export const FIELD_MAP = [
   'TcccToddT',
   'occcooddd',
@@ -181,6 +187,7 @@ export function now(s) {
 export function newState(t) {
   return {
     version: SAVE_VERSION,
+    tileLayout: TILE_LAYOUT,
     created: t,
     lastSim: t,
     lastVisit: t,
@@ -590,9 +597,23 @@ export function parseSave(text) {
   while (merged.plots.length < PLOT_COUNT) merged.plots.push(emptyPlot());
   // Older saves have no traits or size on their plots.
   merged.plots = merged.plots.map((p) => Object.assign(emptyPlot(), p));
+  // Saves from the 691-tile farm: take out the tiles under the back pond and the roadhouse track.
+  let fields = s.fields;
+  // (Saves trim untouched tiles off the end, so a save from then is any save longer than the
+  // 136 tiles round the beds that has no tileLayout mark yet.)
+  if (!s.tileLayout && Array.isArray(fields) && fields.length > 136) {
+    const gone = new Set(GONE_FROM_691);
+    fields = fields.filter((f, i) => {
+      if (!gone.has(i)) return true;
+      if (f && f.owned) merged.cash += 30;
+      if (f && f.owned && f.crop) merged.seeds[f.crop] = (merged.seeds[f.crop] || 0) + 1;
+      return false;
+    });
+  }
+  merged.tileLayout = TILE_LAYOUT;
   // Saves from before the open ground was farmable have fewer tiles: keep theirs and add the new ones, unbought.
-  merged.fields = Array.isArray(s.fields) && s.fields.length > 0 && s.fields.length <= FIELD_COUNT
-    ? newFields().map((fresh, i) => (i < s.fields.length ? Object.assign(emptyPlot(), s.fields[i]) : Object.assign(fresh, { owned: false })))
+  merged.fields = Array.isArray(fields) && fields.length > 0 && fields.length <= FIELD_COUNT
+    ? newFields().map((fresh, i) => (i < fields.length ? Object.assign(emptyPlot(), fields[i]) : Object.assign(fresh, { owned: false })))
     : newFields();
   for (const id of ['saltbush', 'wheat', 'rattlebean']) if (merged.seeds[id] == null) merged.seeds[id] = newState(0).seeds[id];
   return merged;

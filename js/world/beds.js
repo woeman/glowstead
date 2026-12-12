@@ -527,10 +527,85 @@ export function createBeds(scene, T, positions, field = null) {
     if (gst) cropMats.lantern.stem = new THREE.MeshStandardMaterial({ map: gst, roughness: 0.85 });
     if (soil) for (const m of soilMats) { m.map = soil; if (soilB) m.bumpMap = soilB; m.needsUpdate = true; }
     for (const bg of beds) bg.key = '';
+    for (const tg of tiles) if (tg) tg.key = '';
+    photoVer++;
   })();
 
+  // ---- The finished farm (Will, Dec 12): every tile planted, ripe, in patches like real paddocks ----
+  // Shown while the game isn't launched, so the end goal can be seen; the real save isn't touched.
+  // One instanced mesh per crop part and one for all the soil: about fifty draws for the whole lot.
+  // Phones get two plants a tile instead of four.
+  let photoVer = 0;
+  let show = null;
+  const SHOW_CROPS = Object.keys(CROPS);
+  function showcaseCrop(x, z) {
+    // Paddocks about 5 m by 4 m, each one crop, mixed up over the farm.
+    const a = Math.floor((x + 200) / 5);
+    const b = Math.floor((z + 200) / 3.75);
+    const h = (((a * 73856093) ^ (b * 19349663)) >>> 0) % 9973;
+    return SHOW_CROPS[h % SHOW_CROPS.length];
+  }
+  function buildShowcase() {
+    if (show) {
+      scene.remove(show.group);
+      freePlants(new THREE.Group()); // fills the set of shared shapes
+      show.group.traverse((o) => {
+        if (!o.isInstancedMesh) return;
+        if (o.geometry !== fieldSoilGeo && !shared.has(o.geometry)) o.geometry.dispose();
+        o.dispose();
+      });
+    }
+    const group = new THREE.Group();
+    group.userData.keep = true;
+    scene.add(group);
+    const S = field.size;
+    const spots = PHONE ? [[-0.24, -0.25], [0.24, 0.25]] : [[-0.24, -0.25], [0.24, -0.25], [-0.24, 0.25], [0.24, 0.25]];
+    const tileM = new THREE.Matrix4();
+    const plantM = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const e = new THREE.Euler();
+    const v = new THREE.Vector3();
+    const sc = new THREE.Vector3();
+    const byCrop = new Map();
+    const soil = new THREE.InstancedMesh(fieldSoilGeo, fieldDry, FIELD_N);
+    soil.receiveShadow = true;
+    for (let i = 0; i < FIELD_N; i++) {
+      const { x, z } = fieldSpot(i, field);
+      const ry = (((i * 7919) % 100) / 100 - 0.5) * 0.05;
+      tileM.compose(v.set(x, heightAt(x, z), z), q.setFromEuler(e.set(0, ry, 0)), sc.set(1, 1, 1));
+      soil.setMatrixAt(i, tileM);
+      const id = showcaseCrop(x, z);
+      if (!byCrop.has(id)) byCrop.set(id, []);
+      spots.forEach(([sx, sz], k) => {
+        const s = (PHONE ? 0.82 : 0.72) * (0.9 + (((i * 31 + k * 17) % 20) / 100));
+        plantM.compose(v.set(sx * S + Math.sin(i + k) * 0.03, 0.03, sz * S + Math.cos(i * 3 + k) * 0.03), q.setFromEuler(e.set(0, (i * 5 + k * 11) % 6, 0)), sc.set(s, s, s));
+        byCrop.get(id).push(tileM.clone().multiply(plantM));
+      });
+    }
+    group.add(soil);
+    const inv = new THREE.Matrix4();
+    const rel = new THREE.Matrix4();
+    const m4 = new THREE.Matrix4();
+    for (const [id, list] of byCrop) {
+      const plant = buildPlant(id, 1, 900 + SHOW_CROPS.indexOf(id));
+      plant.updateMatrixWorld(true);
+      inv.copy(plant.matrixWorld).invert();
+      plant.traverse((o) => {
+        if (!o.isMesh || !o.visible) return;
+        rel.multiplyMatrices(inv, o.matrixWorld);
+        const im = new THREE.InstancedMesh(o.geometry, o.material, list.length);
+        list.forEach((M, k) => im.setMatrixAt(k, m4.multiplyMatrices(M, rel)));
+        im.castShadow = false;
+        im.receiveShadow = true;
+        im.frustumCulled = false;
+        group.add(im);
+      });
+    }
+    show = { group, ver: photoVer };
+  }
+
   const SPOTS = [[-0.62, -0.4], [0, -0.4], [0.62, -0.4], [-0.62, 0.38], [0, 0.38], [0.62, 0.38]];
-  function sync(state) {
+  function sync(state, showcase = false) {
     state.plots.forEach((p, i) => {
       const bg = beds[i];
       const f = p.crop ? Math.min(1, p.growth / CROPS[p.crop].growH) : 0;
@@ -551,6 +626,14 @@ export function createBeds(scene, T, positions, field = null) {
         bg.sway.push(pl);
       });
     });
+    // The finished farm instead of the real tiles.
+    if (showcase && FIELD_N) {
+      if (!show || show.ver !== photoVer) buildShowcase();
+      show.group.visible = true;
+      for (const tg of tiles) if (tg) tg.g.visible = false;
+      return;
+    }
+    if (show) show.group.visible = false;
     // The open ground: owned tiles show as tilled earth, planted ones with four plants in two rows.
     if (!tiles.length || !Array.isArray(state.fields)) return;
     tiles.forEach((_, i) => {
@@ -579,8 +662,8 @@ export function createBeds(scene, T, positions, field = null) {
     });
   }
 
-  function update(t, { state, now, night, dormant, selected, wind }) {
-    sync(state);
+  function update(t, { state, now, night, dormant, selected, wind, showcase = false }) {
+    sync(state, showcase);
     state.plots.forEach((p, i) => {
       const bg = beds[i];
       const wet = p.crop && p.wetUntil > now;
@@ -598,7 +681,7 @@ export function createBeds(scene, T, positions, field = null) {
       bg.glow.material.color.set(c.glow);
       bg.glow.material.opacity = (dormant ? 0.25 : 1) * f * (ripe ? 0.6 : 0.3) * (0.03 + 0.35 * night) * (0.9 + 0.1 * Math.sin(t * 2 + i));
     });
-    if (Array.isArray(state.fields)) tiles.forEach((tg, i) => {
+    if (!showcase && Array.isArray(state.fields)) tiles.forEach((tg, i) => {
       const p = state.fields[i];
       if (!tg || !tg.g.visible || !p) return;
       tg.soil.material = p.crop && p.wetUntil > now ? fieldWet : fieldDry;
@@ -622,5 +705,5 @@ export function createBeds(scene, T, positions, field = null) {
 
   return { hits: beds.map((b) => b.hit), update, // For each patch of grass: the farm's tiles, then the six beds. 2 where something is planted (the
   // crop takes the ground), 0 where it's grass.
-  fieldOwned: (state) => tiles.map((_, i) => { const p = state.fields && state.fields[i]; return p && p.owned && p.crop ? 2 : 0; }).concat(beds.map((_, i) => (state.plots && state.plots[i] && state.plots[i].crop ? 2 : 0))) };
+  fieldOwned: (state, showcase = false) => tiles.map((_, i) => { const p = state.fields && state.fields[i]; return showcase || (p && p.owned && p.crop) ? 2 : 0; }).concat(beds.map((_, i) => (state.plots && state.plots[i] && state.plots[i].crop ? 2 : 0))) };
 }
