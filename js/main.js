@@ -17,6 +17,7 @@ import {
   challengeFor, challengeDone, tryChallenge, querySQL, runQuery, QUERY_AGGS, QUERY_KINDS, CHALLENGE_XP,
 } from './economy.js';
 import { loadBank, decks, nextQuestion } from './study.js';
+import { openCreditTutorial, isOpen as lessonOpen } from './tutorial-credit.js';
 import { createScene } from './scene3d.js';
 import { randomBulletin } from './gags.js';
 import { musicOn, toggleMusic } from './music.js';
@@ -197,7 +198,7 @@ function frame(ms) {
   const idle = PHONE && !verandah && performance.now() - lastInput > 4000 && !scene.busy();
   // While a newspaper covers the screen, the farm behind it barely needs drawing: give the phone
   // all its time for smooth scrolling.
-  const reading = !$('paper').hidden;
+  const reading = !$('paper').hidden || lessonOpen();
   // The fixed cameras run at a security camera's pace on phones: smooth enough, and easy on the battery.
   const cctv = PHONE && scene.camMode() === 'fixed' && !scene.busy() && !verandah;
   // While the focus timer runs with the study sheet open, the farm only needs the odd frame.
@@ -1111,6 +1112,7 @@ function officeDeals(t, E) {
       ${E.tractor ? row(E.loan > 0 ? `Loan ${money(E.loan)}` : 'Tractor paid off', E.loan > 0 ? `${(loanRate(t) * 100).toFixed(1)}% interest a week, set by the cash rate. One more crop from every harvest.` : 'One more crop from every harvest.',
         E.loan > 0 ? ob('repay', '50', 'Repay $50', state.cash >= 1) + ob('repay', 'all', 'Repay all', state.cash >= 1) : '')
         : row(`Tractor ${money(TRACTOR_PRICE)}`, `One more crop from every harvest. Pay cash, or borrow at ${(loanRate(t) * 100).toFixed(1)}% a week.`, ob('tractor', 'cash', 'Pay cash', state.cash >= TRACTOR_PRICE) + ob('tractor', 'loan', 'Borrow'))}
+      ${row('Lesson: paying for a harvester', `Consumer credit, week 9. 0% deals, loans, cards and saving, in 10 short cards.${lessonsDone('credit') ? ' Done.' : ''}`, ob('lesson', 'credit', lessonsDone('credit') ? 'Again' : 'Start'))}
       <h3>Farmhands</h3>${hands}`,
     act: {
       accept: (id) => { const o = offers(now(state)).find((x) => x.id === id); if (o && acceptContract(state, now(state), o)) officeAct('Contract signed with the co-op.'); },
@@ -1119,6 +1121,7 @@ function officeDeals(t, E) {
       renew: (v) => { E.renew = v === '1'; officeAct(v === '1' ? 'Cover will renew each Monday while there is cash.' : 'Cover ends on Sunday.'); },
       tractor: (how) => { if (buyTractor(state, now(state), how === 'loan')) officeAct(how === 'loan' ? 'Tractor bought on a loan.' : 'Tractor bought outright.'); },
       repay: (v) => { const d = repay(state, now(state), v === 'all' ? Infinity : 50); if (d) officeAct(`Repaid ${money(d)}.`); },
+      lesson: () => creditLesson(() => drawOffice()),
       hire: (k) => { if (hire(state, now(state), k, true)) officeAct(`Hired a ${HANDS[k].name.toLowerCase()}. First week paid.`); },
       fire: (k) => { hire(state, now(state), k, false); officeAct(`Your ${HANDS[k].name.toLowerCase()} is off to another farm.`); },
     },
@@ -1360,6 +1363,33 @@ function plantHint() {
   toast(no3D ? 'This browser can’t show the farm in 3D, but it all still works. Tap Plant on the bottom bar to sow your first seeds.' : 'Tap an empty bed to plant your first seeds.', no3D ? 9000 : 7000);
 }
 
+// ---------- lessons ----------
+// Picture-card lessons for Will's finance course (js/tutorial-credit.js). Their check questions
+// count as study through answer(), like any question, but only the first time through on this
+// phone: state.study.lessons.<id> keeps which questions have been credited.
+function lessonsDone(id) {
+  const L = state.study && state.study.lessons;
+  return !!(L && L[id] && L[id].done);
+}
+function creditLesson(after) {
+  haptic(8);
+  openCreditTutorial({
+    credit(k, right) {
+      const st = state.study;
+      const L = st.lessons || (st.lessons = {});
+      const rec = L.credit || (L.credit = { asked: [], done: false });
+      if (rec.asked[k] != null) return null;
+      rec.asked[k] = right ? 1 : 0;
+      if (rec.asked.filter((x) => x != null).length >= 3) rec.done = true;
+      const r = answer(state, now(state), 'fcc', right);
+      save();
+      updateHUD();
+      return r;
+    },
+    onClose() { save(); updateHUD(); if (after) after(); },
+  });
+}
+
 // ---------- menu ----------
 $('menuBtn').onclick = () => {
   const crate = Object.entries(state.crate).filter(([, n]) => n > 0).map(([id, n]) => `${n} ${good(id).name}`);
@@ -1376,6 +1406,7 @@ $('menuBtn').onclick = () => {
     <p class="muted">If your class runs a competition, show your XP and this code. It stays on this phone; nothing is sent anywhere.</p>
     <div class="list">
       <button class="btn ghost" id="mGuide">Field guide</button>
+      <button class="btn ghost" id="mLesson">Lesson: paying for a harvester (credit)</button>
       <button class="btn ghost" id="mPaper">Read the paper</button>
       <button class="btn ghost" id="mTour">Economics tour in Margin (inflation and jobs)</button>
       <button class="btn ghost" id="mWireless">Tune the wireless</button>
@@ -1390,6 +1421,7 @@ $('menuBtn').onclick = () => {
     <p class="muted">Your farm is saved on this device automatically. There are no accounts and nothing is tracked.</p>`);
   $('mClose').onclick = closeModal;
   $('mGuide').onclick = () => fieldGuide(false);
+  $('mLesson').onclick = () => { closeModal(); creditLesson(); };
   $('mShowcase').onclick = () => { closeModal(); setShowcase(!showcase); };
   $('mVerandah').onclick = () => { closeModal(); startVerandah(); };
   $('mWireless').onclick = wireless;
