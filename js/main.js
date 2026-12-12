@@ -940,6 +940,7 @@ function officeSell(t) {
     <p>The cash rate is ${G.cashRate.toFixed(2)}%, so the co-op lends at ${(G.loanRate * 100).toFixed(1)}% a week.</p>
     <p><i>On the land:</i> ${esc(G.lesson)}</p>
     <div class="gz-ahead"><b>The week ahead</b>
+    ${O.headlines.map((h) => `<p class="gz-head">${esc(h)}</p>`).join('')}
     <p>Whispers at the co-op: buyers will be after <b>${esc(good(O.tip).name)}</b> next week${O.glutNext !== O.tip ? `, and this week's tip, ${esc(good(O.glutNext).name)}, will be in glut` : ''}.</p>
     <p>${esc(O.pestName)} are expected next week, so ${O.pest} crops coming in then will be light.</p>
     <p>${O.newSeason ? `${esc(O.season)} starts next week. The talk in Canberra: ${esc(O.budget.head.toLowerCase())}. ${esc(O.budget.text.replace('this season', 'next season'))}` : `This season's budget holds for one more week.`}</p>

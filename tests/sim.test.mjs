@@ -2,6 +2,7 @@
 import { WEATHER, spellKind, weatherAt } from '../js/weather.js';
 import { CROPS } from '../js/crops.js';
 import assert from 'node:assert/strict';
+import { HEADLINES, fits } from '../js/gazette-lines.js';
 import {
   newState, simulate, plant, water, harvest, refuel, isRipe, isDormant,
   hoursLeft, parseSave, serialise, HOUR, DAY, FUEL_MAX_H,
@@ -593,5 +594,16 @@ test('the week ahead: the Gazette outlook comes true next week', () => {
     const later = cashRate(t + o.reviewIn * WEEK);
     assert.equal(o.rateMove, later > cashRate(t) ? 'up' : later < cashRate(t) ? 'down' : 'hold');
   }
+});
+test('week-ahead headlines only ever agree with the outlook', () => {
+  let shown = 0;
+  for (let k = 0; k < 120; k++) {
+    const t = T0 + k * 2.5 * DAY;
+    const o = outlook(t);
+    assert.ok(o.headlines.length <= 2);
+    for (const text of o.headlines) assert.ok(fits(HEADLINES.find((h) => h.text === text), o), text);
+    if (o.headlines.length) shown++;
+  }
+  assert.ok(shown > 100);
 });
 console.log(`\n${passed} tests passed`);

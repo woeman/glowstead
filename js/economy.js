@@ -2,6 +2,7 @@
 // Pure logic, no DOM, tested in Node. Every action brings the farm up to time t first.
 // Prices are whole dollars where the player sees them. Nothing here can take cash below zero.
 import { CROPS } from './crops.js';
+import { headlinesFor } from './gazette-lines.js';
 import {
   simulate, harvest, water, plant, weekIndex, seasonOf, fairOpen, HANDS, ANIMALS, INSURE_PREMIUM, TRACTOR_PRICE,
   emptyEcon, dayKey, studyDays, cashRate, loanRate, pestFamily, PESTS, SEASONS, book, INCOME, COSTS, WEEK, weekStart, isRipe,
@@ -108,7 +109,7 @@ export function outlook(t) {
   const reviewIn = (block + 1) * 4 - wk;
   const nowRate = cashRate(t);
   const nextRate = cashRate(t + reviewIn * WEEK);
-  return {
+  const o = {
     tip: tipFor(next), // the crop buyers will want next week
     glutNext: tipFor(t), // this week's tip is next week's glut
     pest: pestFamily(next), pestName: PESTS[pestFamily(next)],
@@ -116,6 +117,8 @@ export function outlook(t) {
     reviewIn, rateMove: nextRate > nowRate ? 'up' : nextRate < nowRate ? 'down' : 'hold',
     blake: miseWants(next),
   };
+  o.headlines = headlinesFor(o, wk);
+  return o;
 }
 
 // This week's demand for a good: the same for everyone. A random 0.7x to 1.5x,
