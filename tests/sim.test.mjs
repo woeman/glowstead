@@ -3,6 +3,7 @@ import { WEATHER, spellKind, weatherAt } from '../js/weather.js';
 import { CROPS } from '../js/crops.js';
 import assert from 'node:assert/strict';
 import { GREEN_PATCH } from '../js/gazette-greening.js';
+import { CROP_CARDS, cardFor } from '../js/crop-cards.js';
 import { fits, CROP_LINES, PEST_LINES, BUDGET_LINES, RATE_LINES } from '../js/gazette-lines.js';
 import {
   newState, simulate, plant, water, harvest, refuel, isRipe, isDormant,
@@ -636,5 +637,17 @@ test('green patch stories fit Glowstead: twenty of them, nobody else about, no f
     assert.doesNotMatch(g.body, /\b(he|his|him|neighbours?|children|chickens?|lettuce|miles)\b/i, g.head);
     assert.doesNotMatch(g.body.replace(/old fence line/g, ''), /fence/i, g.head);
   }
+});
+test('crop cards: eight real crops, each with a fact and a Mabel line, tied only to crops the farm grows', () => {
+  assert.equal(CROP_CARDS.length, 8);
+  for (const c of CROP_CARDS) {
+    assert.ok(c.name && c.desc && c.season && c.fact && c.mabel && c.days > 0, c.name);
+    if (c.game) assert.ok(CROPS[c.game], `${c.name} -> ${c.game}`);
+    assert.doesNotMatch(c.mabel, /\b(sleep|blink|snore|eyes?)\b/i, c.name);
+  }
+  assert.equal(cardFor('wheat').name, 'Wheat');
+  assert.equal(cardFor('prize').name, 'Pumpkin');
+  assert.equal(cardFor('sparkbeet'), null);
+  assert.equal(new Set(CROP_CARDS.filter((c) => c.game).map((c) => c.game)).size, CROP_CARDS.filter((c) => c.game).length);
 });
 console.log(`\n${passed} tests passed`);
