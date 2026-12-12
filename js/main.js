@@ -1616,6 +1616,12 @@ function start() {
   else if (awayH > 0.5 || isDormant(state)) welcomeBack(awayH, result);
   save();
   if (new URLSearchParams(location.search).has('dev')) openDev();
+  // A link from Margin (?lesson=credit) opens that lesson straight away. The query is
+  // dropped from the address so a reload goes back to the farm.
+  if (new URLSearchParams(location.search).get('lesson') === 'credit') {
+    history.replaceState(null, '', location.pathname + location.hash);
+    setTimeout(() => { if (!lessonOpen()) creditLesson(); }, 300);
+  }
   requestAnimationFrame(frame);
 
   document.addEventListener('visibilitychange', () => {
