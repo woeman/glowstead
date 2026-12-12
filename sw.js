@@ -1,5 +1,5 @@
 // Offline support: keep a copy of the game's files so it opens without a connection.
-const CACHE = 'glowstead-v1.2.0';
+const CACHE = 'glowstead-v1.2.1';
 const FILES = [
   './', 'index.html', 'style.css', 'ui-polish.css', 'manifest.webmanifest',
   'js/main.js', 'js/state.js', 'js/study.js', 'js/economy.js', 'js/crops.js', 'js/scene3d.js',
@@ -14,6 +14,7 @@ const FILES = [
   'vendor/fonts/saira-stencil.woff2', 'vendor/fonts/share-tech-mono.woff2', 'vendor/fonts/barlow-cond-500.woff2', 'vendor/fonts/barlow-cond-700.woff2', 'vendor/fonts/oldstandard.woff2', 'vendor/fonts/oldstandard-bold.woff2', 'vendor/fonts/oldstandard-italic.woff2', 'vendor/fonts/unifraktur.woff2', 'vendor/fonts/special-elite.woff2', 'vendor/fonts/limelight.woff2', 'vendor/fonts/poiret-one.woff2',
   'art/ads/southern-shade.jpg', 'art/ads/cockys-pies.jpg', 'art/ads/harbour-glimpses.jpg', 'art/ads/mallee-flywire.jpg', 'art/ads/sunland-plaza.jpg', 'art/ads/long-paddock-mobile.jpg', 'art/ads/magpie-mutual.jpg', 'art/ads/border-fry.jpg', 'art/ads/nullarbor-bullet.jpg', 'art/ads/barra-box.jpg',
   'art/crops/sparkbeet.jpg', 'art/crops/duskspud.jpg', 'art/crops/lantern.jpg', 'art/crops/wheat.jpg', 'art/crops/sherbetpea.jpg', 'art/crops/prize.jpg', 'art/crops/miragemelon.jpg', 'art/crops/embercorn.jpg', 'art/crops/frostradish.jpg',
+  'art/map/stage-1.jpg', 'art/map/stage-2.jpg', 'art/map/stage-3.jpg', 'art/map/stage-4.jpg',
   'art/boot/homestead.jpg', 'art/tex/wear.jpg', 'art/tex/paper.jpg', 'art/tex/paper-grey.jpg',
   'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/monochrome-512.png',
 ];

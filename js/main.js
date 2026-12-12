@@ -853,6 +853,13 @@ function fieldMapHTML(tiles) {
 function officeFields(t) {
   const F = state.fields;
   const owned = F.filter((f) => f.owned).length;
+  // Gemini's painted top-down view of the whole farm, from bare ground to the dream farm, by how much is planted.
+  const plantedN = F.filter((f) => f.crop).length;
+  const stage = plantedN === 0 ? 1 : plantedN < F.length * 0.3 ? 2 : plantedN < F.length * 0.7 ? 3 : 4;
+  const stageFile = `art/map/stage-${stage}.jpg`;
+  const stageSrc = (typeof window !== 'undefined' && window.__glowAssets && window.__glowAssets[stageFile]) || stageFile;
+  const stageWord = ['Bare ground', 'First shoots', 'Filling out', 'The dream farm'][stage - 1];
+  const stagePic = `<figure class="farmstage"><img src="${stageSrc}" alt="Painted view of the farm from above: ${stageWord.toLowerCase()}" loading="lazy"><figcaption>${stageWord} · ${plantedN} of ${F.length} tiles growing</figcaption></figure>`;
   const tiles = F.map((p, i) => {
     let cls = 'tile', style = '', label = '';
     if (!p.owned) cls += ' locked';
@@ -898,7 +905,7 @@ function officeFields(t) {
   const dryN = F.filter((q) => q.crop && !isRipe(q) && !(q.wetUntil > t)).length;
   const emptyN = F.filter((q) => q.owned && !q.crop).length;
   return {
-    html: `${fieldMapHTML(tiles)}${panel}
+    html: `${stagePic}${fieldMapHTML(tiles)}${panel}
       <div class="row">${ob('harvestAll', '1', `Harvest ${ripeN}`, ripeN > 0)}${ob('waterAll', '1', `Water ${dryN}`, dryN > 0)}${ob('replant', '1', `Replant ${emptyN}`, emptyN > 0, 'ghost')}</div>
       ${mix ? `<p class="mixes">${mix}</p>` : ''}
       <p class="muted">A mix pays best. Past a quarter of the ground, a crop floods the market. The same crop twice tires the soil, and each week's pest only hits one kind of crop.</p>`,

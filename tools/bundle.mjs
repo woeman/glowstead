@@ -33,6 +33,7 @@ const assets = {};
 for (const dir of ['art/ads', 'art/paper', 'art/tex', 'art/tex/sm']) for (const f of readdirSync(new URL(`../${dir}/`, import.meta.url)).filter((x) => x.endsWith('.jpg'))) assets[`${dir}/${f}`] = `data:image/jpeg;base64,${b64(`${dir}/${f}`)}`;
 for (const f of readdirSync(new URL('../art/models/', import.meta.url))) assets[`art/models/${f}`] = `data:${f.endsWith('.json') ? 'application/json' : 'application/octet-stream'};base64,${b64(`art/models/${f}`)}`;
 for (const f of readdirSync(new URL('../art/crops/', import.meta.url)).filter((x) => x.endsWith('.jpg'))) assets[`art/crops/${f}`] = `data:image/jpeg;base64,${b64(`art/crops/${f}`)}`;
+for (const f of readdirSync(new URL('../art/map/', import.meta.url)).filter((x) => x.endsWith('.jpg'))) assets[`art/map/${f}`] = `data:image/jpeg;base64,${b64(`art/map/${f}`)}`;
 // Both style sheets, with their fonts and pictures inlined (a picture used twice is inlined once, as a CSS variable).
 const pics = new Map();
 const inlineCss = (text) => text
