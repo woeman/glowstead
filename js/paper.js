@@ -11,6 +11,7 @@ import { DAY, seeded, pickN, esc, imgSrc } from './paper-util.js';
 import { renderShout } from './paper-shout.js';
 import { renderHours } from './paper-hours.js';
 import { renderPost } from './paper-post.js';
+import { GREEN_PATCH } from './gazette-greening.js';
 export { wirePost } from './paper-post.js';
 
 // ---------------- Pools ----------------
@@ -228,6 +229,9 @@ function edition(dayIndex, { latest, weather, farm }) {
       farmItem += `<article class="np-small np-market"><h4>THE WEEK AHEAD</h4>${(o.headlines || []).map((h) => `<p class="np-ahead-head"><b>${esc(h)}</b></p>`).join('')}<p>${esc(`Whispers at the co-op say buyers will be after ${o.tip} next week${o.glutNext !== o.tip ? `, while this week's tip, ${o.glutNext}, heads for a glut` : ''}. ${o.pestName} are forecast, so ${o.pest} crops harvested next week will come in light. ${o.newSeason ? `${o.season} begins next week, and the budget talk is of ${o.budget.head.toLowerCase()}.` : 'The budget holds another week.'} The cash rate is reviewed ${o.reviewIn === 1 ? 'next week' : `in ${o.reviewIn} weeks`}, and economists expect it to ${o.rateMove === 'hold' ? 'hold' : `go ${o.rateMove}`}. Blake's restaurant will be buying ${o.blake.join(', ')}.`)}</p></article>`;
     }
   }
+  // One story a day from the green patch round the farm: how it is coming back, or a lesson from it.
+  const green = GREEN_PATCH[(dayIndex * 7 + 5) % GREEN_PATCH.length];
+  farmItem += `<article class="np-small np-green"><h4>${esc(green.head)}</h4><p class="np-kicker">FROM THE GREEN PATCH</p><p>${esc(green.body)}</p></article>`;
   const temp = 27 + Math.floor(R() * 16);
   const signals = pickN(R, SIGNALS, 2);
   const otd = ONTHISDAY[Math.floor(R() * ONTHISDAY.length)];

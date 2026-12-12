@@ -2,6 +2,7 @@
 import { WEATHER, spellKind, weatherAt } from '../js/weather.js';
 import { CROPS } from '../js/crops.js';
 import assert from 'node:assert/strict';
+import { GREEN_PATCH } from '../js/gazette-greening.js';
 import { fits, CROP_LINES, PEST_LINES, BUDGET_LINES, RATE_LINES } from '../js/gazette-lines.js';
 import {
   newState, simulate, plant, water, harvest, refuel, isRipe, isDormant,
@@ -627,5 +628,13 @@ test('week-ahead headlines only ever agree with the outlook', () => {
   for (const f of ['root', 'tuber', 'gourd', 'herb', 'grain', 'legume']) assert.ok(PEST_LINES[f].length >= 3);
   for (const b of BUDGETS) assert.ok(BUDGET_LINES[b.head].length >= 3, b.head);
   for (const m of ['up', 'down', 'hold', 'review']) assert.ok(RATE_LINES[m].length >= 3);
+});
+test('green patch stories fit Glowstead: twenty of them, nobody else about, no fence', () => {
+  assert.equal(GREEN_PATCH.length, 20);
+  for (const g of GREEN_PATCH) {
+    assert.ok(g.head && g.body && (g.kind === 'greening' || g.kind === 'lesson'), g.head);
+    assert.doesNotMatch(g.body, /\b(he|his|him|neighbours?|children|chickens?|lettuce|miles)\b/i, g.head);
+    assert.doesNotMatch(g.body.replace(/old fence line/g, ''), /fence/i, g.head);
+  }
 });
 console.log(`\n${passed} tests passed`);

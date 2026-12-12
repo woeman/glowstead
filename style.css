@@ -753,6 +753,7 @@ svg { stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round
 .np-cols { columns: 2 210px; column-gap: 20px; column-rule: 1px solid rgba(26, 22, 18, 0.5); margin-top: 12px; border-top: 2px solid var(--np-ink); padding-top: 10px; }
 .np-cols > * { break-inside: avoid; margin-bottom: 12px; }
 .np-small h4 { font: 700 14px/1.15 'Courier Body', serif; letter-spacing: 0.03em; margin-bottom: 3px; border-bottom: 1px solid rgba(26, 22, 18, 0.4); padding-bottom: 2px; }
+.np-kicker { font: 700 10px/1.2 'Courier Body', serif; letter-spacing: 0.14em; color: #3f5a2a; margin: 0 0 3px; }
 .np-notice { border: 1px solid var(--np-ink); padding: 6px 8px 2px; }
 .np-notice h5 { font: 700 11px 'Courier Body', serif; letter-spacing: 0.14em; text-align: center; margin-bottom: 3px; }
 .np-notice p { font-size: 14px; }
