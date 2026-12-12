@@ -840,11 +840,15 @@ function drawOffice() {
     <div class="seg of-tabs">${tabs.map(([k, n]) => `<button data-t="${k}" aria-pressed="${officeTab === k}">${n}</button>`).join('')}</div>`;
   const body = { fields: officeFields, sell: officeSell, shop: officeShop, kitchen: officeKitchen, animals: officeAnimals, deals: officeDeals, fair: officeFair, books: officeBooks, computer: officeComputer }[officeTab](t, E);
   const keepScroll = $('sheet').scrollTop;
+  const oldMap = document.querySelector('#sheet .fieldmap');
+  const keepMap = oldMap ? oldMap.scrollTop : 0;
   showSheet(head + `<div class="of-body">${body.html}</div>
     <div class="of-reset"><button class="btn ghost danger" id="ofReset">Reset farm (start again)</button>
     <p class="muted">Clears this farm, your cash and your study progress, and starts again from day one. It asks first.</p></div>`);
   $('ofReset').onclick = confirmReset;
   $('sheet').scrollTop = keepScroll;
+  const newMap = document.querySelector('#sheet .fieldmap');
+  if (newMap) newMap.scrollTop = keepMap;
   document.querySelectorAll('.of-tabs button').forEach((b) => { b.onclick = () => { officeTab = b.dataset.t; drawOffice(); }; });
   document.querySelectorAll('[data-do]').forEach((b) => { b.onclick = () => body.act[b.dataset.do](b.dataset.arg); });
 }
@@ -919,7 +923,7 @@ function officeFields(t) {
     const g = glut(state, id);
     return `<span class="mix${g < 1 ? ' over' : ''}" style="--c:${CROPS[id].glow}">${esc(CROPS[id].name)} ${Math.round(plantedShare(state, id) * 100)}%${g < 1 ? ` · price ×${g.toFixed(2)}` : ''}</span>`;
   }).join('');
-  let panel = '<p class="muted">Tap a tile to plan it. Every patch of ground on the farm can be planted; the fenced paddocks are the old ones.</p>';
+  let panel = '<p class="muted">Tap a tile to plan it. Every patch of ground on the farm can be planted, right out to the dunes: scroll the map for the wider farm. The fenced paddocks are the old ones.</p>';
   const p = F[tileSel];
   if (p) panel = '';
   if (p) {

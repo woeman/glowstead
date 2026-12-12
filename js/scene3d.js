@@ -13,7 +13,7 @@ import { createBeds } from './world/beds.js';
 import { createBuildings } from './world/buildings.js';
 import { createCharacters } from './world/characters.js';
 import { rng, bakeContactShadows, bakeStatic, bakeGroup, fixAllNormals } from './world/util.js';
-import { createDistance } from './world/distance.js';
+import { createDistance, ROAD, roadPoles } from './world/distance.js';
 import { weatherAt } from './weather.js';
 import { createPost } from './world/post.js';
 import { PHONE, SCENERY, createGovernor } from './world/quality.js';
@@ -42,6 +42,16 @@ const LAYOUT = {
   // one square of tilled earth for each tile you own, planted straight into the ground in rows.
   // Tiles you don't own yet stay grass. Nothing is fenced.
   field: { x0: 10.4, z0: -2.6, step: 1.25, size: 1.2 },
+  // The rest of the green is farmable too, except the road and whatever stands on the ground:
+  // [x, z, radius] for the old machinery, sheds, ruins, gums and the roadhouse (Will, Dec 12).
+  road: ROAD,
+  clearings: [
+    [-9.5, -7.5, 3.2], [-22, -21, 4.2], [-21.6, -18.2, 4.2], [27, -16, 4.2], [-15.5, 4, 3.6], [-12.3, -1.4, 2.4],
+    [-17.5, -7, 3.6], [-30, -36, 3], [-14, -4, 3.4], [-32, -36, 6], [26, -28, 6], [-19.5, -27, 3.5],
+    [-10.5, 4.5, 2.2], [19, 3, 2], [-22, -22, 2.6], [28, -30, 2.6], [8, -36, 2.2],
+    [-1.6, -26.2, 7], [-8.7, -21.8, 2.2], [6.7, -22.6, 3.6],
+    ...roadPoles().map(([x, z]) => [x, z, 1.2]),
+  ],
   // The billboards stand out along the road past the roadhouse, where billboards belong,
   // and the yard runs straight from the paddock to the roadhouse's back step.
   billboard: { x: -19.5, z: -27, ry: 0.5 },

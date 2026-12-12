@@ -9,7 +9,7 @@ import {
   newState, simulate, plant, water, harvest, refuel, isRipe, isDormant,
   hoursLeft, parseSave, serialise, HOUR, DAY, FUEL_MAX_H,
   START_FUEL_H, FUEL_RIGHT_H, FUEL_TRY_H, XP_RIGHT, XP_TRY, answer, startFocus, finishFocus, focusLeftMin, studyDays, dayKey,
-  FIELD_POS, FIELD_MAP, PADDOCKS, FIELD_COUNT, weekIndex, seasonOf, fairOpen, nextFair, soilAfter, yieldOf, neighbours, WEEK, LOAN_RATE, loanRate, cashRate, pestFamily, buyTile, tilePrice, START_TILES, INSURE_PREMIUM, INSURE_PAYOUT, HANDS,
+  FIELD_POS, FIELD_MAP, WIDE_TILES, PADDOCKS, FIELD_COUNT, weekIndex, seasonOf, fairOpen, nextFair, soilAfter, yieldOf, neighbours, WEEK, LOAN_RATE, loanRate, cashRate, pestFamily, buyTile, tilePrice, START_TILES, INSURE_PREMIUM, INSURE_PAYOUT, HANDS,
 } from '../js/state.js';
 import {
   sell, quote, demand, marketPrice, sellAllAtStall, buySeeds, inShop, cook, buyAnimal, offers, acceptContract, deliver,
@@ -116,6 +116,24 @@ test('saves round-trip through export and import', () => {
   const back = parseSave(serialise(s));
   assert.equal(back.plots[2].crop, 'duskspud');
   assert.throws(() => parseSave('{"hello":1}'));
+});
+
+test('the whole map fits in a small save: untouched tiles are left off and come back on loading', () => {
+  const s = calm(T0);
+  s.cash = 1000;
+  const far = FIELD_COUNT - 3;
+  assert.ok(buyTile(s, T0, far));
+  const text = serialise(s);
+  assert.ok(text.length < 20000 + 140 * far, 'the untouched tiles after it are left off');
+  const back = parseSave(text);
+  assert.equal(back.fields.length, FIELD_COUNT);
+  assert.ok(back.fields[far].owned);
+  assert.ok(!back.fields[far + 1].owned && !back.fields[100].owned);
+  assert.ok(back.fields.slice(0, START_TILES).every((f) => f.owned));
+  // A fresh farm's save leaves off everything past the six starting tiles.
+  const fresh = JSON.parse(serialise(calm(T0)));
+  assert.equal(fresh.fields.length, START_TILES);
+  assert.equal(parseSave(JSON.stringify(fresh)).fields.length, FIELD_COUNT);
 });
 
 test('a weekly player never stalls: visit, refuel, harvest, replant for 8 weeks', () => {
@@ -541,7 +559,10 @@ test('paddock map: every square that is not a tree, creek, track, shed or dam ca
   assert.ok(FIELD_POS.length > 70);
   // The old fenced paddocks keep their tile numbers; the open ground comes after them.
   assert.ok(FIELD_POS.slice(0, 36).every((q) => q.pad !== 'o'));
-  assert.ok(FIELD_POS.slice(36).every((q) => q.pad === 'o'));
+  assert.ok(FIELD_POS.slice(36, 136).every((q) => q.pad === 'o'));
+  // The wider farm (the whole green out to the dunes) comes after everything else.
+  assert.ok(FIELD_POS.slice(136).every((q) => q.pad === 'w'));
+  assert.equal(FIELD_POS.length - 136, WIDE_TILES);
   assert.ok(FIELD_POS.slice(0, START_TILES).every((q) => q.pad === 'h'));
   for (const q of FIELD_POS) assert.ok(PADDOCKS[FIELD_MAP[q.r][q.c]]);
   // every tile touches at least one other, and neighbours are symmetric

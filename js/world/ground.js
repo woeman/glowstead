@@ -61,21 +61,38 @@ export function layoutField(layout, F, count) {
     ...layout.tyres.map(([x, z]) => [x, z, 0.85]), ...layout.drums.map(([x, z]) => [x, z, 0.75]),
     ...layout.crates.map(([x, z]) => [x, z, 0.8]),
   ];
+  // Out on the wider green: everything that stands on the ground (sheds, gums, old machinery).
+  const wide = keep.concat(layout.clearings || []);
+  const onRoad = (x, z) => {
+    const P = layout.road || [];
+    for (let i = 0; i < P.length - 1; i++) {
+      const [ax, az] = P[i];
+      const bx = P[i + 1][0] - ax;
+      const bz = P[i + 1][1] - az;
+      const t = Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz)));
+      // The road itself (its poles are in the clearings).
+      if (Math.hypot(x - ax - bx * t, z - az - bz * t) < 3.4) return true;
+    }
+    return false;
+  };
   const cands = [];
   const h = F.step / 2;
-  for (let gx = -40; gx <= 40; gx++) for (let gz = -30; gz <= 30; gz++) {
+  for (let gx = -40; gx <= 40; gx++) for (let gz = -40; gz <= 40; gz++) {
     const x = F.x0 + gx * F.step;
     const z = F.z0 + gz * F.step;
-    // Anywhere on the green (round the beds, and round the house and back yard), out of the creek
-    // and on the near side of it. Will, Dec 12: every bit of the grass can be planted.
-    if (Math.min(Math.hypot((x - HEAL.x) / HEAL.rx, (z - HEAL.z) / HEAL.rz), Math.hypot((x - HEAL2.x) / HEAL2.rx, (z - HEAL2.z) / HEAL2.rz)) > HEAL_CORE) continue;
-    if (Math.abs(z - 10 - Math.sin(x * 0.12) * 2.5) < 2.6 || z > 8) continue;
+    // The first tiles (the ones saves from before Dec 12 evening know) are the patch round the beds,
+    // in front of the creek; every tile after them reaches out over the whole green, both sides of
+    // the creek. Will, Dec 12: the entire map grassy and plantable.
+    const near = Math.min(Math.hypot((x - HEAL.x) / HEAL.rx, (z - HEAL.z) / HEAL.rz), Math.hypot((x - HEAL2.x) / HEAL2.rx, (z - HEAL2.z) / HEAL2.rz)) <= HEAL_CORE && z <= 8;
+    if (!near && greenAt(x, z) > GREEN_CORE) continue;
+    if (Math.abs(z - 10 - Math.sin(x * 0.12) * 2.5) < 2.6) continue;
     const B = BEDS_BOX;
     if (x + h > B.x0 - 0.15 && x - h < B.x1 + 0.15 && z + h > B.z0 - 0.15 && z - h < B.z1 + 0.15) continue;
     const [lx, lz] = houseLocal(x, z, layout.house);
     if (lx > -6.4 && lx < 6.4 && lz > -6.8 && lz < 8.6) continue;
-    if (keep.some(([kx, kz, r]) => Math.hypot(x - kx, z - kz) < r + h * 0.6)) continue;
+    if ((near ? keep : wide).some(([kx, kz, r]) => Math.hypot(x - kx, z - kz) < r + h * 0.6)) continue;
     if (pondAt(x, z) < 1.3) continue;
+    if (!near && onRoad(x, z)) continue;
     let onPath = false;
     const P = layout.yard.path;
     for (let i = 0; i < P.length - 1 && !onPath; i++) {
@@ -88,11 +105,13 @@ export function layoutField(layout, F, count) {
     if (onPath || layout.yard.spots.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r + 0.8)) continue;
     // Nearest the beds first; the open ground in front of the cameras a little ahead of the far side.
     const d = Math.hypot((x - 2) * 0.9, (z - 0.2) * (z < -2 ? 1.35 : 1));
-    cands.push({ x, z, d });
+    cands.push({ x, z, d, near });
   }
-  cands.sort((a, b) => a.d - b.d);
+  // The patch round the beds keeps its order, so tiles in older saves stay where they were.
+  cands.sort((a, b) => (a.near === b.near ? a.d - b.d : a.near ? -1 : 1));
   const n = count == null ? cands.length : count;
   for (let i = 0; i < n && i < cands.length; i++) out.push({ x: cands[i].x, z: cands[i].z });
+  out.near = Math.min(out.length, cands.filter((q) => q.near).length);
   return out;
 }
 
@@ -123,8 +142,15 @@ export const HEAL2 = { x: 9, z: -13, rx: 14, rz: 10 };
 // The farmable ground (layoutField) reaches out to HEAL_CORE, and the grass is full and green a
 // little past that, so no tile sits on the dry edge.
 export const HEAL_CORE = 0.8;
+// The whole map, out to where the dunes start (Will, Dec 12): grass all over, and every bit of it
+// can be planted out to GREEN_CORE. The red plain only shows past its ragged rim.
+export const GREEN = { x: 2, z: -8, rx: 36, rz: 30 };
+export const GREEN_CORE = 0.86;
+export function greenAt(x, z) {
+  return Math.hypot((x - GREEN.x) / GREEN.rx, (z - GREEN.z) / GREEN.rz);
+}
 export function healedAt(x, z) {
-  const d = Math.min(Math.hypot((x - HEAL.x) / HEAL.rx, (z - HEAL.z) / HEAL.rz), Math.hypot((x - HEAL2.x) / HEAL2.rx, (z - HEAL2.z) / HEAL2.rz));
+  const d = Math.min(greenAt(x, z), Math.hypot((x - HEAL.x) / HEAL.rx, (z - HEAL.z) / HEAL.rz), Math.hypot((x - HEAL2.x) / HEAL2.rx, (z - HEAL2.z) / HEAL2.rz));
   return 1 - Math.min(1, Math.max(0, (d - 0.9 - fbm(x * 0.25, z * 0.25) * 0.08) / 0.3));
 }
 
@@ -158,7 +184,9 @@ export function heightAt(x, z) {
 // The ground before the pond was dug (the water sits just under this at the pond's middle).
 export function groundAt(x, z) {
   const d = Math.hypot((x - 2) / 18, z / 9);
-  const flat = Math.min(1, Math.max(0, (d - 0.9) / 1.5));
+  // Gentler rises across the green, so tiles out on the wider farm sit flat enough to plant.
+  const g = Math.min(1, Math.max(0, (greenAt(x, z) - 0.7) / 0.5));
+  const flat = Math.min(1, Math.max(0, (d - 0.9) / 1.5)) * (0.35 + 0.65 * g);
   let y = fbm(x * 0.045, z * 0.045, 4) * 1.6 * flat + fbm(x * 0.4, z * 0.4, 2) * 0.05;
   const creek = Math.abs(z - 10 - Math.sin(x * 0.12) * 2.5);
   if (creek < 1.8) y -= (1.8 - creek) * 0.32;
@@ -522,13 +550,15 @@ export function createGround(scene, T, layout) {
     let x;
     let z;
     let heal;
+    // Saltbush round the rim of the green, past the last tiles (the rest of the green is farm).
+    let tries = 0;
     do {
       const a = R() * Math.PI * 2;
-      const d = 0.75 + R() * 0.45;
-      x = HEAL.x + Math.cos(a) * (HEAL.rx + 0.5) * d;
-      z = -0.5 + Math.sin(a) * (HEAL.rz + 0.5) * d;
+      const d = GREEN_CORE + 0.04 + R() * 0.3;
+      x = GREEN.x + Math.cos(a) * GREEN.rx * d;
+      z = GREEN.z + Math.sin(a) * GREEN.rz * d;
       heal = healedAt(x, z);
-    } while (!isClear(x, z, layout) || z > 3.5);
+    } while ((!isClear(x, z, layout) || z > 3.5) && ++tries < 40);
     const sc = 0.7 + R() * 0.9;
     m4.compose(v.set(x, heightAt(x, z) - 0.05, z), q.setFromEuler(e.set(0, R() * 6, 0)), s3.set(sc, sc * (0.7 + R() * 0.3), sc));
     bushes.setMatrixAt(i, m4);
@@ -572,7 +602,7 @@ export function createGround(scene, T, layout) {
     for (let i = 0; i < nn.count; i++) nn.setXYZ(i, nn.getX(i) * 0.3, 0.95, nn.getZ(i) * 0.3);
     return gg;
   };
-  const tufts = (name, geo, count, where, scale, tint) => {
+  const tufts = (name, geo, count, where, scale, tint, placed = null) => {
     const mat = windMaterial({ vertexColors: false }, windU);
     // Both sides of a card are lit as if facing up, so the back of a card doesn't turn dark.
     const wind = mat.onBeforeCompile;
@@ -590,12 +620,14 @@ export function createGround(scene, T, layout) {
       const [x, z] = p2;
       const sc = scale * (0.7 + R() * 0.6);
       m4.compose(v.set(x, heightAt(x, z), z), q.setFromEuler(e.set(0, R() * 6, 0)), s3.set(sc, sc * (0.85 + R() * 0.3), sc));
+      if (placed) placed(m4);
       mesh.setMatrixAt(n++, m4);
     }
     mesh.count = n;
     mesh.castShadow = false;
     mesh.receiveShadow = true;
     scene.add(mesh);
+    return mesh;
   };
   const inPaddock = (lo, hi, rx = HEAL.rx + 1) => () => {
     const [x, z] = onGreen(rx - HEAL.rx);
@@ -603,7 +635,15 @@ export function createGround(scene, T, layout) {
     return h >= lo && h <= hi && isClear(x, z, layout) ? [x, z] : null;
   };
   tufts('grass-green', crossGeo(0.34, 0.3), Math.round(1400 * SCENERY.grass), inPaddock(0.55, 1), 1, '#e4ecd8');
-  tufts('grass-dry', crossGeo(0.36, 0.32), Math.round(480 * SCENERY.grass), inPaddock(0.05, 0.6, 21), 1.1, '#f0e8d8');
+  // Dry grass where the green fades out into the red plain, round its rim.
+  tufts('grass-dry', crossGeo(0.36, 0.32), Math.round(480 * SCENERY.grass), () => {
+    const a = R() * Math.PI * 2;
+    const d = GREEN_CORE + R() * 0.4;
+    const x = GREEN.x + Math.cos(a) * GREEN.rx * d;
+    const z = GREEN.z + Math.sin(a) * GREEN.rz * d;
+    const h = healedAt(x, z);
+    return h >= 0.05 && h <= 0.6 && isClear(x, z, layout) ? [x, z] : null;
+  }, 1.1, '#f0e8d8');
   tufts('daisies', crossGeo(0.26, 0.26), Math.round(380 * SCENERY.grass), inPaddock(0.6, 1, 16), 1, '#ffffff');
   tufts('spinifex', crossGeo(0.8, 0.52, 4), 160, () => {
     const a = R() * Math.PI * 2;
@@ -782,10 +822,15 @@ export function createGround(scene, T, layout) {
   // Each patch is thick grass until something is planted there; then the crop takes the ground
   // (drawn with the beds) and the grass on that patch goes. Will, Dec 12: no bare dirt anywhere.
   const F = layout.field;
+  // Grass on the farm's tiles, hidden on each tile once something is planted there. The patch round the
+  // beds (the first tiles) and the beds get thick grass; the rest of the map, the wider green, gets
+  // light photo tufts over the green ground, so the whole map stays cheap to draw on a phone.
   const fieldGrass = [];
   const patches = [];
-  if (F && F.spots) for (const p of F.spots) patches.push({ x: p.x, z: p.z, w: F.step, d: F.step });
-  for (const b of layout.beds || []) patches.push({ x: b.x, z: b.z, w: 2.5, d: 2.0 });
+  const nearN = F && F.spots ? (F.spots.near == null ? F.spots.length : F.spots.near) : 0;
+  const tileN = F && F.spots ? F.spots.length : 0;
+  if (F && F.spots) for (let i = 0; i < nearN; i++) patches.push({ x: F.spots[i].x, z: F.spots[i].z, w: F.step, d: F.step, at: i });
+  (layout.beds || []).forEach((b, k) => patches.push({ x: b.x, z: b.z, w: 2.5, d: 2.0, at: tileN + k }));
   if (patches.length) {
     const PER = Math.round(30 * Math.max(0.5, SCENERY.grass));
     const counts = patches.map((p) => Math.max(PER, Math.round((PER * p.w * p.d) / (F.step * F.step))));
@@ -811,10 +856,22 @@ export function createGround(scene, T, layout) {
       mesh.receiveShadow = true;
       mesh.frustumCulled = false;
       scene.add(mesh);
-      fieldGrass.push({ mesh, base });
+      fieldGrass.push({ mesh, base, start, counts, at: patches.map((p) => p.at) });
     });
-    fieldGrass.start = start;
-    fieldGrass.counts = counts;
+  }
+  if (tileN > nearN) {
+    const PERW = Math.max(2, Math.round(4 * SCENERY.grass));
+    const pos = [];
+    for (let i = nearN; i < tileN; i++) {
+      for (let k = 0; k < PERW; k++) pos.push([F.spots[i].x + (R() - 0.5) * F.step * 0.95, F.spots[i].z + (R() - 0.5) * F.step * 0.95]);
+    }
+    let j = 0;
+    const base = [];
+    const mesh = tufts('grass-green', crossGeo(0.34, 0.3), pos.length, () => pos[j++], 1.05, '#e4ecd8', (m) => base.push(m.clone()));
+    const start = [];
+    const at = [];
+    for (let i = nearN; i < tileN; i++) { start.push((i - nearN) * PERW); at.push(i); }
+    fieldGrass.push({ mesh, base, start, counts: at.map(() => PERW), at });
   }
   let ownedKey = '';
   const hidden = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -829,11 +886,9 @@ export function createGround(scene, T, layout) {
       const key = owned.map((o) => +o).join('');
       if (key === ownedKey) return;
       ownedKey = key;
-      const { start, counts } = fieldGrass;
-      if (!start) return;
-      for (const { mesh, base } of fieldGrass) {
-        for (let t = 0; t < owned.length && t < start.length; t++) {
-          const gone = +owned[t] === 2;
+      for (const { mesh, base, start, counts, at } of fieldGrass) {
+        for (let t = 0; t < start.length; t++) {
+          const gone = +owned[at[t]] === 2;
           for (let k = 0; k < counts[t]; k++) mesh.setMatrixAt(start[t] + k, gone ? hidden : base[start[t] + k]);
         }
         mesh.instanceMatrix.needsUpdate = true;
