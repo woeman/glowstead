@@ -96,6 +96,28 @@ export function gazette(t) {
   };
 }
 
+// ---- The week ahead: what the Gazette hints is coming, so you can plan before it arrives ----
+// Everything here is worked out from the same calendar as the real thing, so the hints come true.
+// Crops take time to grow, so a farmer who reads the outlook can sow for next week's buyers today.
+export function outlook(t) {
+  const next = t + WEEK;
+  const wk = weekIndex(t);
+  const newSeason = Math.floor((wk + 1) / 2) !== Math.floor(wk / 2);
+  // The cash rate is reviewed every four weeks.
+  const block = Math.floor(wk / 4);
+  const reviewIn = (block + 1) * 4 - wk;
+  const nowRate = cashRate(t);
+  const nextRate = cashRate(t + reviewIn * WEEK);
+  return {
+    tip: tipFor(next), // the crop buyers will want next week
+    glutNext: tipFor(t), // this week's tip is next week's glut
+    pest: pestFamily(next), pestName: PESTS[pestFamily(next)],
+    newSeason, season: SEASONS[seasonOf(next)], budget: budgetFor(next),
+    reviewIn, rateMove: nextRate > nowRate ? 'up' : nextRate < nowRate ? 'down' : 'hold',
+    blake: miseWants(next),
+  };
+}
+
 // This week's demand for a good: the same for everyone. A random 0.7x to 1.5x,
 // moved by the editor's tip (and last week's glut) and the season's budget.
 export function demand(t, id) {

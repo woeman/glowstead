@@ -216,12 +216,16 @@ function edition(dayIndex, { latest, weather, farm }) {
     const total = farm.harvested;
     farmItem = total > 0
       ? `<article class="np-small"><h4>LOCAL FARMER HARVESTS AGAIN</h4><p>${esc(`A woman at the homestead has now brought in ${total} crop${total === 1 ? '' : 's'}. Your correspondent watched from a respectful distance and is proud of her. Please keep going.`)}</p></article>`
-      : '<article class="np-small"><h4>NEW GARDEN BEDS NOTICED</h4><p>Six raised beds have appeared near the reactor. They are empty. Your correspondent is waiting, as it does, with interest.</p></article>';
+      : '<article class="np-small"><h4>NEW GARDEN BEDS NOTICED</h4><p>Six garden beds have been dug near the reactor. They are empty. Your correspondent is waiting, as it does, with interest.</p></article>';
   }
   // The market report: the editor's tip, last week's glut, the pest, the cash rate and the budget.
   if (latest && farm && farm.market) {
     const m = farm.market;
     farmItem += `<article class="np-small np-market"><h4>MARKET REPORT</h4><p>${esc(`The editor tips ${m.tip} this week. ${m.glut !== m.tip ? `Growers who backed last week's tip, ${m.glut}, now face a glut. ` : ''}${m.pestName} are about, so ${m.pest} crops will come in light. The cash rate sits at ${m.cashRate.toFixed(2)}%. ${m.budget.head}: ${m.budget.text}`)}</p><p><i>${esc(m.lesson)}</i></p></article>`;
+    const o = m.ahead;
+    if (o) {
+      farmItem += `<article class="np-small np-market"><h4>THE WEEK AHEAD</h4><p>${esc(`Whispers at the co-op say buyers will be after ${o.tip} next week${o.glutNext !== o.tip ? `, while this week's tip, ${o.glutNext}, heads for a glut` : ''}. ${o.pestName} are forecast, so ${o.pest} crops harvested next week will come in light. ${o.newSeason ? `${o.season} begins next week, and the budget talk is of ${o.budget.head.toLowerCase()}.` : 'The budget holds another week.'} The cash rate is reviewed ${o.reviewIn === 1 ? 'next week' : `in ${o.reviewIn} weeks`}, and economists expect it to ${o.rateMove === 'hold' ? 'hold' : `go ${o.rateMove}`}. Blake's restaurant will be buying ${o.blake.join(', ')}.`)}</p></article>`;
+    }
   }
   const temp = 27 + Math.floor(R() * 16);
   const signals = pickN(R, SIGNALS, 2);

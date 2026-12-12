@@ -11,7 +11,7 @@ import {
 import {
   good, sell, quote, demand, sellAllAtStall, stallValue, runnerSells, seedPrice, inShop, buySeeds, RECIPES, canCook, cook,
   animalCount, buyAnimal, offers, acceptContract, deliver, insure, buyTractor, repay, hire, PRIZES, rivals, enterFair,
-  miseWants, miseRoom, supplyMise, MISE_PREMIUM, netWorth, totalXP, profile, gazette, glut, plantedShare,
+  miseWants, miseRoom, supplyMise, MISE_PREMIUM, netWorth, totalXP, profile, gazette, outlook, glut, plantedShare,
   books, cashDays, balance, WHENS, THENS, MAX_RULES, ruleCode, checkRule, addRule, runRules,
   challengeFor, challengeDone, tryChallenge, querySQL, runQuery, QUERY_AGGS, QUERY_KINDS, CHALLENGE_XP,
 } from './economy.js';
@@ -932,12 +932,19 @@ function replantEmpty(where) {
 
 function officeSell(t) {
   const G = gazette(t);
+  const O = outlook(t);
   const paper = `<div class="gz"><b>The Glowstead Gazette</b>
     <p>Editor's tip: <b>${esc(good(G.tip).name)}</b> is the one to grow. ${G.glut !== G.tip ? `Last week's tip, ${esc(good(G.glut).name)}, is in glut.` : ''}</p>
     <p>${esc(G.pestName)} are about: ${G.pest} crops lose 30% at harvest this week.</p>
     <p>${esc(G.budget.head)}. ${esc(G.budget.text)}</p>
     <p>The cash rate is ${G.cashRate.toFixed(2)}%, so the co-op lends at ${(G.loanRate * 100).toFixed(1)}% a week.</p>
-    <p><i>On the land:</i> ${esc(G.lesson)}</p></div>`;
+    <p><i>On the land:</i> ${esc(G.lesson)}</p>
+    <div class="gz-ahead"><b>The week ahead</b>
+    <p>Whispers at the co-op: buyers will be after <b>${esc(good(O.tip).name)}</b> next week${O.glutNext !== O.tip ? `, and this week's tip, ${esc(good(O.glutNext).name)}, will be in glut` : ''}.</p>
+    <p>${esc(O.pestName)} are expected next week, so ${O.pest} crops coming in then will be light.</p>
+    <p>${O.newSeason ? `${esc(O.season)} starts next week. The talk in Canberra: ${esc(O.budget.head.toLowerCase())}. ${esc(O.budget.text.replace('this season', 'next season'))}` : `This season's budget holds for one more week.`}</p>
+    <p>The cash rate is reviewed ${O.reviewIn === 1 ? 'next week' : `in ${O.reviewIn} weeks`}. ${O.rateMove === 'hold' ? 'Economists expect it to hold.' : `Economists expect it to go ${O.rateMove}.`}</p>
+    <p>Blake's restaurant will want ${O.blake.map((id) => esc(good(id).name)).join(', ')} next week.</p></div></div>`;
   const prices = CROP_ORDER.filter((id) => !CROPS[id].prize).concat(['egg', 'milk', 'pear', 'flour', 'bread', 'cheese', 'soup'])
     .map((id) => `<span class="pr"><b>${esc(good(id).name)}</b> ${money(good(id).price * demand(t, id) * glut(state, id))} ${trend(demand(t, id))}</span>`).join('');
   const items = Object.entries(state.crate).filter(([, n]) => n > 0);
@@ -1513,7 +1520,7 @@ function showPaper(which) {
   whichPaper = which;
   try { store.setItem(WHICH_KEY, which); } catch (e) { /* no storage */ }
   const harvested = Object.values(state.crate || {}).reduce((a, n) => a + n, 0);
-  $('paperScroll').innerHTML = renderPaper({ which, weather: scene.weather().kind, farm: { harvested, fuelH: state.fuel, market: (() => { const g = gazette(now(state)); return Object.assign(g, { tip: good(g.tip).name, glut: good(g.glut).name }); })() } });
+  $('paperScroll').innerHTML = renderPaper({ which, weather: scene.weather().kind, farm: { harvested, fuelH: state.fuel, market: (() => { const g = gazette(now(state)); const o = outlook(now(state)); return Object.assign(g, { tip: good(g.tip).name, glut: good(g.glut).name, ahead: Object.assign(o, { tip: good(o.tip).name, glutNext: good(o.glutNext).name, blake: o.blake.map((id) => good(id).name) }) }); })() } });
   if (which === 'post') wirePost($('paperScroll'));
   $('paperScroll').scrollTop = 0;
   $('paper').dataset.paper = which;

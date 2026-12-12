@@ -10,7 +10,7 @@ import {
 } from '../js/state.js';
 import {
   sell, quote, demand, marketPrice, sellAllAtStall, buySeeds, inShop, cook, buyAnimal, offers, acceptContract, deliver,
-  insure, buyTractor, repay, hire, enterFair, rivals, supplyMise, miseWants, netWorth, totalXP, profile, good, glut, plantedShare, tipFor, gazette, budgetFor, books, balance, cashDays, addRule, runRules, checkRule, ruleCode, challengeFor, tryChallenge, runQuery, challengeDone,
+  insure, buyTractor, repay, hire, enterFair, rivals, supplyMise, miseWants, netWorth, totalXP, profile, good, glut, plantedShare, tipFor, gazette, outlook, budgetFor, books, balance, cashDays, addRule, runRules, checkRule, ruleCode, challengeFor, tryChallenge, runQuery, challengeDone,
 } from '../js/economy.js';
 
 let passed = 0;
@@ -578,5 +578,20 @@ test('paddock map: 36 farmable squares in fenced paddocks, house beds first', ()
   });
   const s = calm(T0);
   assert.equal(s.fields.length, 36);
+});
+test('the week ahead: the Gazette outlook comes true next week', () => {
+  for (let k = 0; k < 40; k++) {
+    const t = T0 + k * 3.5 * DAY;
+    const o = outlook(t);
+    const g = gazette(t + WEEK);
+    assert.equal(o.tip, g.tip);
+    assert.equal(o.glutNext, g.glut);
+    assert.equal(o.pest, g.pest);
+    assert.equal(o.budget, g.budget);
+    assert.deepEqual(o.blake, miseWants(t + WEEK));
+    assert.ok(o.reviewIn >= 1 && o.reviewIn <= 4);
+    const later = cashRate(t + o.reviewIn * WEEK);
+    assert.equal(o.rateMove, later > cashRate(t) ? 'up' : later < cashRate(t) ? 'down' : 'hold');
+  }
 });
 console.log(`\n${passed} tests passed`);

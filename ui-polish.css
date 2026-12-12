@@ -179,3 +179,8 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .farmstage img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; display: block; }
 .farmstage figcaption { position: absolute; left: 8px; bottom: 8px; padding: 4px 10px; border-radius: 999px; font-size: 13px; color: #fdf3df; background: rgba(27,19,12,.72); }
 @media (min-width: 900px) { .farmstage { aspect-ratio: 21 / 9; } }
+
+/* The Gazette's week-ahead outlook: a boxed column under the week's news. */
+.gz-ahead { margin-top: 8px; padding: 6px 9px; border: 1px dashed #2a2418; border-radius: 3px; background: rgba(255, 250, 235, 0.55); }
+.gz-ahead > b { display: block; font-size: 14px; letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 2px; }
+.gz-ahead p { font-size: 13.5px; }
