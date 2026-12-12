@@ -7,7 +7,7 @@ const BLEND_H = 1.5; // and takes 1.5 hours to drift into the next one
 export const WEATHER = {
   clear: {
     name: 'Clear', icon: '☀️', chance: 0.32,
-    cover: 0.08, cloudDark: 0, haze: 0.15, dust: 0, wind: 0.7, sunDim: 0,
+    cover: 0.15, cloudDark: 0, haze: 0.15, dust: 0, wind: 0.7, sunDim: 0,
     quip: 'Not a cloud for a thousand kilometres. Slip, slop, slap.',
   },
   fair: {

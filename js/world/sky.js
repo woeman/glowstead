@@ -36,10 +36,14 @@ export function createSky(scene, renderer, T) {
       .replace('gl_FragColor = vec4( retColor, 1.0 );', 'retColor = mix( vec3( dot( retColor, vec3( 0.3, 0.59, 0.11 ) ) ), retColor, sat ) * gain;\n' +
         // By day, lean on a painted gradient: pale at the horizon, deep blue overhead, a glow round the sun.
         'float yy = direction.y;\n' +
-        'vec3 grad = mix( vec3( 0.74, 0.66, 0.56 ), vec3( 0.2, 0.4, 0.78 ), smoothstep( -0.01, 0.13, yy ) );\n' +
-        'grad = mix( grad, vec3( 0.05, 0.15, 0.46 ), smoothstep( 0.13, 0.7, yy ) );\n' +
+        // A warm apricot band on the ranges, a clear turquoise above it, then deep ultramarine overhead.
+        'vec3 grad = mix( vec3( 0.86, 0.62, 0.42 ), vec3( 0.42, 0.68, 0.84 ), smoothstep( -0.02, 0.09, yy ) );\n' +
+        'grad = mix( grad, vec3( 0.12, 0.36, 0.78 ), smoothstep( 0.07, 0.3, yy ) );\n' +
+        'grad = mix( grad, vec3( 0.02, 0.08, 0.36 ), smoothstep( 0.3, 0.85, yy ) );\n' +
         'float sd = max( dot( direction, vSunDirection ), 0.0 );\n' +
-        'grad += vec3( 1.0, 0.88, 0.7 ) * ( pow( sd, 6.0 ) * 0.5 + pow( sd, 60.0 ) * 1.5 );\n' +
+        // Warmer air on the sun's side of the horizon, and a soft glow round the sun itself.
+        'grad += vec3( 0.35, 0.16, 0.02 ) * pow( sd, 3.0 ) * ( 1.0 - smoothstep( 0.0, 0.35, yy ) );\n' +
+        'grad += vec3( 1.0, 0.86, 0.66 ) * ( pow( sd, 8.0 ) * 0.45 + pow( sd, 80.0 ) * 1.6 );\n' +
         'retColor = mix( retColor, grad, blue );\n' +
         'gl_FragColor = vec4( max( retColor, 0.0 ), 1.0 );');
   };
@@ -178,7 +182,7 @@ export function createSky(scene, renderer, T) {
         // Bright edges where the sun shines through thin cloud.
         float facing = pow(max(dot(vDir, normalize(sunDir)), 0.0), 6.0);
         c += rimCol * facing * (1.0 - d) * 1.8;
-        float a = d * 0.96 + cir * 0.35 * (1.0 - cover);
+        float a = d * 0.96 + cir * 0.55 * (1.0 - cover);
         c = mix(c, litCol, cir * 0.4 * (1.0 - d));
         // Fade out low on the horizon, where the haze takes over.
         a *= smoothstep(0.0, 0.12, vDir.y);
@@ -243,7 +247,7 @@ export function createSky(scene, renderer, T) {
     u.turbidity.value = 2.2 + (1 - Math.min(1, Math.max(0, dir.y * 3))) * 6 + w.haze * 9;
     u.mieCoefficient.value = 0.0025 + w.haze * 0.014;
     u.gain.value = 1 - sunH * 0.3 * (1 - w.haze * 0.5);
-    u.blue.value = Math.min(1, sunH * 1.2) * 0.85 * (1 - w.haze * 0.75) * (1 - w.cloudDark * 0.5);
+    u.blue.value = Math.min(1, sunH * 1.4) * 0.94 * (1 - w.haze * 0.75) * (1 - w.cloudDark * 0.5);
     u.sat.value = 1 + sunH * 0.5 * (1 - w.haze) + (1 - sunH) * 0.15;
     nightMat.uniforms.amount.value = Math.min(1, n * 1.05);
     const clearSky = 1 - w.cover * 0.85 - w.dust * 0.9;

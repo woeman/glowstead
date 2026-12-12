@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { CROPS } from '../crops.js';
 import { isRipe } from '../state.js';
 import { rng, contactShadow, bakeGroup } from './util.js';
-import { heightAt } from './ground.js';
+import { heightAt, fieldSpot } from './ground.js';
 import { PHONE } from './quality.js';
 import { imgSrc } from '../paper-util.js';
 
@@ -24,7 +24,8 @@ function photo(file, { colour = true, repeat = null, small = true } = {}) {
 
 export const BED_W = 2.1;
 export const BED_D = 1.5;
-const BED_H = 0.3;
+// The beds are dug straight into the ground now: just a low mound of soil, no timber boxes.
+const BED_H = 0.1;
 const SOIL_Y = BED_H - 0.04;
 
 // ---- Leaves: a curved blade with a midrib, cupped a little ----
@@ -69,15 +70,10 @@ function gourdGeometry() {
   return g;
 }
 
-export function createBeds(scene, T, positions) {
+export function createBeds(scene, T, positions, field = null) {
   const R = rng(321);
   const hitMat = new THREE.MeshBasicMaterial({ visible: false });
 
-  // Each plank gets a slightly different shade of weathered timber.
-  const woodMats = ['#d8c8b0', '#c4b298', '#b8a890', '#e0d2bc'].map((c) => new THREE.MeshStandardMaterial({
-    map: T.oldWood.map, bumpMap: T.oldWood.bump, bumpScale: 2.5, color: c, roughness: 0.92,
-  }));
-  const postMat = new THREE.MeshStandardMaterial({ map: T.oldWood.map, bumpMap: T.oldWood.bump, bumpScale: 2, color: '#8a7460', roughness: 0.95 });
   const selectMat = new THREE.MeshBasicMaterial({ color: '#fff0c8', transparent: true, opacity: 0, depthWrite: false });
 
   // The mounded soil surface, shared by every bed.
@@ -98,6 +94,14 @@ export function createBeds(scene, T, positions) {
   }
 
   const soilMats = [];
+  const dugMat = new THREE.MeshStandardMaterial({ map: T.soil.map, bumpMap: T.soil.bump, bumpScale: 2, roughness: 1, color: '#9a8478' });
+  const dugGeo = new THREE.PlaneGeometry(BED_W + 0.34, BED_D + 0.34, 12, 8);
+  dugGeo.rotateX(-Math.PI / 2);
+  {
+    const p = dugGeo.attributes.position;
+    for (let i = 0; i < p.count; i++) p.setY(i, (Math.sin(p.getX(i) * 17.3 + p.getZ(i) * 5.1) * Math.cos(p.getZ(i) * 13.7)) * 0.01);
+    dugGeo.computeVertexNormals();
+  }
   const beds = positions.map((b, i) => {
     const g = new THREE.Group();
     g.position.set(b.x, 0, b.z);
@@ -105,32 +109,11 @@ export function createBeds(scene, T, positions) {
     scene.add(g);
     contactShadow(scene, b.x, b.z, BED_W * 0.75, BED_D * 0.8, 0.6);
 
-    // Two courses of planks on each side, each a little out of true.
-    const pl = 0.05;
-    for (let course = 0; course < 2; course++) {
-      const y = 0.075 + course * 0.15;
-      const sides = [
-        [BED_W + 0.04, 0.14, pl, 0, y, BED_D / 2],
-        [BED_W + 0.04, 0.14, pl, 0, y, -BED_D / 2],
-        [pl, 0.14, BED_D - pl, BED_W / 2, y, 0],
-        [pl, 0.14, BED_D - pl, -BED_W / 2, y, 0],
-      ];
-      for (const [w, h, d, x, yy, z] of sides) {
-        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h - 0.008, d), woodMats[Math.floor(R() * woodMats.length)]);
-        m.position.set(x + (R() - 0.5) * 0.01, yy + (R() - 0.5) * 0.008, z);
-        m.rotation.set((R() - 0.5) * 0.02, (R() - 0.5) * 0.015, (R() - 0.5) * 0.015);
-        m.castShadow = true;
-        m.receiveShadow = true;
-        g.add(m);
-      }
-    }
-    // Corner posts, poking up a little above the planks.
-    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(0.075, BED_H + 0.08 + R() * 0.04, 0.075), postMat);
-      m.position.set(sx * (BED_W / 2 - 0.05), (BED_H + 0.08) / 2, sz * (BED_D / 2 - 0.05));
-      m.castShadow = true;
-      g.add(m);
-    }
+    // A border of freshly turned earth where the bed was dug, a shade darker than the mound.
+    const dug = new THREE.Mesh(dugGeo, dugMat);
+    dug.position.y = 0.012;
+    dug.receiveShadow = true;
+    g.add(dug);
 
     const soilMat = new THREE.MeshStandardMaterial({ map: T.soil.map, bumpMap: T.soil.bump, bumpScale: 3, roughness: 1, color: '#ffffff' });
     soilMats.push(soilMat);
@@ -170,6 +153,46 @@ export function createBeds(scene, T, positions) {
 
     return { g, plants, soilMat, hit, sel, glow, key: '', sway: [] };
   });
+
+  // ---- The open ground: a square of tilled rows for each paddock tile you own ----
+  const FIELD_N = 36;
+  const fieldSoilGeo = (() => {
+    const S = field ? field.size : 1;
+    const g = new THREE.PlaneGeometry(S, S, 16, 16);
+    g.rotateX(-Math.PI / 2);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i) / (S / 2);
+      const z = p.getZ(i) / (S / 2);
+      const edge = Math.min(1, (1 - Math.abs(x)) * 5) * Math.min(1, (1 - Math.abs(z)) * 5);
+      // Two furrowed rows running across the tile.
+      const rows = 0.035 * Math.cos(z * Math.PI) ** 2;
+      const lumps = Math.sin(x * 21.7 + z * 6.3) * Math.cos(z * 17.9 - x * 2.7) * 0.007;
+      p.setY(i, (0.015 + rows + lumps) * edge);
+    }
+    g.computeVertexNormals();
+    return g;
+  })();
+  const tiles = [];
+  if (field) {
+    for (let i = 0; i < FIELD_N; i++) {
+      const { x, z } = fieldSpot(i, field);
+      const g = new THREE.Group();
+      g.position.set(x, heightAt(x, z), z);
+      g.rotation.y = (R() - 0.5) * 0.05;
+      g.visible = false;
+      scene.add(g);
+      const soilMat = new THREE.MeshStandardMaterial({ map: T.soil.map, bumpMap: T.soil.bump, bumpScale: 3, roughness: 1, color: '#ffffff' });
+      soilMats.push(soilMat);
+      const soil = new THREE.Mesh(fieldSoilGeo, soilMat);
+      soil.receiveShadow = true;
+      g.add(soil);
+      const plants = new THREE.Group();
+      plants.position.y = 0.03;
+      g.add(plants);
+      tiles.push({ g, plants, soilMat, key: '', sway: [] });
+    }
+  }
 
   // ---- Crops ----
   const leafGeo = leafGeometry();
@@ -400,7 +423,7 @@ export function createBeds(scene, T, positions) {
   }
 
   let M_LANTERN_GLOW = false;
-  // Blue glowing mushrooms in the shade along the beds' timber edges, and fallen gum leaves with
+  // Blue glowing mushrooms in the shade along the edges of the beds, and fallen gum leaves with
   // lime veins on the paddock: one draw call each, glowing softly at night.
   function scatterGround(mu, muG, gl, glG) {
     const r = rng(808);
@@ -517,6 +540,29 @@ export function createBeds(scene, T, positions) {
         bg.sway.push(pl);
       });
     });
+    // The open ground: owned tiles show as tilled earth, planted ones with four plants in two rows.
+    if (!tiles.length || !Array.isArray(state.fields)) return;
+    tiles.forEach((tg, i) => {
+      const p = state.fields[i];
+      tg.g.visible = !!(p && p.owned);
+      const f = p && p.owned && p.crop && CROPS[p.crop] ? Math.min(1, p.growth / CROPS[p.crop].growH) : 0;
+      const key = p && p.owned && p.crop && CROPS[p.crop] ? `${p.crop}:${Math.floor(f * 6)}` : '';
+      if (key === tg.key) return;
+      tg.key = key;
+      freePlants(tg.plants);
+      tg.plants.clear();
+      tg.sway = [];
+      if (!key) return;
+      const S = field.size;
+      [[-0.24, -0.25], [0.24, -0.25], [-0.24, 0.25], [0.24, 0.25]].forEach(([sx, sz], k) => {
+        const pl = buildPlant(p.crop, f, 500 + i * 17 + k * 5);
+        pl.position.set(sx * S + Math.sin(i + k) * 0.03, 0, sz * S + Math.cos(i * 3 + k) * 0.03);
+        pl.rotation.y = (i * 5 + k * 11) % 6;
+        pl.scale.setScalar(0.72);
+        tg.plants.add(pl);
+        tg.sway.push(pl);
+      });
+    });
   }
 
   function update(t, { state, now, night, dormant, selected, wind }) {
@@ -538,6 +584,17 @@ export function createBeds(scene, T, positions) {
       bg.glow.material.color.set(c.glow);
       bg.glow.material.opacity = (dormant ? 0.25 : 1) * f * (ripe ? 0.6 : 0.3) * (0.03 + 0.35 * night) * (0.9 + 0.1 * Math.sin(t * 2 + i));
     });
+    if (Array.isArray(state.fields)) tiles.forEach((tg, i) => {
+      const p = state.fields[i];
+      if (!tg.g.visible || !p) return;
+      const wet = p.crop && p.wetUntil > now;
+      tg.soilMat.color.set(wet ? '#7a7680' : '#ffffff');
+      tg.soilMat.roughness = wet ? 0.5 : 1;
+      tg.sway.forEach((pl, k) => {
+        pl.rotation.z = Math.sin(t * 1.3 + i * 1.7 + k) * 0.04 * wind;
+        pl.rotation.x = Math.sin(t * 1.1 + i + k) * 0.02 * wind;
+      });
+    });
     for (const [id, M] of Object.entries(cropMats)) {
       // The gourd glows from inside, so it needs less to look lit.
       const sh = shapeOf(id);
@@ -551,5 +608,5 @@ export function createBeds(scene, T, positions) {
     selectMat.opacity = 0.6 + 0.35 * Math.sin(t * 4);
   }
 
-  return { hits: beds.map((b) => b.hit), update };
+  return { hits: beds.map((b) => b.hit), update, fieldOwned: (state) => tiles.map((_, i) => !!(state.fields && state.fields[i] && state.fields[i].owned)) };
 }

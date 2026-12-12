@@ -36,7 +36,10 @@ const LAYOUT = {
   house: { x: 12.5, z: -10.5, ry: -0.42 },
   tank: { x: 5.6, z: -6.8 },
   mill: { x: 4.5, z: -12.5 },
-  pole: { x: 17, z: 3 },
+  pole: { x: 18.2, z: 4.4 },
+  // Open ground east of the garden beds: one square of tilled earth for each paddock tile you own,
+  // planted straight into the ground in rows. Tiles you don't own yet stay grass, with pegs round the edge.
+  field: { x0: 10.4, z0: -2.6, cols: 6, step: 1.25, size: 1.05 },
   // The billboards stand out along the road past the roadhouse, where billboards belong,
   // and the yard runs straight from the paddock to the roadhouse's back step.
   billboard: { x: -19.5, z: -27, ry: 0.5 },
@@ -47,7 +50,7 @@ const LAYOUT = {
   shed: { x: -14, z: -4 },
   ruins: [{ x: -32, z: -36, ry: 0.3 }, { x: 26, z: -28, ry: -0.5 }],
   tyres: [[7.4, 1.4, true, true], [8.1, 2.1, true, false], [8.3, 1.1, false, false], [-5.0, -1.3, true, true], [4.0, -4.0, true, true], [-1.2, 3.4, true, true]],
-  drums: [[8.9, -1.4, 0], [9.5, -1.0, 1], [4.4, -5.6, 2], [-5.3, -0.4, 3], [6.6, -7.6, 0]],
+  drums: [[8.9, -1.4, 0], [9.1, -0.5, 1], [4.4, -5.6, 2], [-5.3, -0.4, 3], [6.6, -7.6, 0]],
   crates: [[7.8, -2.6, 0.3], [-4.7, -2.2, 0.8]],
   clothesline: { x: 1.8, z: -5.6, ry: 0.1 },
   farmer: { x: 6.0, z: 0.9, ry: -Math.PI / 2 - 0.35 },
@@ -169,7 +172,7 @@ export function createScene(canvas) {
   let lastWeather = weatherAt(Date.now());
   const ground = createGround(scene, T, LAYOUT);
   const mabel = createMabel(scene, T, LAYOUT.mabel);
-  const beds = createBeds(scene, T, LAYOUT.beds);
+  const beds = createBeds(scene, T, LAYOUT.beds, LAYOUT.field);
   const before = new Set(scene.children);
   const buildings = createBuildings(scene, T, LAYOUT);
   scene.children.filter((c) => c.isGroup && !before.has(c)).forEach(bakeGroup);
@@ -444,9 +447,13 @@ export function createScene(canvas) {
     { name: 'PADDOCK', home: true },
     { name: 'GARDEN BEDS', t: [2.0, 0.35, 0.1], p: [3.4, 4.6, 6.4], pull: 1.35 },
     { name: 'MABEL', t: [-3.3, 1.5, 0.3], p: [0.4, 2.9, 4.6], pull: 1.3 },
-    { name: 'BACK YARD', t: [-0.6, 0.6, -15.5], p: [4.6, 4.2, -5.4], pull: 1.15 },
-    { name: 'ROADHOUSE', t: [-1.6, 2.0, -24.0], p: [6.8, 3.4, -14.2], pull: 1.15 },
-    { name: 'HOMESTEAD', t: [12.5, 2.4, -10.5], p: [5.2, 3.6, -1.2], pull: 1.2 },
+    // From the west side of the yard, so the rainwater tank stays out of the way.
+    { name: 'BACK YARD', t: [-0.6, 0.6, -15.5], p: [-5.2, 4.4, -6.0], pull: 1.15 },
+    // Eye height, well back, so the buildings sit in the frame rather than their roofs filling it.
+    { name: 'ROADHOUSE', t: [-1.6, 1.5, -26.0], p: [7.6, 2.6, -13.4], pull: 1.1 },
+    { name: 'HOMESTEAD', t: [12.5, 1.5, -10.5], p: [4.2, 2.0, 1.4], pull: 1.1 },
+    // Side on, from the east: the open ground in front, the garden beds behind.
+    { name: 'SIDE PADDOCK', t: [6.0, 0.3, 0.4], p: [20.5, 5.2, 1.2], pull: 1.2 },
   ];
   let camMode = 'fixed';
   controls.enabled = false;
@@ -564,6 +571,7 @@ export function createScene(canvas) {
     const wake = info.wakeAt ? Math.max(0, 1 - (t - info.wakeAt) / 2.5) : 0;
     mabel.update(t, { dormant, fuelFrac, night, wake });
     beds.update(t, { state, now: info.now, night, dormant, selected: info.selected, wind });
+    ground.setFieldOwned(beds.fieldOwned(state));
     buildings.update(t, { night, wind });
     people.update(t, { night });
     junk.update(t, { night, wind, dormant, cam: camera.position });

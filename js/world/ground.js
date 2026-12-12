@@ -20,6 +20,8 @@ export function isClear(x, z, layout) {
   const lz = dx * s + dz * c;
   if (lx > -6.9 && lx < 6.9 && lz > -6.6 && lz < 8.2) return false;
   if (Math.hypot(x - tank.x, z - tank.z) < 1.6) return false;
+  // The open ground grows its own grass, tile by tile, so keep the scattered grass off it.
+  if (layout.field && inField(x, z, layout.field, 0.2)) return false;
   // The back yard: keep the path and its outdoor rooms clear.
   if (layout.yard) {
     const P = layout.yard.path;
@@ -35,9 +37,21 @@ export function isClear(x, z, layout) {
   return true;
 }
 
+// The open ground's tiles: the centre of tile i, and whether a point is on the block of tiles.
+export function fieldSpot(i, F) {
+  return { x: F.x0 + (i % F.cols) * F.step, z: F.z0 + Math.floor(i / F.cols) * F.step };
+}
+export function inField(x, z, F, pad = 0) {
+  const rows = Math.ceil(36 / F.cols);
+  const h = F.size / 2 + pad;
+  return x > F.x0 - h && x < F.x0 + (F.cols - 1) * F.step + h && z > F.z0 - h && z < F.z0 + (rows - 1) * F.step + h;
+}
+
 // How healed the land is here, 0 (dead) to 1 (lush), with a ragged edge.
+// The green reaches well past the fence now, out over the open ground, so there's room to grow.
+export const HEAL = { x: 4, z: -0.2, rx: 17, rz: 10 };
 export function healedAt(x, z) {
-  const d = Math.hypot((x - 1.5) / 11.5, (z + 0.2) / 7);
+  const d = Math.hypot((x - HEAL.x) / HEAL.rx, (z - HEAL.z) / HEAL.rz);
   return 1 - Math.min(1, Math.max(0, (d - 0.72 - fbm(x * 0.25, z * 0.25) * 0.18) / 0.32));
 }
 
@@ -54,7 +68,7 @@ export function duneAt(x, z) {
 }
 
 export function heightAt(x, z) {
-  const d = Math.hypot((x - 1) / 15, z / 8);
+  const d = Math.hypot((x - 2) / 18, z / 9);
   const flat = Math.min(1, Math.max(0, (d - 0.9) / 1.5));
   let y = fbm(x * 0.045, z * 0.045, 4) * 1.6 * flat + fbm(x * 0.4, z * 0.4, 2) * 0.05;
   const creek = Math.abs(z - 10 - Math.sin(x * 0.12) * 2.5);
@@ -312,16 +326,16 @@ export function createGround(scene, T, layout) {
     clumpGeometry(R, 8, 0.16, 0.32, '#3a5a20', '#a4b458', 0.07, 0.016),
   ];
   const grassMat = windMaterial({}, windU);
-  const GRASS = Math.round((3300 * SCENERY.grass) / 3) * 3;
+  const GRASS = Math.round((5400 * SCENERY.grass) / 3) * 3;
   grassGeos.forEach((g, gi) => {
     const mesh = new THREE.InstancedMesh(g, grassMat, GRASS / 3);
     let n = 0;
     let guard = 0;
-    while (n < GRASS / 3 && guard++ < 40000) {
+    while (n < GRASS / 3 && guard++ < 60000) {
       const a = R() * Math.PI * 2;
       const rr = Math.sqrt(R());
-      const x = 1.5 + Math.cos(a) * 12.5 * rr;
-      const z = -0.2 + Math.sin(a) * 7.5 * rr;
+      const x = HEAL.x + Math.cos(a) * (HEAL.rx + 1) * rr;
+      const z = HEAL.z + Math.sin(a) * (HEAL.rz + 0.5) * rr;
       const heal = healedAt(x, z);
       if (R() > heal || !isClear(x, z, layout)) continue;
       const sc = (0.7 + R() * 0.7) * SCENERY.grassScale;
@@ -409,7 +423,7 @@ export function createGround(scene, T, layout) {
   }
   const bushMat = new THREE.MeshStandardMaterial({ map: leafTex, alphaTest: 0.45, side: THREE.DoubleSide, color: '#c8d2bc', roughness: 0.9 });
   dress(bushMat, 'saltbush', { png: true, tint: '#f4f6f0' });
-  const BUSH = 64;
+  const BUSH = 90;
   const bushes = new THREE.InstancedMesh(bushGeo, bushMat, BUSH);
   for (let i = 0; i < BUSH; i++) {
     let x;
@@ -418,8 +432,8 @@ export function createGround(scene, T, layout) {
     do {
       const a = R() * Math.PI * 2;
       const d = 0.75 + R() * 0.45;
-      x = 1.5 + Math.cos(a) * 13 * d;
-      z = -0.5 + Math.sin(a) * 8 * d;
+      x = HEAL.x + Math.cos(a) * (HEAL.rx + 0.5) * d;
+      z = -0.5 + Math.sin(a) * (HEAL.rz + 0.5) * d;
       heal = healedAt(x, z);
     } while (!isClear(x, z, layout) || z > 3.5);
     const sc = 0.7 + R() * 0.9;
@@ -434,7 +448,7 @@ export function createGround(scene, T, layout) {
   // Wildflowers: everlasting daisies, a few magenta.
   const flowerGeo = new THREE.IcosahedronGeometry(0.028, 0);
   const flowerMat = new THREE.MeshStandardMaterial({ roughness: 0.7 });
-  const FL = 380;
+  const FL = 560;
   const flowers = new THREE.InstancedMesh(flowerGeo, flowerMat, FL);
   const fcols = ['#f4d860', '#f8f2e4', '#e86aa8', '#d4b4f0', '#f4d860'].map((x) => new THREE.Color(x));
   let fn = 0;
@@ -442,8 +456,8 @@ export function createGround(scene, T, layout) {
   while (fn < FL && guard++ < 20000) {
     const a = R() * Math.PI * 2;
     const rr = Math.sqrt(R());
-    const x = 1.5 + Math.cos(a) * 12 * rr;
-    const z = -0.2 + Math.sin(a) * 7 * rr;
+    const x = HEAL.x + Math.cos(a) * HEAL.rx * rr;
+    const z = HEAL.z + Math.sin(a) * HEAL.rz * rr;
     if (healedAt(x, z) < 0.6 || !isClear(x, z, layout)) continue;
     m4.compose(v.set(x, heightAt(x, z) + 0.14 + R() * 0.14, z), q.identity(), s3.set(1, 0.6, 1));
     flowers.setMatrixAt(fn, m4);
@@ -493,17 +507,17 @@ export function createGround(scene, T, layout) {
     mesh.receiveShadow = true;
     scene.add(mesh);
   };
-  const inPaddock = (lo, hi, rx = 12.5, rz = 7.5) => () => {
+  const inPaddock = (lo, hi, rx = HEAL.rx + 1, rz = HEAL.rz + 0.5) => () => {
     const a = R() * Math.PI * 2;
     const rr = Math.sqrt(R());
-    const x = 1.5 + Math.cos(a) * rx * rr;
+    const x = HEAL.x + Math.cos(a) * rx * rr;
     const z = -0.2 + Math.sin(a) * rz * rr;
     const h = healedAt(x, z);
     return h >= lo && h <= hi && isClear(x, z, layout) ? [x, z] : null;
   };
-  tufts('grass-green', crossGeo(0.34, 0.3), Math.round(520 * SCENERY.grass), inPaddock(0.55, 1), 1, '#e4ecd8');
-  tufts('grass-dry', crossGeo(0.36, 0.32), Math.round(360 * SCENERY.grass), inPaddock(0.05, 0.6, 16, 11), 1.1, '#f0e8d8');
-  tufts('daisies', crossGeo(0.26, 0.26), Math.round(160 * SCENERY.grass), inPaddock(0.6, 1, 12, 7), 1, '#ffffff');
+  tufts('grass-green', crossGeo(0.34, 0.3), Math.round(900 * SCENERY.grass), inPaddock(0.55, 1), 1, '#e4ecd8');
+  tufts('grass-dry', crossGeo(0.36, 0.32), Math.round(480 * SCENERY.grass), inPaddock(0.05, 0.6, 21, 13), 1.1, '#f0e8d8');
+  tufts('daisies', crossGeo(0.26, 0.26), Math.round(240 * SCENERY.grass), inPaddock(0.6, 1, 16, 9.5), 1, '#ffffff');
   tufts('spinifex', crossGeo(0.8, 0.52, 4), 160, () => {
     const a = R() * Math.PI * 2;
     const d = 9 + R() * 40;
@@ -677,10 +691,78 @@ export function createGround(scene, T, layout) {
     scene.add(m);
   }
 
+  // ---- The open ground: thick grass on each tile you haven't taken on yet, pegs round the block ----
+  // A tile you own is tilled earth (drawn with the beds), so its grass is hidden.
+  const F = layout.field;
+  const fieldGrass = [];
+  if (F) {
+    const PER = Math.round(26 * Math.max(0.5, SCENERY.grass));
+    const tiles = 36;
+    grassGeos.forEach((g, gi) => {
+      const mesh = new THREE.InstancedMesh(g, grassMat, tiles * PER);
+      const base = [];
+      for (let t = 0; t < tiles; t++) {
+        const { x: cx, z: cz } = fieldSpot(t, F);
+        for (let k = 0; k < PER; k++) {
+          const x = cx + (R() - 0.5) * F.step * 0.98;
+          const z = cz + (R() - 0.5) * F.step * 0.98;
+          const sc = (0.75 + R() * 0.7) * SCENERY.grassScale;
+          m4.compose(v.set(x, heightAt(x, z), z), q.setFromEuler(e.set(0, R() * 6, 0)), s3.set(sc, sc * (0.9 + R() * 0.4), sc));
+          base.push(m4.clone());
+          mesh.setMatrixAt(t * PER + k, m4);
+          mesh.setColorAt(t * PER + k, c.setHSL(0.23 + (R() - 0.5) * 0.05, 0.28 + R() * 0.15, 0.6 + R() * 0.16));
+        }
+      }
+      mesh.castShadow = false;
+      mesh.receiveShadow = true;
+      mesh.frustumCulled = false;
+      scene.add(mesh);
+      fieldGrass.push({ mesh, base, PER });
+    });
+    // Surveyor's pegs with orange tops round the edge of the block: land that's there to take on.
+    const pegGeo = new THREE.BoxGeometry(0.04, 0.32, 0.04);
+    const pegMat = new THREE.MeshStandardMaterial({ color: '#b08a60', roughness: 0.9 });
+    const tipGeo = new THREE.BoxGeometry(0.05, 0.07, 0.05);
+    const tipMat = new THREE.MeshStandardMaterial({ color: '#f07a1e', roughness: 0.6, emissive: '#5a2000', emissiveIntensity: 0.2 });
+    const rows = Math.ceil(tiles / F.cols);
+    const h = F.step / 2;
+    const xs = [];
+    for (let i = 0; i <= F.cols; i++) xs.push(F.x0 - h + i * F.step);
+    const zs = [];
+    for (let i = 0; i <= rows; i++) zs.push(F.z0 - h + i * F.step);
+    const edge = [];
+    for (const x of xs) { edge.push([x, zs[0]]); edge.push([x, zs[zs.length - 1]]); }
+    for (const z of zs.slice(1, -1)) { edge.push([xs[0], z]); edge.push([xs[xs.length - 1], z]); }
+    for (const [x, z] of edge) {
+      const y = heightAt(x, z);
+      const peg = new THREE.Mesh(pegGeo, pegMat);
+      peg.position.set(x, y + 0.12, z);
+      peg.rotation.set((R() - 0.5) * 0.1, R(), (R() - 0.5) * 0.1);
+      peg.castShadow = true;
+      scene.add(peg);
+      const tip = new THREE.Mesh(tipGeo, tipMat);
+      tip.position.set(x, y + 0.3, z);
+      tip.rotation.copy(peg.rotation);
+      scene.add(tip);
+    }
+  }
+  let ownedKey = '';
+  const hidden = new THREE.Matrix4().makeScale(0, 0, 0);
+
   return {
     update(t, wind = 1) {
       windU.uTime.value = t;
       windU.uWind.value = wind;
+    },
+    // owned: one true or false for each tile of the open ground.
+    setFieldOwned(owned) {
+      const key = owned.map((o) => (o ? 1 : 0)).join('');
+      if (key === ownedKey) return;
+      ownedKey = key;
+      for (const { mesh, base, PER } of fieldGrass) {
+        for (let t = 0; t < 36; t++) for (let k = 0; k < PER; k++) mesh.setMatrixAt(t * PER + k, owned[t] ? hidden : base[t * PER + k]);
+        mesh.instanceMatrix.needsUpdate = true;
+      }
     },
   };
 }
