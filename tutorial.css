@@ -1,0 +1,215 @@
+/* Lessons (js/tutorial-credit.js): a run of picture cards over the farm, phone first.
+   Same warm smoked glass and cream type as the rest of the Golden hour look (ui-polish.css),
+   but opaque behind the card, so no blur sits over the 3D canvas. */
+.ct-wrap {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: calc(env(safe-area-inset-top) + 8px) 8px calc(env(safe-area-inset-bottom) + 8px);
+  background: radial-gradient(ellipse at 50% 30%, rgba(40, 24, 10, 0.82), rgba(8, 5, 3, 0.94));
+  color: var(--cream, #fbf1df);
+  font-family: var(--plate);
+  animation: ct-in 0.25s ease-out;
+}
+@keyframes ct-in { from { opacity: 0; } to { opacity: 1; } }
+.ct-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(460px, 100%);
+  height: min(860px, 100%);
+  border-radius: 22px;
+  overflow: hidden;
+  background: linear-gradient(180deg, #23180f, #160f09 70%);
+  border: 1px solid var(--line, rgba(255, 226, 180, 0.14));
+  box-shadow: inset 0 1px 0 rgba(255, 240, 215, 0.08), 0 18px 44px rgba(0, 0, 0, 0.6);
+}
+.ct-top {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 10px 18px 14px;
+  background: linear-gradient(180deg, rgba(12, 8, 4, 0.7), transparent);
+  pointer-events: none;
+}
+.ct-pips { flex: 1; display: flex; gap: 4px; }
+.ct-pips i { flex: 1; height: 4px; border-radius: 2px; background: rgba(255, 240, 220, 0.22); }
+.ct-pips i.done { background: rgba(255, 210, 122, 0.6); }
+.ct-pips i.on { background: var(--sun, #ffd27a); box-shadow: 0 0 8px rgba(255, 179, 71, 0.7); }
+.ct-x {
+  pointer-events: auto;
+  width: 36px; height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--line-2, rgba(255, 226, 180, 0.24));
+  background: rgba(20, 12, 6, 0.6);
+  color: var(--cream, #fbf1df);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.ct-scrollbox { flex: 1; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.ct-page { padding: 0 18px 18px; font-size: 16px; line-height: 1.5; }
+.ct-page p { margin: 10px 0; }
+.ct-page b { color: var(--sun, #ffd27a); font-weight: 700; }
+.ct-page h2 {
+  margin: 2px 0 6px;
+  font-family: var(--head, Georgia, serif);
+  font-weight: 700;
+  font-size: 27px;
+  line-height: 1.15;
+  color: var(--cream, #fbf1df);
+  outline: none;
+}
+.ct-page h3 { margin: 14px 0 4px; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--sun, #ffd27a); }
+.ct-kicker {
+  display: flex;
+  justify-content: space-between;
+  margin: 14px 0 0 !important;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #ee9327;
+}
+.ct-kicker span { color: var(--cream-dim, #cdb894); letter-spacing: 0.06em; font-weight: 500; }
+
+/* Pictures. Painted ones run to the card's edges and fade into it; Cedent plates sit like clippings. */
+.ct-fig { margin: 0 -18px; position: relative; }
+.ct-fig.paint img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.ct-fig.paint::after {
+  content: '';
+  position: absolute;
+  left: 0; right: 0; bottom: 0; height: 40%;
+  background: linear-gradient(180deg, transparent, #1f150d);
+  pointer-events: none;
+}
+.ct-fig.print { margin: 54px 4px 0; padding: 8px 8px 6px; background: #efe4c9 url(art/tex/paper.jpg) center / cover; border-radius: 3px; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55); transform: rotate(-0.6deg); }
+.ct-fig.print img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 1px; }
+.ct-fig.print figcaption {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 2px 0;
+  font: italic 14px/1.3 'Courier Body', Georgia, serif;
+  color: #3a2c1c;
+}
+.ct-fig.print figcaption span { font-style: normal; font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; color: #7a6548; white-space: nowrap; align-self: end; }
+/* If a picture can't load at all: a warm painted panel instead of a broken image. */
+.ct-fig.empty { min-height: 150px; background: radial-gradient(ellipse at 50% 120%, #ee9327 0%, #a8502e 35%, #3a2414 70%, #1f150d 100%); }
+.ct-fig.empty::before {
+  content: '';
+  position: absolute;
+  left: 50%; bottom: 26%;
+  width: 70px; height: 70px; margin-left: -35px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffd890, #ffb347 60%, transparent 62%);
+  opacity: 0.8;
+}
+.ct-fig.print.empty { min-height: 160px; background: #efe4c9 url(art/tex/paper.jpg) center / cover; }
+.ct-fig.print.empty::before { display: none; }
+
+/* Readouts: the game's amber figures on dark glass. */
+.ct-readout {
+  display: grid;
+  gap: 1px;
+  margin: 12px 0;
+  border-radius: 14px;
+  overflow: hidden;
+  background: rgba(255, 226, 180, 0.1);
+  box-shadow: inset 0 0 0 1px var(--line, rgba(255, 226, 180, 0.14));
+}
+.ct-readout div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px; background: rgba(10, 6, 3, 0.72); }
+.ct-readout dt { color: var(--cream-dim, #cdb894); font-size: 14.5px; }
+.ct-readout dd { margin: 0; text-align: right; font: 15px/1.35 var(--mono); color: var(--amber, #ffb347); text-shadow: 0 0 6px rgba(255, 170, 60, 0.45); }
+.ct-readout .hot dd { color: #ff8a5a; text-shadow: 0 0 6px rgba(255, 110, 60, 0.5); }
+.ct-readout .good dd { color: var(--glow, #b6ff6a); text-shadow: 0 0 6px rgba(160, 255, 90, 0.45); }
+
+.ct-tip {
+  padding: 10px 12px;
+  border-left: 3px solid #ee9327;
+  border-radius: 4px 12px 12px 4px;
+  background: rgba(238, 147, 39, 0.1);
+}
+.ct-page .quip { padding: 8px 12px; border-radius: 12px; font: 14px/1.4 var(--mono); color: var(--amber, #ffb347); background: rgba(12, 8, 5, 0.55); box-shadow: inset 0 0 0 1px var(--line, rgba(255, 226, 180, 0.14)); }
+.ct-page .quip::before { content: '> '; opacity: 0.6; }
+.ct-page .muted { color: var(--cream-dim, #cdb894); font-size: 14px; }
+.ct-steps, .ct-list { margin: 8px 0; padding-left: 22px; }
+.ct-steps li, .ct-list li { margin: 6px 0; }
+
+/* The cash chart */
+.ct-chart { display: block; width: 100%; margin: 10px 0 0; }
+.ct-chart .zero { stroke: rgba(255, 240, 220, 0.4); stroke-width: 1; stroke-dasharray: 3 3; }
+.ct-chart .pos { fill: #ee9327; }
+.ct-chart .neg { fill: #d8452a; }
+.ct-chart .crop { fill: var(--glow, #b6ff6a); filter: drop-shadow(0 0 3px rgba(182, 255, 106, 0.8)); }
+.ct-chart text { font: 11px var(--mono); fill: var(--cream-dim, #cdb894); text-anchor: middle; }
+.ct-chart text.neg { fill: #ff8a5a; }
+.ct-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 4px 0 0 !important; font-size: 13px; color: var(--cream-dim, #cdb894); }
+.ct-legend .sw { display: inline-block; width: 10px; height: 10px; margin-right: -6px; border-radius: 2px; vertical-align: -1px; }
+.ct-legend .sw.pos { background: #ee9327; }
+.ct-legend .sw.neg { background: #d8452a; }
+.ct-legend .sw.crop { border-radius: 50%; background: var(--glow, #b6ff6a); }
+
+/* Tables */
+.ct-scroll { overflow-x: auto; margin: 10px -4px; }
+.ct-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.ct-table th, .ct-table td { padding: 7px 6px; text-align: left; vertical-align: top; border-bottom: 1px solid rgba(255, 226, 180, 0.12); }
+.ct-table tr:first-child th { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--cream-dim, #cdb894); font-weight: 700; }
+.ct-table td { font-family: var(--mono); color: var(--amber, #ffb347); white-space: nowrap; }
+.ct-table th { font-weight: 700; }
+.ct-table tr.best th, .ct-table tr.best td b { color: var(--glow, #b6ff6a); }
+.ct-table td b { color: inherit; }
+.ct-table.cmp td:last-child { font-family: var(--plate); color: var(--cream-dim, #cdb894); white-space: normal; }
+
+.ct-more { margin: 10px 0; padding: 8px 12px; border-radius: 12px; background: rgba(255, 240, 220, 0.05); box-shadow: inset 0 0 0 1px var(--line, rgba(255, 226, 180, 0.14)); font-size: 14.5px; }
+.ct-more summary { cursor: pointer; color: var(--sun, #ffd27a); font-weight: 700; }
+
+/* Choices and quiz buttons */
+.ct-choices, .ct-opts { display: grid; gap: 8px; margin: 12px 0; }
+.ct-choice, .ct-opt {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line-2, rgba(255, 226, 180, 0.24));
+  background: rgba(255, 240, 220, 0.06);
+  color: var(--cream, #fbf1df);
+  font: 500 16px/1.3 var(--plate);
+  text-align: left;
+  cursor: pointer;
+}
+.ct-choice b { color: var(--cream, #fbf1df); font-size: 17px; }
+.ct-choice span { color: var(--cream-dim, #cdb894); font-size: 14px; }
+.ct-choice[aria-pressed='true'] { border-color: #ee9327; background: rgba(238, 147, 39, 0.18); box-shadow: 0 0 0 1px #ee9327 inset; }
+.ct-opt.right { border-color: var(--glow, #b6ff6a); background: rgba(150, 230, 80, 0.16); }
+.ct-opt.wrong { border-color: #d8452a; background: rgba(216, 69, 42, 0.16); }
+.ct-opt:disabled { cursor: default; opacity: 1; }
+.ct-q { font-size: 17px; }
+.ct-verdict, .ct-explain { margin-top: 6px; padding: 4px 12px 8px; border-radius: 14px; background: rgba(10, 6, 3, 0.6); box-shadow: inset 0 0 0 1px var(--line, rgba(255, 226, 180, 0.14)); }
+.ct-earned { color: var(--glow, #b6ff6a) !important; font-weight: 700; }
+.ct-margin { display: block; margin: 14px 0 4px; text-align: center; text-decoration: none; }
+
+.ct-nav {
+  display: flex;
+  gap: 10px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--line, rgba(255, 226, 180, 0.14));
+  background: rgba(14, 9, 5, 0.9);
+}
+.ct-nav .btn { flex: 1; min-height: 46px; font-size: 16px; }
+.ct-nav .ct-back { flex: 0 0 34%; }
+
+@media (min-width: 700px) {
+  .ct-wrap { padding: 24px; }
+  .ct-card { height: min(900px, 100%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ct-wrap { animation: none; }
+}
