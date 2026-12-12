@@ -2,7 +2,7 @@
 import { WEATHER, spellKind, weatherAt } from '../js/weather.js';
 import { CROPS } from '../js/crops.js';
 import assert from 'node:assert/strict';
-import { HEADLINES, fits } from '../js/gazette-lines.js';
+import { fits, CROP_LINES, PEST_LINES, BUDGET_LINES, RATE_LINES } from '../js/gazette-lines.js';
 import {
   newState, simulate, plant, water, harvest, refuel, isRipe, isDormant,
   hoursLeft, parseSave, serialise, HOUR, DAY, FUEL_MAX_H,
@@ -11,7 +11,7 @@ import {
 } from '../js/state.js';
 import {
   sell, quote, demand, marketPrice, sellAllAtStall, buySeeds, inShop, cook, buyAnimal, offers, acceptContract, deliver,
-  insure, buyTractor, repay, hire, enterFair, rivals, supplyMise, miseWants, netWorth, totalXP, profile, good, glut, plantedShare, tipFor, gazette, outlook, budgetFor, books, balance, cashDays, addRule, runRules, checkRule, ruleCode, challengeFor, tryChallenge, runQuery, challengeDone,
+  insure, buyTractor, repay, hire, enterFair, rivals, supplyMise, miseWants, netWorth, totalXP, profile, good, glut, plantedShare, tipFor, gazette, outlook, budgetFor, BUDGETS, books, balance, cashDays, addRule, runRules, checkRule, ruleCode, challengeFor, tryChallenge, runQuery, challengeDone,
 } from '../js/economy.js';
 
 let passed = 0;
@@ -600,10 +600,15 @@ test('week-ahead headlines only ever agree with the outlook', () => {
   for (let k = 0; k < 120; k++) {
     const t = T0 + k * 2.5 * DAY;
     const o = outlook(t);
-    assert.ok(o.headlines.length <= 2);
-    for (const text of o.headlines) assert.ok(fits(HEADLINES.find((h) => h.text === text), o), text);
+    assert.ok(o.headlines.length >= 2 && o.headlines.length <= 3);
+    for (const text of o.headlines) assert.ok(fits(text, o), text);
     if (o.headlines.length) shown++;
   }
-  assert.ok(shown > 100);
+  assert.equal(shown, 120);
+  // Every crop, pest, budget and rate move the game can produce has lines to pick from.
+  for (const id of ['saltbush', 'sparkbeet', 'rattlebean', 'wheat', 'duskspud', 'lantern']) assert.ok(CROP_LINES[`${id}:wanted`].length >= 3);
+  for (const f of ['root', 'tuber', 'gourd', 'herb', 'grain', 'legume']) assert.ok(PEST_LINES[f].length >= 3);
+  for (const b of BUDGETS) assert.ok(BUDGET_LINES[b.head].length >= 3, b.head);
+  for (const m of ['up', 'down', 'hold', 'review']) assert.ok(RATE_LINES[m].length >= 3);
 });
 console.log(`\n${passed} tests passed`);
