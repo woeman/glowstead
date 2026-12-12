@@ -220,7 +220,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 /* The finished-farm switch (preview while Glowstead isn't launched). */
 .showcase-btn {
   position: fixed;
-  top: calc(env(safe-area-inset-top) + 62px);
+  top: calc(env(safe-area-inset-top) + 112px); /* under the camera bar, not over it */
   left: 50%;
   transform: translateX(-50%);
   z-index: 5;

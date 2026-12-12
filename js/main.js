@@ -225,12 +225,12 @@ function frame(ms) {
   requestAnimationFrame(frame);
 }
 
-// The finished farm (Will, Dec 12): until Glowstead launches, the farm opens with every tile
-// planted and ripe, so the end goal is on show. It's only a picture: the save underneath is
-// untouched, and the switch (top of the screen, and in the shed) goes back to your own farm.
-// The choice is kept on this device.
+// The finished farm (Will, Dec 12): a picture of every tile planted and ripe, so the end goal is
+// on show. It's only a picture: the save underneath is untouched. Since the app review (Will, Dec 12)
+// the farm opens on your own farm, and the switch (under the camera bar, and in the shed) shows the
+// finished farm. The choice is kept on this device.
 const SHOWCASE_KEY = 'glowstead-showcase';
-let showcase = (() => { try { return store.getItem(SHOWCASE_KEY) !== 'off'; } catch (e) { return true; } })();
+let showcase = (() => { try { return store.getItem(SHOWCASE_KEY) === 'on'; } catch (e) { return false; } })();
 function setShowcase(on) {
   showcase = on;
   try { store.setItem(SHOWCASE_KEY, on ? 'on' : 'off'); } catch (e) { /* ignore */ }
