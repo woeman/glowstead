@@ -12,6 +12,8 @@ import { renderShout } from './paper-shout.js';
 import { renderHours } from './paper-hours.js';
 import { renderPost } from './paper-post.js';
 import { GREEN_PATCH } from './gazette-greening.js';
+// Drop-ins (AI-GUIDE.md): Grok's green-patch stories in dropins/text/green-patch/ join the Gazette's list.
+if ((typeof window !== 'undefined' && window.DROPINS)) window.DROPINS.json('green-patch').then((a) => a.forEach((x) => { if (x && x.head && x.body && !GREEN_PATCH.some((g) => g.head === x.head)) GREEN_PATCH.push({ kind: x.kind || 'greening', head: String(x.head), body: String(x.body) }); }));
 export { wirePost } from './paper-post.js';
 
 // ---------------- Pools ----------------
