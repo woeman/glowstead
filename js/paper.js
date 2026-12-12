@@ -237,7 +237,7 @@ function edition(dayIndex, { latest, weather, farm }) {
   const otd = ONTHISDAY[Math.floor(R() * ONTHISDAY.length)];
   const moon = moonPhase(date);
   const fuelLine = latest && farm && typeof farm.fuelH === 'number'
-    ? (farm.fuelH <= 0 ? 'Mabel: resting, tank empty' : `Mabel: ${Math.max(1, Math.round(farm.fuelH / 24))} day${Math.round(farm.fuelH / 24) === 1 ? '' : 's'} of fuel`)
+    ? 'Mabel: humming'
     : 'Mabel: humming';
   const wxText = latest && weather ? WX[weather] || WX.clear : WX[['clear', 'fair', 'clear', 'overcast', 'haze'][Math.floor(R() * 5)]];
 

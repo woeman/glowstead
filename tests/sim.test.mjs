@@ -27,9 +27,9 @@ const T0 = Date.UTC(2026, 11, 1, 0, 0, 0);
 // Most tests check exact growth, so they turn dust storms off.
 function calm(t) { const s = newState(t); s.hazards = false; return s; }
 
-test('a fresh farm has three days of fuel and six empty plots', () => {
+test('a fresh farm has a full tank and six empty plots', () => {
   const s = calm(T0);
-  assert.equal(s.fuel, START_FUEL_H);
+  assert.equal(s.fuel, FUEL_MAX_H);
   assert.equal(s.plots.length, 6);
   assert.ok(s.plots.every((p) => !p.crop));
 });
@@ -73,28 +73,14 @@ test('hoursLeft accounts for watering', () => {
   assert.equal(hoursLeft(s.plots[0], T0), 4);
 });
 
-test('fuel burns one hour per hour and the farm goes dormant at zero', () => {
+test('Mabel runs on her own: a month away, the farm never stops and the tank stays full', () => {
   const s = calm(T0);
-  s.fuel = FUEL_MAX_H;
-  simulate(s, T0 + 2 * DAY);
-  assert.equal(s.fuel, FUEL_MAX_H - 48);
-  const r = simulate(s, T0 + 10 * DAY);
-  assert.equal(s.fuel, 0);
-  assert.ok(isDormant(s));
-  assert.equal(r.ranDryAt, T0 + 8 * DAY);
-});
-
-test('growth pauses while dormant and resumes after refuelling', () => {
-  const s = calm(T0);
-  s.fuel = 10;
   plant(s, T0, 0, 'lantern'); // 144 h
-  simulate(s, T0 + 21 * DAY); // three weeks away
-  assert.equal(s.plots[0].growth, 10, 'only grew while fuel lasted');
-  assert.ok(s.plots[0].crop, 'nothing died');
-  refuel(s, T0 + 21 * DAY);
+  const r = simulate(s, T0 + 30 * DAY);
+  assert.equal(s.fuel, FUEL_MAX_H);
   assert.ok(!isDormant(s));
-  simulate(s, T0 + 21 * DAY + 10 * HOUR);
-  assert.equal(s.plots[0].growth, 20);
+  assert.equal(r.ranDryAt, null);
+  assert.ok(isRipe(s.plots[0]), 'it grew the whole time');
 });
 
 test('ripe crops wait on the plant forever', () => {
@@ -176,39 +162,20 @@ test('weather: a sensible mix, storms never back to back, blends smoothly', () =
   assert.equal(weatherAt(T0, 'storm').dust, 1);
 });
 
-test('a right answer adds four hours of fuel and 10 XP; a wrong one still counts a little', () => {
+test('a right answer earns a $2 study grant and 10 XP; a wrong one still counts a little', () => {
   const s = calm(T0);
-  s.fuel = 10;
+  const cash = s.cash;
   const r = answer(s, T0, 'e3', true);
   assert.equal(r.xp, XP_RIGHT);
-  assert.equal(s.fuel, 10 + FUEL_RIGHT_H);
+  assert.equal(r.cash, 2);
   answer(s, T0, 'e3', false);
-  assert.equal(s.fuel, 10 + FUEL_RIGHT_H + FUEL_TRY_H);
+  assert.equal(s.cash, cash + 2.5);
+  assert.equal(s.study.grant, 2.5);
+  assert.equal(s.fuel, FUEL_MAX_H, 'study does not fuel Mabel');
   assert.equal(s.study.xp, XP_RIGHT + XP_TRY);
   assert.deepEqual(s.study.topics.e3, { right: 1, tries: 2 });
   assert.equal(s.study.days[dayKey(T0)].tries, 2);
-});
-
-test('study tops the tank up to full and no further', () => {
-  const s = calm(T0);
-  s.fuel = FUEL_MAX_H - 1;
-  const r = answer(s, T0, 'f1', true);
-  assert.equal(s.fuel, FUEL_MAX_H);
-  assert.equal(r.fuelH, 1);
-});
-
-test('studying wakes a dormant farm, and growth carries on', () => {
-  const s = calm(T0);
-  s.fuel = 2;
-  plant(s, T0, 0, 'lantern');
-  simulate(s, T0 + 5 * DAY);
-  assert.ok(isDormant(s));
-  const r = answer(s, T0 + 5 * DAY, 'e1', true);
-  assert.ok(r.wasDormant);
-  assert.ok(!isDormant(s));
-  assert.equal(s.dormantSince, null);
-  simulate(s, T0 + 5 * DAY + 4 * HOUR);
-  assert.equal(s.plots[0].growth, 6);
+  assert.ok(s.econ.ledger.some((l) => l.k === 'grant' && l.a === 2), 'the grant is in the books');
 });
 
 test('focus time counts only the minutes actually spent, up to the length chosen', () => {
@@ -333,16 +300,15 @@ test('the kitchen turns wheat into flour and flour and an egg into bread', () =>
   assert.ok(good('bread').price > 3 * good('wheat').price + good('egg').price);
 });
 
-test('chooks lay while Mabel runs, and stop when she runs dry', () => {
+test('chooks lay every day, away or not', () => {
   const s = calm(T0);
   s.cash = 100;
   assert.ok(buyAnimal(s, T0, 'chooks'));
   assert.ok(buyAnimal(s, T0, 'chooks'));
   simulate(s, T0 + 24 * HOUR);
   assert.equal(s.crate.egg, 4);
-  s.fuel = 0; s.dormantSince = T0 + 24 * HOUR;
   simulate(s, T0 + 72 * HOUR);
-  assert.equal(s.crate.egg, 4);
+  assert.equal(s.crate.egg, 12);
 });
 
 test('a glowpear tree takes four powered days before it fruits', () => {

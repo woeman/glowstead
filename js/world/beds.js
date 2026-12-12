@@ -107,20 +107,26 @@ export function createBeds(scene, T, positions, field = null) {
     g.position.set(b.x, 0, b.z);
     g.rotation.y = (R() - 0.5) * 0.04;
     scene.add(g);
-    contactShadow(scene, b.x, b.z, BED_W * 0.75, BED_D * 0.8, 0.6);
+    const shade = contactShadow(scene, b.x, b.z, BED_W * 0.75, BED_D * 0.8, 0.6);
+
+    // The dug earth only shows once something is planted; an empty bed is grass like the rest of
+    // the farm (Will, Dec 12). It's kept out of the bake so it can be switched on and off.
+    const earth = new THREE.Group();
+    earth.userData.keep = true;
+    g.add(earth);
 
     // A border of freshly turned earth where the bed was dug, a shade darker than the mound.
     const dug = new THREE.Mesh(dugGeo, dugMat);
     dug.position.y = 0.012;
     dug.receiveShadow = true;
-    g.add(dug);
+    earth.add(dug);
 
     const soilMat = new THREE.MeshStandardMaterial({ map: T.soil.map, bumpMap: T.soil.bump, bumpScale: 3, roughness: 1, color: '#ffffff' });
     soilMats.push(soilMat);
     const soil = new THREE.Mesh(soilGeo, soilMat);
     soil.position.y = SOIL_Y - 0.02;
     soil.receiveShadow = true;
-    g.add(soil);
+    earth.add(soil);
 
     const plants = new THREE.Group();
     plants.position.y = SOIL_Y;
@@ -151,7 +157,7 @@ export function createBeds(scene, T, positions, field = null) {
     sel.userData.keep = true;
     bakeGroup(g);
 
-    return { g, plants, soilMat, hit, sel, glow, key: '', sway: [] };
+    return { g, plants, soilMat, hit, sel, glow, earth, shade, key: '', sway: [] };
   });
 
   // ---- The farm's tiles: a square of tilled rows for each tile you own, anywhere on the farm ----
@@ -526,6 +532,8 @@ export function createBeds(scene, T, positions, field = null) {
       const bg = beds[i];
       const f = p.crop ? Math.min(1, p.growth / CROPS[p.crop].growH) : 0;
       const key = p.crop ? `${p.crop}:${Math.floor(f * 12)}` : '';
+      bg.earth.visible = !!p.crop;
+      if (bg.shade) bg.shade.visible = !!p.crop;
       if (key === bg.key) return;
       bg.key = key;
       freePlants(bg.plants);
@@ -544,7 +552,7 @@ export function createBeds(scene, T, positions, field = null) {
     if (!tiles.length || !Array.isArray(state.fields)) return;
     tiles.forEach((tg, i) => {
       const p = state.fields[i];
-      tg.g.visible = !!(p && p.owned);
+      tg.g.visible = !!(p && p.owned && p.crop);
       const f = p && p.owned && p.crop && CROPS[p.crop] ? Math.min(1, p.growth / CROPS[p.crop].growH) : 0;
       const key = p && p.owned && p.crop && CROPS[p.crop] ? `${p.crop}:${Math.floor(f * 6)}` : '';
       if (key === tg.key) return;
@@ -608,5 +616,7 @@ export function createBeds(scene, T, positions, field = null) {
     selectMat.opacity = 0.6 + 0.35 * Math.sin(t * 4);
   }
 
-  return { hits: beds.map((b) => b.hit), update, fieldOwned: (state) => tiles.map((_, i) => { const p = state.fields && state.fields[i]; return !p || !p.owned ? 0 : p.crop ? 2 : 1; }) };
+  return { hits: beds.map((b) => b.hit), update, // For each patch of grass: the farm's tiles, then the six beds. 2 where something is planted (the
+  // crop takes the ground), 0 where it's grass.
+  fieldOwned: (state) => tiles.map((_, i) => { const p = state.fields && state.fields[i]; return p && p.owned && p.crop ? 2 : 0; }).concat(beds.map((_, i) => (state.plots && state.plots[i] && state.plots[i].crop ? 2 : 0))) };
 }

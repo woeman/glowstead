@@ -212,3 +212,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .sheet .cc-fact, .card .cc-fact { font-size: 14.5px; color: var(--cream-dim); }
 .cc-fact b { display: block; font: 700 11.5px/1.5 var(--plate); letter-spacing: 0.14em; text-transform: uppercase; color: var(--sun); }
 .crop-card .quip { margin-bottom: 2px; }
+
+/* Will, Dec 12: a clear way to start over, at the foot of the Farm office. */
+.of-reset { margin: 22px 0 6px; padding-top: 14px; border-top: 1px solid var(--line-2); text-align: center; }
+.of-reset p { margin: 6px 0 0; font-size: 12px; }

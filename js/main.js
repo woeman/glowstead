@@ -5,7 +5,7 @@ import {
   HOUR, FUEL_MAX_H, now, newState, simulate, plant, water, harvest, refuel,
   isRipe, isDormant, hoursLeft, loadLocal, saveLocal, clearLocal, serialise, parseSave,
   formatDuration, answer, startFocus, finishFocus, focusLeftMin, studyDays,
-  FUEL_RIGHT_H, FUEL_TRY_H, XP_RIGHT, FOCUS_FUEL_PER_MIN,
+  XP_RIGHT, XP_TRY, GRANT_RIGHT, GRANT_TRY, GRANT_FOCUS_PER_MIN,
   SEASONS, seasonOf, weekIndex, fairOpen, nextFair, HANDS, ANIMALS, INSURE_PREMIUM, INSURE_PAYOUT, TRACTOR_PRICE,
   soilWord, neighbours, yieldOf, list, buyTile, tilePrice, loanRate, INCOME, COSTS, FIELD_MAP, FIELD_POS, PADDOCKS,
 } from './state.js';
@@ -246,7 +246,7 @@ function updateHUD() {
   $('fuelFill').classList.toggle('low', fuelFrac < 0.2);
   const dormant = isDormant(state);
   $('fuelBtn').classList.toggle('dormant', dormant);
-  $('fuelText').textContent = dormant ? (window.innerWidth < 600 ? 'Empty' : 'Out of fuel') : window.innerWidth < 600 ? shortDur(state.fuel) : `${formatDuration(state.fuel)} left`;
+  $('fuelText').textContent = window.innerWidth < 600 ? 'On' : 'Running';
   const d = new Date(t);
   const time = d.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' });
   const wx = scene.weather();
@@ -401,7 +401,7 @@ function updateTagText() {
     let dry = false;
     if (tg.kind === 'reactor') {
       pct = Math.max(0, state.fuel / FUEL_MAX_H);
-      txt = dormant ? 'Out' : shortDur(state.fuel);
+      txt = 'On';
       cls = dormant ? 'warn' : pct < 0.2 ? 'low' : 'fuel';
       col = '#ffa64a';
     } else {
@@ -472,13 +472,12 @@ function refreshSheet(force) {
     if (!force && key === lastSheetKey) return;
     lastSheetKey = key;
     const dormant = isDormant(state);
-    const runsOut = new Date(t + state.fuel * HOUR);
     showSheet(`<h2>Mabel, the farm reactor</h2>
       <div class="bar fuelbar"><span style="width:${(state.fuel / FUEL_MAX_H) * 100}%"></span></div>
-      <p>${dormant ? '<b>Out of fuel.</b> The farm is dormant: nothing grows, and nothing is lost.' : `<b>${formatDuration(state.fuel)}</b> of fuel left. She'll run dry around ${runsOut.toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'short' })}, ${runsOut.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' })}.`}</p>
-      <p class="muted">Study fuels her: every right answer is ${FUEL_RIGHT_H} hours of fuel, and a full tank lasts 8 days.</p>
-      <p class="quip">A fusion reactor the size of a water tank, built in a shed. Runs on what you learn. Hums when she's happy.</p>
-      <div class="row"><button class="btn" id="sheetRefuel">${dormant ? 'Study to start her up' : 'Study to top her up'}</button></div>`);
+      <p><b>Running.</b> She looks after herself now: the farm grows day and night, whether you're here or not.</p>
+      <p class="muted">Study is still here, for you: every right answer earns XP and a small study grant from the co-op.</p>
+      <p class="quip">A fusion reactor the size of a water tank, built in a shed. Hums when she's happy, which is most of the time.</p>
+      <div class="row"><button class="btn" id="sheetRefuel">Study</button></div>`);
     $('sheetRefuel').onclick = openStudy;
     return;
   }
@@ -514,7 +513,6 @@ function refreshSheet(force) {
   lastSheetKey = key;
   let status;
   if (ripe) status = '<b>Ready to harvest.</b> It will wait for you as long as it takes.';
-  else if (dormant) status = '<b>Paused.</b> The reactor is out of fuel, so nothing is growing. Study to fuel her up and carry on.';
   else status = `Ready in about <b>${formatDuration(hoursLeft(p, t))}</b>.`;
   showSheet(`<h2>${c.name}</h2>
     <div class="bar"><span style="width:${pct}%"></span></div>
@@ -539,27 +537,25 @@ function refreshSheet(force) {
   }
 }
 
-// ---------- study: answering course questions and focus time fuel Mabel ----------
+// ---------- study: course questions and focus time earn XP and a small study grant ----------
 let studyTab = 'q';
 let studyBank = null;
 let studyQ = null;
-let sitting = { right: 0, tries: 0, fuelH: 0, xp: 0 };
+let sitting = { right: 0, tries: 0, cash: 0, xp: 0 };
 function openStudy() {
   haptic(8);
   if (sheetFor && sheetFor.kind !== 'study') closeSheet();
   selected = -1;
   sheetFor = { kind: 'study' };
-  sitting = { right: 0, tries: 0, fuelH: 0, xp: 0 };
+  sitting = { right: 0, tries: 0, cash: 0, xp: 0 };
   if (state.study && state.study.focus) studyTab = 'f';
   drawStudy();
 }
 
 function studyHead() {
   const st = state.study;
-  const pct = Math.max(0, (state.fuel / FUEL_MAX_H) * 100);
-  return `<h2>Study to fuel Mabel</h2>
-    <div class="bar fuelbar"><span id="stBar" style="width:${pct}%"></span></div>
-    <p class="muted st-line" id="stLine">${isDormant(state) ? '<b>Out of fuel.</b>' : `<b>${formatDuration(state.fuel)}</b> of fuel.`} ${st.xp.toLocaleString('en-AU')} XP · studied on ${studyDays(state)} day${studyDays(state) === 1 ? '' : 's'}</p>
+  return `<h2>Study</h2>
+    <p class="muted st-line" id="stLine">${studyLine()}</p>
     <div class="seg" role="tablist"><button data-tab="q" aria-pressed="${studyTab === 'q'}">Questions</button><button data-tab="f" aria-pressed="${studyTab === 'f'}">Focus timer</button></div>`;
 }
 
@@ -571,10 +567,13 @@ function wireStudyTabs() {
 
 function updateStudyHead() {
   if (!sheetFor || sheetFor.kind !== 'study') return;
-  const bar = $('stBar');
-  if (bar) bar.style.width = `${Math.max(0, (state.fuel / FUEL_MAX_H) * 100)}%`;
   const line = $('stLine');
-  if (line) line.innerHTML = `${isDormant(state) ? '<b>Out of fuel.</b>' : `<b>${formatDuration(state.fuel)}</b> of fuel.`} ${state.study.xp.toLocaleString('en-AU')} XP · studied on ${studyDays(state)} day${studyDays(state) === 1 ? '' : 's'}`;
+  if (line) line.innerHTML = studyLine();
+}
+
+function studyLine() {
+  const st = state.study;
+  return `<b>${st.xp.toLocaleString('en-AU')} XP</b> · $${(st.grant || 0).toFixed(2)} in study grants · studied on ${studyDays(state)} day${studyDays(state) === 1 ? '' : 's'}`;
 }
 
 function drawStudy() {
@@ -609,8 +608,8 @@ function drawStudy() {
 }
 
 function sittingLine() {
-  if (!sitting.tries) return `Each right answer: +${FUEL_RIGHT_H} h fuel and +${XP_RIGHT} XP. A wrong one still earns ${FUEL_TRY_H} h.`;
-  return `This sitting: ${sitting.right} of ${sitting.tries} right, +${formatDuration(sitting.fuelH)} fuel, +${sitting.xp} XP.`;
+  if (!sitting.tries) return `Each right answer: +${XP_RIGHT} XP and a $${GRANT_RIGHT} study grant. A wrong one still earns ${XP_TRY} XP and $${GRANT_TRY.toFixed(2)}.`;
+  return `This sitting: ${sitting.right} of ${sitting.tries} right, +${sitting.xp} XP, +$${sitting.cash.toFixed(2)} in grants.`;
 }
 
 function askQuestion() {
@@ -639,11 +638,10 @@ function showQuestion() {
       const r = answer(state, now(state), Q.topic, right);
       sitting.tries += 1;
       if (right) sitting.right += 1;
-      sitting.fuelH += r.fuelH;
+      sitting.cash += r.cash || 0;
       sitting.xp += r.xp;
       haptic(right ? [10, 30, 14] : 20);
-      floatText('reactor', 0, r.fuelH > 0.01 ? `+${formatDuration(r.fuelH)} fuel` : 'Tank full', right ? '#b6ff6a' : '#ffd37a');
-      if (r.wasDormant) { wakeAt = performance.now() / 1000; toast('Mabel clanks, rattles and hums back to life.'); }
+      floatText('reactor', 0, `+${r.xp} XP · +$${(r.cash || 0).toFixed(2)}`, right ? '#b6ff6a' : '#ffd37a');
       persistOnce();
       save();
       updateHUD();
@@ -661,7 +659,7 @@ function drawFocus() {
   if (!f) {
     showSheet(`${studyHead()}
       <p>Put the phone down and study from your notes, the textbook or the tutorial sheet. Come back when the time is up.</p>
-      <p class="muted">Every minute is ${Math.round(FOCUS_FUEL_PER_MIN * 60)} min of fuel and 1 XP, up to two hours a day. Answers earn more, because they show what you know.</p>
+      <p class="muted">Every minute is 1 XP and ${Math.round(GRANT_FOCUS_PER_MIN * 100)}c of study grant, up to two hours a day. Answers earn more, because they show what you know.</p>
       <div class="row st-mins">${[10, 25, 45].map((m) => `<button class="btn ghost" data-min="${m}">${m} min</button>`).join('')}</div>`);
     wireStudyTabs();
     $('sheet').querySelectorAll('[data-min]').forEach((b) => {
@@ -674,7 +672,7 @@ function drawFocus() {
   showSheet(`${studyHead()}
     <div class="st-clock crt" id="stClock">${clockText(focusLeftMin(state, t))}</div>
     <p class="muted" id="stFocusLine">${focusLeftMin(state, t) > 0 ? `Focus time running: ${f.minutes} minutes. You can leave Glowstead and come back.` : 'Time is up. Well done.'}</p>
-    <div class="row"><button class="btn" id="stFocusEnd">${focusLeftMin(state, t) > 0 ? 'Stop early' : 'Collect the fuel'}</button></div>`);
+    <div class="row"><button class="btn" id="stFocusEnd">${focusLeftMin(state, t) > 0 ? 'Stop early' : 'Collect it'}</button></div>`);
   wireStudyTabs();
   $('stFocusEnd').onclick = endFocus;
 }
@@ -693,8 +691,8 @@ function endFocus() {
   if (r.wasDormant) wakeAt = performance.now() / 1000;
   if (r.counted > 0) {
     haptic([10, 30, 14]);
-    floatText('reactor', 0, `+${formatDuration(r.fuelH || 0.0001)} fuel`, '#b6ff6a');
-    toast(`${r.counted} minutes of focus: +${formatDuration(r.fuelH)} fuel and +${r.xp} XP.${r.wasDormant ? ' Mabel is running again.' : ''}`);
+    floatText('reactor', 0, `+${r.xp} XP · +$${(r.cash || 0).toFixed(2)}`, '#b6ff6a');
+    toast(`${r.counted} minutes of focus: +${r.xp} XP and a $${(r.cash || 0).toFixed(2)} study grant.`);
   } else if (r.minutes > 0) {
     toast("That's two hours of focus time today already. Lovely work, but it earns nothing more today.");
   } else {
@@ -721,12 +719,8 @@ function doRefuel() {
   const { wasDormant } = refuel(state, now(state));
   persistOnce();
   save();
-  if (wasDormant) {
-    wakeAt = performance.now() / 1000;
-    toast('Mabel clanks, rattles and hums back to life.');
-  } else {
-    toast('Tank topped up. Eight days of fuel.');
-  }
+  if (wasDormant) wakeAt = performance.now() / 1000;
+  toast('Mabel is humming along on her own.');
   updateHUD();
   if (sheetFor) refreshSheet(true);
 }
@@ -846,7 +840,10 @@ function drawOffice() {
     <div class="seg of-tabs">${tabs.map(([k, n]) => `<button data-t="${k}" aria-pressed="${officeTab === k}">${n}</button>`).join('')}</div>`;
   const body = { fields: officeFields, sell: officeSell, shop: officeShop, kitchen: officeKitchen, animals: officeAnimals, deals: officeDeals, fair: officeFair, books: officeBooks, computer: officeComputer }[officeTab](t, E);
   const keepScroll = $('sheet').scrollTop;
-  showSheet(head + `<div class="of-body">${body.html}</div>`);
+  showSheet(head + `<div class="of-body">${body.html}</div>
+    <div class="of-reset"><button class="btn ghost danger" id="ofReset">Reset farm (start again)</button>
+    <p class="muted">Clears this farm, your cash and your study progress, and starts again from day one. It asks first.</p></div>`);
+  $('ofReset').onclick = confirmReset;
   $('sheet').scrollTop = keepScroll;
   document.querySelectorAll('.of-tabs button').forEach((b) => { b.onclick = () => { officeTab = b.dataset.t; drawOffice(); }; });
   document.querySelectorAll('[data-do]').forEach((b) => { b.onclick = () => body.act[b.dataset.do](b.dataset.arg); });
@@ -1060,7 +1057,7 @@ function officeAnimals(t, E) {
     return row(esc(A.name), sub, ob('buy', k, `Buy ${money(A.price)}`, n < A.max && state.cash >= A.price));
   }).join('');
   return {
-    html: `${rows}<p class="muted">They live off the land and work while Mabel has fuel. If she runs dry they just have a rest.</p>`,
+    html: `${rows}<p class="muted">They live off the land and work while Mabel hums, which is always.</p>`,
     act: { buy: (k) => { if (buyAnimal(state, now(state), k)) officeAct(`A new ${ANIMALS[k].one} for the farm.`); } },
   };
 }
@@ -1237,24 +1234,15 @@ function welcomeBack(awayH, result) {
   if (rd.harvest || rd.water || rd.plant) lines.push(`Your shed computer's rules harvested ${rd.harvest}, watered ${rd.water} and planted ${rd.plant} tiles.`);
   if (result.runner) lines.push(`Your market runner sold $${result.runner} worth in a good week.`);
   for (const n of result.notes || []) lines.push(n);
-  const dormant = isDormant(state);
-  if (dormant && state.dormantSince) {
-    const since = new Date(state.dormantSince);
-    lines.push(`Mabel ran out of fuel on ${since.toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'short' })}. The farm has been paused for ${formatDuration((t - state.dormantSince) / HOUR)}, exactly as you left it.`);
-  } else {
-    lines.push(`Mabel has ${formatDuration(state.fuel)} of fuel left.`);
-  }
+  lines.push('Mabel hummed along the whole time.');
   // One-tap choices: sell or keep, replant, study.
   const value = stallValue(state);
   const replantable = state.plots.concat(state.fields).filter((p) => !p.crop && p.owned !== false && p.lastCrop && (state.seeds[p.lastCrop] || 0) > 0).length;
   const choices = [];
-  if (dormant) choices.push('<button class="btn" id="wbWake">Study to start Mabel up</button>');
   if (value > 0) choices.push(`<button class="btn" id="wbSell">Sell the crate at the stall ($${value})</button>`, '<button class="btn ghost" id="wbMarket">Check the market first</button>');
   if (replantable) choices.push(`<button class="btn ghost" id="wbReplant">Replant ${replantable} empty bed${replantable > 1 ? 's' : ''} and tile${replantable > 1 ? 's' : ''}</button>`);
-  if (!dormant) choices.push('<button class="btn ghost" id="wbOk">Righto</button>');
-  const quip = dormant
-    ? 'The paddock has gone quiet. It will hum again the moment you study.'
-    : awayH > 72 ? 'The paddock kept busy. It did not write.' : 'The kettle is where you left it.';
+  choices.push('<button class="btn ghost" id="wbOk">Righto</button>');
+  const quip = awayH > 72 ? 'The paddock kept busy. It did not write.' : 'The kettle is where you left it.';
   showModal(`<h2>While you were away</h2>
     <p>You were away ${formatDuration(awayH)}.</p>
     <ul>${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>
@@ -1273,7 +1261,7 @@ function welcomeBack(awayH, result) {
 function firstVisit() {
   plantHintDue = true;
   showModal(`<div class="welcome-title">Glowstead</div>
-    <p class="welcome-line">Study to power Mabel. Grow crops that glow.</p>
+    <p class="welcome-line">Mabel runs the farm. Study, plant, and grow crops that glow.</p>
     <button class="btn big" id="fvGo">Enter the farm</button>
     <button class="link-btn" id="fvGuide">Field guide</button>
     <p class="quip">Please do not lick the produce.</p>`, 'welcome');
@@ -1288,10 +1276,11 @@ function fieldGuide(fromWelcome) {
     <p>A sleepy country town where a few locals with a shed full of tools and a clever computer cracked fusion. Now the town runs off-grid on Mabel, the little fusion reactor out the back, and her glow grows crops nobody has seen before. Bigger, faster, and a bit luminous.</p>
     <p>That patch of green round the farm is their work too. They bioengineered the soil, and within reach of the homestead the dust has turned back into ground that grows things again. Every bit of it can be planted.</p>
     <ul>
-      <li>Study to keep Mabel running. Each right answer is ${FUEL_RIGHT_H} hours of power, and a full tank lasts 8 days.</li>
+      <li>Mabel runs on her own, day and night. Study is for you: each right answer earns ${XP_RIGHT} XP and a $${GRANT_RIGHT} study grant.</li>
       <li>Tap a garden bed to plant, water and harvest. The Farm office has the fields, the market and the rest.</li>
       <li>Grow a mix. One crop everywhere floods the market and tires the soil.</li>
-      <li>If Mabel runs dry, the farm simply pauses until you're back. Nothing dies.</li>
+      <li>Nothing dies, and the farm keeps growing while you're away.</li>
+      <li>To start over, tap the menu button (three lines, top of the screen) and choose Reset farm. It's also at the foot of the Farm office. Both ask first.</li>
       <li>Swipe to flick between the farm's cameras.</li>
     </ul>
     <p class="quip">Please do not lick the produce.</p>
@@ -1379,7 +1368,7 @@ $('menuBtn').onclick = () => {
 function confirmReset() {
   showModal(`<button class="sheet-close" id="rsClose" aria-label="Close">×</button>
     <h2>Reset the farm?</h2>
-    <p>This wipes your farm on this device: crops, seeds, money, Mabel's fuel and your farm XP. You start again from day one.</p>
+    <p>This wipes your farm on this device: crops, seeds, money, and your farm and study XP. You start again from day one.</p>
     <p class="muted">It can't be undone. If you might want this farm back, save a backup file from the shed first.</p>
     <div class="list">
       <button class="btn danger" id="rsYes">Yes, wipe it and start again</button>
@@ -1516,7 +1505,7 @@ $('devWeather').onclick = () => {
 function updateDev() {
   const t = now(state);
   const off = state.devOffset || 0;
-  $('devNow').innerHTML = `Game time: ${new Date(t).toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}<br>Skipped ahead: ${off ? formatDuration(off / HOUR) : 'none'}<br>Fuel: ${state.fuel.toFixed(1)} h${isDormant(state) ? ' (dormant)' : ''}`;
+  $('devNow').innerHTML = `Game time: ${new Date(t).toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}<br>Skipped ahead: ${off ? formatDuration(off / HOUR) : 'none'}`;
 }
 document.querySelectorAll('[data-skip]').forEach((b) => {
   b.onclick = () => {
@@ -1533,8 +1522,7 @@ document.querySelectorAll('[data-skip]').forEach((b) => {
     save();
   };
 });
-$('devEmpty').onclick = () => { simulate(state, now(state)); state.fuel = 0.01; save(); toast('Tank nearly empty. She’ll run dry in a moment.'); };
-$('devReset').onclick = () => { resetFarm(); toast('Fresh farm. Time travel reset.'); };
+$('devReset').onclick = confirmReset;
 
 // ---------- start ----------
 function start() {

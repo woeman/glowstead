@@ -10,9 +10,15 @@ export const WATER_H = 24; // a watering lasts a day
 export const WATER_BONUS = 0.5; // +50% growth while watered
 export const PLOT_COUNT = 6;
 export const SAVE_VERSION = 1;
-// Study fuels Mabel. A right answer is worth half a day of fuel; a wrong one still counts for a little,
-// because trying is studying. Focus time is on trust, so it is worth less than answers.
-export const START_FUEL_H = 72; // a new farm starts with three days in the tank
+// Mabel runs on her own now (Will, Dec 12: study shouldn't be what fuels her), so the tank is always
+// full and the farm never stops. The fuel numbers below stay only so older code and saves still read.
+// Study earns XP and a small study grant from the co-op instead: a right answer is worth more than a
+// wrong one, but trying still counts, because trying is studying. Focus time is on trust, so it is
+// worth less than answers.
+export const START_FUEL_H = FUEL_MAX_H;
+export const GRANT_RIGHT = 2; // dollars a right answer
+export const GRANT_TRY = 0.5; // dollars for a wrong answer
+export const GRANT_FOCUS_PER_MIN = 0.1; // 25 minutes: $2.50
 export const FUEL_RIGHT_H = 4;
 export const FUEL_TRY_H = 1;
 export const FOCUS_FUEL_PER_MIN = 0.3; // 25 minutes: 7.5 h
@@ -50,6 +56,14 @@ export const FIELD_MAP = [
   'fffo~=ggT',
   'offo~=ggo',
   'Tooo~=ooo',
+  // The rest of the green, round the house, the pond and the back yard (Will, Dec 12: plant anywhere).
+  'ooooooooo',
+  'ooooooooo',
+  'ooooooooo',
+  'ooooooooo',
+  'ooooooooo',
+  'ooooooooo',
+  'TooooooTT',
 ];
 export const FIELD_COLS = FIELD_MAP[0].length;
 export const FIELD_ROWS = FIELD_MAP.length;
@@ -126,7 +140,7 @@ export function nextFair(t) {
 
 // The farm's books: every dollar in or out, with what it was for.
 // kind is one of INCOME, COSTS, or 'capital' (things the farm owns) and 'loan' (borrowing and repaying).
-export const INCOME = { sales: 'Sales', contract: 'Contracts', prize: 'Fair prizes', insurance: 'Storm cover payouts' };
+export const INCOME = { sales: 'Sales', contract: 'Contracts', prize: 'Fair prizes', insurance: 'Storm cover payouts', grant: 'Study grants' };
 export const COSTS = { seeds: 'Seed', wages: 'Wages', premium: 'Storm cover', interest: 'Loan interest', fees: 'Contract fees' };
 export function book(s, t, amount, kind, what, noncash) {
   if (!s.econ) return;
@@ -221,7 +235,10 @@ export function simulate(s, t) {
   if (!s.econ) s.econ = emptyEcon(from);
   const E = s.econ;
   const dtH = (t - from) / HOUR;
-  const activeH = Math.min(dtH, Math.max(0, s.fuel));
+  // She runs on her own: always a full tank, never dormant.
+  s.fuel = FUEL_MAX_H;
+  s.dormantSince = null;
+  const activeH = dtH;
   const activeEnd = from + activeH * HOUR;
   result.hours = dtH;
 
@@ -279,14 +296,7 @@ export function simulate(s, t) {
     a = b;
   }
 
-  s.fuel = Math.max(0, s.fuel - activeH);
-  if (s.fuel <= 1e-9) {
-    s.fuel = 0;
-    if (s.dormantSince == null) {
-      s.dormantSince = activeEnd;
-      result.ranDryAt = activeEnd;
-    }
-  }
+  s.fuel = FUEL_MAX_H;
   weekly(s, t, result);
   s.lastSim = t;
   return result;
@@ -359,7 +369,8 @@ function studyDay(s, t) {
 // One answered question. topic is Margin's topic id (or a deck name).
 export function answer(s, t, topic, right) {
   const st = s.study || (s.study = emptyStudy());
-  const fuel = addFuel(s, t, right ? FUEL_RIGHT_H : FUEL_TRY_H);
+  simulate(s, t);
+  const cash = grant(s, t, right ? GRANT_RIGHT : GRANT_TRY);
   const xp = right ? XP_RIGHT : XP_TRY;
   const d = studyDay(s, t);
   st.xp += xp;
@@ -370,7 +381,16 @@ export function answer(s, t, topic, right) {
   const tp = st.topics[topic] || (st.topics[topic] = { right: 0, tries: 0 });
   tp.tries += 1;
   if (right) tp.right += 1;
-  return { xp, fuelH: fuel.added, wasDormant: fuel.wasDormant };
+  return { xp, cash, fuelH: 0, wasDormant: false };
+}
+
+// The co-op's study grant: paid into the farm's cash and written in the books.
+function grant(s, t, dollars) {
+  s.cash = Math.round((s.cash + dollars) * 100) / 100;
+  const st = s.study || (s.study = emptyStudy());
+  st.grant = Math.round(((st.grant || 0) + dollars) * 100) / 100;
+  book(s, t, dollars, 'grant', 'Study grant');
+  return dollars;
 }
 
 // Focus timer: started now, for a number of minutes. It is credited when it is finished.
@@ -397,14 +417,15 @@ export function finishFocus(s, t) {
   const spent = Math.floor(Math.max(0, Math.min(f.minutes, (t - f.start) / 60000)));
   const d = studyDay(s, t);
   const mins = Math.min(spent, Math.max(0, FOCUS_DAY_MAX_MIN - d.focusMin));
-  if (mins < 1) return { minutes: spent, counted: 0, xp: 0, fuelH: 0, wasDormant: false };
-  const fuel = addFuel(s, t, mins * FOCUS_FUEL_PER_MIN);
+  if (mins < 1) return { minutes: spent, counted: 0, xp: 0, cash: 0, fuelH: 0, wasDormant: false };
+  simulate(s, t);
+  const cash = grant(s, t, Math.round(mins * GRANT_FOCUS_PER_MIN * 100) / 100);
   const xp = mins * XP_FOCUS_PER_MIN;
   st.xp += xp;
   st.focusMin += mins;
   d.xp += xp;
   d.focusMin += mins;
-  return { minutes: spent, counted: mins, xp, fuelH: fuel.added, wasDormant: fuel.wasDormant };
+  return { minutes: spent, counted: mins, xp, cash, fuelH: 0, wasDormant: false };
 }
 
 // Days with any study on them. Not a streak: a missed day never takes anything away.

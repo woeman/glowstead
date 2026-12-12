@@ -66,15 +66,16 @@ export function layoutField(layout, F, count) {
   for (let gx = -40; gx <= 40; gx++) for (let gz = -30; gz <= 30; gz++) {
     const x = F.x0 + gx * F.step;
     const z = F.z0 + gz * F.step;
-    // Stay on the green, out of the creek and on the near side of it.
-    if (Math.hypot((x - HEAL.x) / (HEAL.rx - 1.5), (z - HEAL.z) / (HEAL.rz - 1.2)) > 1) continue;
-    if (Math.abs(z - 10 - Math.sin(x * 0.12) * 2.5) < 3.2 || z > 8) continue;
+    // Anywhere on the green (round the beds, and round the house and back yard), out of the creek
+    // and on the near side of it. Will, Dec 12: every bit of the grass can be planted.
+    if (Math.min(Math.hypot((x - HEAL.x) / HEAL.rx, (z - HEAL.z) / HEAL.rz), Math.hypot((x - HEAL2.x) / HEAL2.rx, (z - HEAL2.z) / HEAL2.rz)) > HEAL_CORE) continue;
+    if (Math.abs(z - 10 - Math.sin(x * 0.12) * 2.5) < 2.6 || z > 8) continue;
     const B = BEDS_BOX;
     if (x + h > B.x0 - 0.15 && x - h < B.x1 + 0.15 && z + h > B.z0 - 0.15 && z - h < B.z1 + 0.15) continue;
     const [lx, lz] = houseLocal(x, z, layout.house);
     if (lx > -6.4 && lx < 6.4 && lz > -6.8 && lz < 8.6) continue;
     if (keep.some(([kx, kz, r]) => Math.hypot(x - kx, z - kz) < r + h * 0.6)) continue;
-    if (pondAt(x, z) < 1.7) continue;
+    if (pondAt(x, z) < 1.3) continue;
     let onPath = false;
     const P = layout.yard.path;
     for (let i = 0; i < P.length - 1 && !onPath; i++) {
@@ -82,7 +83,7 @@ export function layoutField(layout, F, count) {
       const bx = P[i + 1][0] - ax;
       const bz = P[i + 1][1] - az;
       const t = Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz)));
-      if (Math.hypot(x - ax - bx * t, z - az - bz * t) < 2.0) onPath = true;
+      if (Math.hypot(x - ax - bx * t, z - az - bz * t) < 1.45) onPath = true;
     }
     if (onPath || layout.yard.spots.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r + 0.8)) continue;
     // Nearest the beds first; the open ground in front of the cameras a little ahead of the far side.
@@ -90,7 +91,8 @@ export function layoutField(layout, F, count) {
     cands.push({ x, z, d });
   }
   cands.sort((a, b) => a.d - b.d);
-  for (let i = 0; i < count && i < cands.length; i++) out.push({ x: cands[i].x, z: cands[i].z });
+  const n = count == null ? cands.length : count;
+  for (let i = 0; i < n && i < cands.length; i++) out.push({ x: cands[i].x, z: cands[i].z });
   return out;
 }
 
@@ -118,9 +120,12 @@ export function inField(x, z, F, pad = 0) {
 export const HEAL = { x: 4, z: -0.2, rx: 17, rz: 10 };
 // A second stretch of green round the homestead and its back yard, so the house sits on lawn.
 export const HEAL2 = { x: 9, z: -13, rx: 14, rz: 10 };
+// The farmable ground (layoutField) reaches out to HEAL_CORE, and the grass is full and green a
+// little past that, so no tile sits on the dry edge.
+export const HEAL_CORE = 0.8;
 export function healedAt(x, z) {
   const d = Math.min(Math.hypot((x - HEAL.x) / HEAL.rx, (z - HEAL.z) / HEAL.rz), Math.hypot((x - HEAL2.x) / HEAL2.rx, (z - HEAL2.z) / HEAL2.rz));
-  return 1 - Math.min(1, Math.max(0, (d - 0.72 - fbm(x * 0.25, z * 0.25) * 0.18) / 0.32));
+  return 1 - Math.min(1, Math.max(0, (d - 0.9 - fbm(x * 0.25, z * 0.25) * 0.08) / 0.3));
 }
 
 // Sand dunes out past the farm: long wind-combed ridges with soft crests, growing taller with distance.
@@ -136,7 +141,7 @@ export function duneAt(x, z) {
 }
 
 // The pond where the windmill used to stand, by the rainwater tank: a shallow bowl of water.
-export const POND = { x: 4.8, z: -12.6, rx: 3.4, rz: 2.5 };
+export const POND = { x: 1.0, z: -8.2, rx: 3.7, rz: 2.6 };
 export function pondAt(x, z) {
   return Math.hypot((x - POND.x) / POND.rx, (z - POND.z) / POND.rz);
 }
@@ -773,41 +778,43 @@ export function createGround(scene, T, layout) {
     scene.add(m);
   }
 
-  // ---- The farm's tiles: thick grass on each tile you haven't taken on yet ----
-  // A tile you own is tilled earth (drawn with the beds). While it waits for seed it grows a short
-  // green cover, so the farm never shows bare dirt; once planted, the crop takes the tile.
+  // ---- Grass over all the farmable ground: every tile, and the six beds ----
+  // Each patch is thick grass until something is planted there; then the crop takes the ground
+  // (drawn with the beds) and the grass on that patch goes. Will, Dec 12: no bare dirt anywhere.
   const F = layout.field;
   const fieldGrass = [];
-  const tiles = F && F.spots ? F.spots.length : 0;
-  if (tiles) {
-    const PER = Math.round(26 * Math.max(0.5, SCENERY.grass));
-    grassGeos.forEach((g, gi) => {
-      const mesh = new THREE.InstancedMesh(g, grassMat, tiles * PER);
+  const patches = [];
+  if (F && F.spots) for (const p of F.spots) patches.push({ x: p.x, z: p.z, w: F.step, d: F.step });
+  for (const b of layout.beds || []) patches.push({ x: b.x, z: b.z, w: 2.5, d: 2.0 });
+  if (patches.length) {
+    const PER = Math.round(30 * Math.max(0.5, SCENERY.grass));
+    const counts = patches.map((p) => Math.max(PER, Math.round((PER * p.w * p.d) / (F.step * F.step))));
+    const start = [];
+    let total = 0;
+    for (const n of counts) { start.push(total); total += n; }
+    grassGeos.forEach((g) => {
+      const mesh = new THREE.InstancedMesh(g, grassMat, total);
       const base = [];
-      const short = [];
-      for (let t = 0; t < tiles; t++) {
-        const { x: cx, z: cz } = fieldSpot(t, F);
-        for (let k = 0; k < PER; k++) {
-          const x = cx + (R() - 0.5) * F.step * 0.98;
-          const z = cz + (R() - 0.5) * F.step * 0.98;
+      patches.forEach((pt, t) => {
+        for (let k = 0; k < counts[t]; k++) {
+          const x = pt.x + (R() - 0.5) * pt.w * 0.98;
+          const z = pt.z + (R() - 0.5) * pt.d * 0.98;
           const sc = (0.75 + R() * 0.7) * SCENERY.grassScale;
           const ry = R() * 6;
-          const y = heightAt(x, z);
-          m4.compose(v.set(x, y, z), q.setFromEuler(e.set(0, ry, 0)), s3.set(sc, sc * (0.9 + R() * 0.4), sc));
+          m4.compose(v.set(x, heightAt(x, z), z), q.setFromEuler(e.set(0, ry, 0)), s3.set(sc, sc * (0.9 + R() * 0.4), sc));
           base.push(m4.clone());
-          // The cover crop: lower, and only every other clump, so the furrows show through.
-          m4.compose(v.set(x, y + 0.03, z), q, s3.set(sc * 0.8, k % 2 ? 0 : sc * 0.45, sc * 0.8));
-          short.push(m4.clone());
-          mesh.setMatrixAt(t * PER + k, base[base.length - 1]);
-          mesh.setColorAt(t * PER + k, c.setHSL(0.23 + (R() - 0.5) * 0.05, 0.28 + R() * 0.15, 0.6 + R() * 0.16));
+          mesh.setMatrixAt(start[t] + k, m4);
+          mesh.setColorAt(start[t] + k, c.setHSL(0.25 + (R() - 0.5) * 0.05, 0.36 + R() * 0.16, 0.52 + R() * 0.14));
         }
-      }
+      });
       mesh.castShadow = false;
       mesh.receiveShadow = true;
       mesh.frustumCulled = false;
       scene.add(mesh);
-      fieldGrass.push({ mesh, base, short, PER });
+      fieldGrass.push({ mesh, base });
     });
+    fieldGrass.start = start;
+    fieldGrass.counts = counts;
   }
   let ownedKey = '';
   const hidden = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -817,15 +824,17 @@ export function createGround(scene, T, layout) {
       windU.uTime.value = t;
       windU.uWind.value = wind;
     },
-    // owned: for each farm tile, 0 if it isn't yours yet, 1 if it's yours and waiting for seed, 2 if planted.
+    // owned: for each patch (the farm's tiles, then the beds), 2 if something is planted there, else grass.
     setFieldOwned(owned) {
       const key = owned.map((o) => +o).join('');
       if (key === ownedKey) return;
       ownedKey = key;
-      for (const { mesh, base, short, PER } of fieldGrass) {
-        for (let t = 0; t < owned.length; t++) {
-          const o = +owned[t];
-          for (let k = 0; k < PER; k++) mesh.setMatrixAt(t * PER + k, o === 2 ? hidden : o === 1 ? short[t * PER + k] : base[t * PER + k]);
+      const { start, counts } = fieldGrass;
+      if (!start) return;
+      for (const { mesh, base } of fieldGrass) {
+        for (let t = 0; t < owned.length && t < start.length; t++) {
+          const gone = +owned[t] === 2;
+          for (let k = 0; k < counts[t]; k++) mesh.setMatrixAt(start[t] + k, gone ? hidden : base[start[t] + k]);
         }
         mesh.instanceMatrix.needsUpdate = true;
       }

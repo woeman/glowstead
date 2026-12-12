@@ -812,8 +812,10 @@ export function createHomestead(scene, T, at) {
     mesh(new THREE.CylinderGeometry(0.32, 0.3, 0.5, 14, 1, true, Math.PI * 0.6, Math.PI * 0.8), cane, c, 0, 0.66, 0);
     mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.06, 14), cushion, c, 0, 0.45, 0);
   };
-  chair(-3.9, D / 2 + 1.0, 2.7);
-  chair(-1.5, D / 2 + 1.1, 3.4);
+  // A chair faces its local +z. Both front chairs face out, away from the house (Will, Dec 12).
+  chair(-3.9, D / 2 + 1.0, 0.3);
+  chair(-1.6, D / 2 + 1.1, -0.2);
+  mesh(new THREE.BoxGeometry(0.42, 0.4, 0.34), timber, house, -2.75, FLOOR + 0.2, D / 2 + 1.25);
   // A meat safe, a milk can and a hanging kerosene lamp by the door.
   mesh(new THREE.BoxGeometry(0.6, 0.9, 0.45), timber, house, 4.1, FLOOR + 0.45, D / 2 + 0.4);
   mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.55, 12), darkMetal, house, 1.3, FLOOR + 0.28, D / 2 + 0.45);
@@ -901,7 +903,7 @@ export function createHomestead(scene, T, at) {
 
   // ---------------- The back porch, looking out over the back yard ----------------
   // The same hardwood boards, iron posts and candy-striped bullnose as the front, a back door
-  // with a fly screen, two old cane chairs and a tea crate for a table, and steps down to the lawn.
+  // with a fly screen, a big comfy sofa and a tea crate for a table, and steps down to the lawn.
   const BVD = 2.0;
   const BZ = -(D / 2 + BVD);
   const bz = -D / 2 - 0.03;
@@ -934,11 +936,26 @@ export function createHomestead(scene, T, at) {
   sash(-2.6, bz, Math.PI, winMat2);
   // Steps down to the back lawn, in front of the door.
   mesh(uvScale(new THREE.BoxGeometry(1.4, 0.16, 0.45), 0.6, 0.1), stoneMat, house, 0.8, FLOOR - 0.24, BZ - 0.22);
-  // Two chairs facing out over the yard, and a tea crate between them with a teapot.
-  chair(-3.4, -D / 2 - 1.1, 0.5);
-  chair(-1.7, -D / 2 - 1.25, -0.2);
-  mesh(new THREE.BoxGeometry(0.5, 0.42, 0.38), timber, house, -2.55, FLOOR + 0.21, -D / 2 - 1.35);
-  mesh(new THREE.SphereGeometry(0.1, 12, 8), new THREE.MeshStandardMaterial({ color: '#c8503a', roughness: 0.4, metalness: 0.2 }), house, -2.5, FLOOR + 0.52, -D / 2 - 1.35);
+  // A big, deep, well-sat-in sofa against the wall, facing out over the yard (Will, Dec 12),
+  // with a tea crate in front of it and a teapot.
+  {
+    const sofa = new THREE.Group();
+    sofa.position.set(-2.6, FLOOR, -D / 2 - 0.62);
+    sofa.rotation.y = Math.PI; // faces its local +z, so this turns it to face away from the house
+    house.add(sofa);
+    const fabric = new THREE.MeshStandardMaterial({ color: '#8a5a3c', roughness: 1 });
+    const plump = new THREE.MeshStandardMaterial({ color: '#a26c48', roughness: 1 });
+    const SW = 2.1, SD = 0.9;
+    mesh(new THREE.BoxGeometry(SW, 0.3, SD), fabric, sofa, 0, 0.27, 0);
+    for (const x of [-SW / 2 + 0.12, SW / 2 - 0.12]) for (const z of [-SD / 2 + 0.1, SD / 2 - 0.1]) mesh(new THREE.CylinderGeometry(0.04, 0.03, 0.12, 6), timber, sofa, x, 0.06, z);
+    for (const x of [-0.46, 0.46]) mesh(new THREE.BoxGeometry(0.9, 0.16, SD - 0.22), plump, sofa, x, 0.5, 0.08);
+    mesh(new THREE.BoxGeometry(SW, 0.62, 0.22), fabric, sofa, 0, 0.62, -SD / 2 + 0.11);
+    for (const x of [-0.46, 0.46]) mesh(new THREE.BoxGeometry(0.86, 0.42, 0.16), plump, sofa, x, 0.78, -SD / 2 + 0.28);
+    for (const x of [-SW / 2 + 0.1, SW / 2 - 0.1]) mesh(new THREE.BoxGeometry(0.22, 0.5, SD), fabric, sofa, x, 0.42, 0);
+    mesh(new THREE.BoxGeometry(0.34, 0.3, 0.12), cushion, sofa, -0.7, 0.66, -SD / 2 + 0.42);
+  }
+  mesh(new THREE.BoxGeometry(0.6, 0.38, 0.4), timber, house, -2.6, FLOOR + 0.19, -D / 2 - 1.52);
+  mesh(new THREE.SphereGeometry(0.1, 12, 8), new THREE.MeshStandardMaterial({ color: '#c8503a', roughness: 0.4, metalness: 0.2 }), house, -2.5, FLOOR + 0.48, -D / 2 - 1.52);
   // A pot of geraniums on the steps and a hanging basket of ferns.
   mesh(new THREE.CylinderGeometry(0.16, 0.12, 0.26, 12), new THREE.MeshStandardMaterial({ color: '#b8603e', roughness: 0.9 }), house, 1.75, FLOOR + 0.13, -D / 2 - 0.4);
   for (let k = 0; k < 5; k++) mesh(new THREE.SphereGeometry(0.08, 6, 5), k % 2 ? leafMat : geranium, house, 1.75 + (R() - 0.5) * 0.2, FLOOR + 0.32 + R() * 0.06, -D / 2 - 0.4 + (R() - 0.5) * 0.2, false);

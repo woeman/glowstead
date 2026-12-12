@@ -12,7 +12,7 @@ import { underpaint, dress, cardsFor } from './phototex.js';
 // The path's centre line, from the paddock's back fence to the roadhouse. Also read by ground.js,
 // so rocks and spinifex keep off it.
 export const YARD_PATH = [
-  [1.4, -2.9], [1.0, -5.8], [-0.1, -9.2], [0.2, -12.6], [-0.4, -15.8], [-1.0, -18.6], [-1.2, -21.4],
+  [1.4, -2.9], [0.0, -4.9], [-2.7, -6.6], [-3.9, -9.0], [-1.6, -11.4], [-0.5, -13.8], [-0.4, -15.8], [-1.0, -18.6], [-1.2, -21.4],
 ];
 
 const _up = new THREE.Vector3(0, 1, 0);

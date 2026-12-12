@@ -41,7 +41,7 @@ const LAYOUT = {
   // The farm's tiles, spread over the open ground round the garden beds (ground.js lays them out):
   // one square of tilled earth for each tile you own, planted straight into the ground in rows.
   // Tiles you don't own yet stay grass. Nothing is fenced.
-  field: { x0: 10.4, z0: -2.6, step: 1.25, size: 1.05 },
+  field: { x0: 10.4, z0: -2.6, step: 1.25, size: 1.2 },
   // The billboards stand out along the road past the roadhouse, where billboards belong,
   // and the yard runs straight from the paddock to the roadhouse's back step.
   billboard: { x: -19.5, z: -27, ry: 0.5 },
@@ -54,8 +54,8 @@ const LAYOUT = {
   // The clutter sits round the edges now (by Mabel and the tank), out of the way of the planted ground.
   tyres: [[7.6, -4.4, true, true], [8.3, -5.1, true, false], [7.2, -5.3, false, false], [-10.2, -0.6, true, true], [4.0, -4.0, true, true], [-9.6, 0.9, true, true]],
   drums: [[8.9, -1.4, 0], [9.1, -0.5, 1], [4.4, -5.6, 2], [-10.6, -3.6, 3], [6.6, -7.6, 0]],
-  crates: [[7.8, -2.6, 0.3], [-7.0, -4.4, 0.8]],
-  clothesline: { x: 1.8, z: -5.6, ry: 0.1 },
+  crates: [[7.8, -2.6, 0.3], [-8.0, -4.8, 0.8]],
+  clothesline: { x: -4.8, z: -3.2, ry: 0.1 },
   farmer: { x: 6.0, z: 0.9, ry: -Math.PI / 2 - 0.35 },
   dog: { x: 6.1, z: 2.0, ry: -2.3 },
 };
