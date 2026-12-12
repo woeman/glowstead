@@ -1,12 +1,12 @@
 // Walking tracks worn into the grass (Will, Dec 12): one from the road to the Galah Roadhouse's
 // front door, so anyone passing has a clear way in, and one from the end of the road to the
 // homestead's front gate. Bare red dirt trodden pale down the middle, with a scatter of gravel and
-// ragged grassy edges. Two flat ribbons, one shared texture: light on phones.
+// ragged grassy edges, lined with pale stones and little solar lights that glow after dark (Will
+// couldn't make them out at first). Two ribbons and three instanced meshes: light on phones.
 // Also read by ground.js, so nothing is planted on them and the grass and rocks keep off.
 import * as THREE from 'three';
 import { canvasTex, rng } from './util.js';
 import { heightAt } from './ground.js';
-import { underpaint, weatherOver } from './phototex.js';
 
 // Each track: its centre line [x, z] and half its width in metres.
 export const TRACKS = [
@@ -71,19 +71,12 @@ export function createTracks(scene) {
     }
   });
   tex.wrapT = THREE.RepeatWrapping;
-  // Will's dirt photo under the painted fade, so it reads as real ground.
-  underpaint(tex, 'dirt', (c, img, w, h) => {
-    const t = document.createElement('canvas');
-    t.width = w; t.height = h;
-    const g = t.getContext('2d');
-    g.drawImage(c.canvas, 0, 0);
-    weatherOver(g, img, w, h, 0.7);
-    c.save();
-    c.globalCompositeOperation = 'source-in';
-    c.drawImage(t, 0, 0);
-    c.restore();
-  });
-  const mat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  // Raised a little clear of the ground and drawn after it, so no bump in the grass can swallow it.
+  const mat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  const lift = (x, z) => Math.max(heightAt(x, z), heightAt(x + 0.3, z), heightAt(x - 0.3, z), heightAt(x, z + 0.3), heightAt(x, z - 0.3)) + 0.06;
+  const ACROSS = [-1, -0.5, 0, 0.5, 1];
+  const stones = [];
+  const lamps = [];
   const out = [];
   for (const { pts, w } of TRACKS) {
     const curve = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal');
@@ -94,21 +87,22 @@ export function createTracks(scene) {
     const ix = [];
     const pt = new THREE.Vector3();
     const tan = new THREE.Vector3();
+    const C = ACROSS.length;
     for (let i = 0; i <= N; i++) {
       const t = i / N;
       curve.getPointAt(t, pt);
       curve.getTangentAt(t, tan);
       // A touch wider where it meets the road, and wobbling a little like a trodden track does.
       const ww = w * (1 + (1 - t) * 0.25 + Math.sin(t * 17 + w) * 0.06);
-      for (const s of [-1, 1]) {
+      for (const s of ACROSS) {
         const x = pt.x - tan.z * ww * s;
         const z = pt.z + tan.x * ww * s;
-        p.push(x, heightAt(x, z) + 0.035, z);
-        uv.push(s < 0 ? 0 : 1, (t * len) / (w * 4));
+        p.push(x, lift(x, z), z);
+        uv.push((s + 1) / 2, (t * len) / (w * 4));
       }
       if (i < N) {
-        const k = i * 2;
-        ix.push(k, k + 2, k + 1, k + 1, k + 2, k + 3);
+        const k = i * C;
+        for (let c = 0; c < C - 1; c++) ix.push(k + c, k + c + C, k + c + 1, k + c + 1, k + c + C, k + c + C + 1);
       }
     }
     const geo = new THREE.BufferGeometry();
@@ -122,6 +116,62 @@ export function createTracks(scene) {
     m.userData.keep = true;
     scene.add(m);
     out.push(m);
+    // Pale stones lining both edges, so the track reads as a path from the cameras.
+    for (let d = 0.2; d < len - 0.1; d += 0.42 + R() * 0.12) {
+      const t = d / len;
+      curve.getPointAt(t, pt);
+      curve.getTangentAt(t, tan);
+      const ww = w * (1 + (1 - t) * 0.25) + 0.08;
+      for (const s of [-1, 1]) {
+        if (R() < 0.12) continue;
+        const x = pt.x - tan.z * ww * s + (R() - 0.5) * 0.06;
+        const z = pt.z + tan.x * ww * s + (R() - 0.5) * 0.06;
+        stones.push([x, heightAt(x, z) + 0.02, z, R() * 6, 0.7 + R() * 0.6]);
+      }
+    }
+    // Little solar garden lights every few metres, swapping sides, that glow warm after dark.
+    let side = 1;
+    for (let d = 1.0; d < len - 0.5; d += 2.4) {
+      const t = d / len;
+      curve.getPointAt(t, pt);
+      curve.getTangentAt(t, tan);
+      const ww = w * (1 + (1 - t) * 0.25) + 0.3;
+      const x = pt.x - tan.z * ww * side;
+      const z = pt.z + tan.x * ww * side;
+      lamps.push([x, heightAt(x, z), z]);
+      side = -side;
+    }
   }
-  return out;
+  const m4 = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const e = new THREE.Euler();
+  const v = new THREE.Vector3();
+  const sc = new THREE.Vector3();
+  const stoneGeo = new THREE.DodecahedronGeometry(0.11, 0);
+  const stoneMesh = new THREE.InstancedMesh(stoneGeo, new THREE.MeshStandardMaterial({ color: '#cbbfa8', roughness: 0.9 }), stones.length);
+  stones.forEach(([x, y, z, r, s], i) => {
+    stoneMesh.setMatrixAt(i, m4.compose(v.set(x, y, z), q.setFromEuler(e.set(r, r * 1.7, r * 0.6)), sc.set(s * 1.3, s * 0.55, s)));
+  });
+  stoneMesh.receiveShadow = true;
+  stoneMesh.userData.keep = true;
+  scene.add(stoneMesh);
+  const postGeo = new THREE.CylinderGeometry(0.022, 0.026, 0.42, 6);
+  postGeo.translate(0, 0.21, 0);
+  const capGeo = new THREE.CylinderGeometry(0.075, 0.06, 0.07, 10);
+  capGeo.translate(0, 0.45, 0);
+  const posts = new THREE.InstancedMesh(postGeo, new THREE.MeshStandardMaterial({ color: '#2c2c2a', roughness: 0.6, metalness: 0.5 }), lamps.length);
+  const capMat = new THREE.MeshStandardMaterial({ color: '#f0e4c8', emissive: '#ffb45a', emissiveIntensity: 0, roughness: 0.4 });
+  const caps = new THREE.InstancedMesh(capGeo, capMat, lamps.length);
+  lamps.forEach(([x, y, z], i) => {
+    m4.makeTranslation(x, y, z);
+    posts.setMatrixAt(i, m4);
+    caps.setMatrixAt(i, m4);
+  });
+  for (const o of [posts, caps]) { o.userData.keep = true; scene.add(o); }
+  return {
+    meshes: out,
+    update({ night = 0 } = {}) {
+      capMat.emissiveIntensity = night * 3.2;
+    },
+  };
 }

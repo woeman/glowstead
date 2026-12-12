@@ -9,7 +9,7 @@ import {
   newState, simulate, plant, water, harvest, refuel, isRipe, isDormant,
   hoursLeft, parseSave, serialise, HOUR, DAY, FUEL_MAX_H,
   START_FUEL_H, FUEL_RIGHT_H, FUEL_TRY_H, XP_RIGHT, XP_TRY, answer, startFocus, finishFocus, focusLeftMin, studyDays, dayKey,
-  FIELD_POS, FIELD_MAP, WIDE_TILES, PADDOCKS, FIELD_COUNT, weekIndex, seasonOf, fairOpen, nextFair, soilAfter, yieldOf, neighbours, WEEK, LOAN_RATE, loanRate, cashRate, pestFamily, buyTile, tilePrice, START_TILES, INSURE_PREMIUM, INSURE_PAYOUT, HANDS,
+  FIELD_POS, FIELD_MAP, WIDE_TILES, MOVED_FROM_642, PADDOCKS, FIELD_COUNT, weekIndex, seasonOf, fairOpen, nextFair, soilAfter, yieldOf, neighbours, WEEK, LOAN_RATE, loanRate, cashRate, pestFamily, buyTile, tilePrice, START_TILES, INSURE_PREMIUM, INSURE_PAYOUT, HANDS,
 } from '../js/state.js';
 import {
   sell, quote, demand, marketPrice, sellAllAtStall, buySeeds, inShop, cook, buyAnimal, offers, acceptContract, deliver,
@@ -596,12 +596,33 @@ test('saves from the 691-tile farm lose only the tiles under the back pond and t
   const seeds = old.seeds.wheat || 0;
   const back = parseSave(serialise(old));
   assert.equal(back.fields.length, FIELD_COUNT);
-  assert.equal(back.fields[300].crop, 'wheat');
-  // 690 had 49 gone tiles before it, all of them.
-  assert.equal(back.fields[690 - 49].crop, 'wheat');
+  assert.equal(back.fields[MOVED_FROM_642[300]].crop, 'wheat');
+  // 690 had 49 gone tiles before it, all of them; then layout 3 moved it.
+  assert.equal(back.fields[MOVED_FROM_642[690 - 49]].crop, 'wheat');
   assert.equal(back.fields.filter((f) => f.crop).length, 2);
   assert.equal(back.cash, cash + 30);
   assert.equal(back.seeds.wheat, seeds + 1);
+  // Loading again changes nothing.
+  assert.deepEqual(parseSave(serialise(back)).fields, back.fields);
+});
+test('saves from the 642-tile farm keep every tile at the same spot on the ground', () => {
+  const old = calm(T0);
+  old.tileLayout = 2;
+  old.fields = Array.from({ length: 642 }, (_, i) => Object.assign({}, old.fields[0], { owned: i < START_TILES, crop: null }));
+  for (const i of [5, 200, 500, 641]) Object.assign(old.fields[i], { owned: true, crop: 'wheat' });
+  const cash = old.cash;
+  const back = parseSave(serialise(old));
+  assert.equal(back.fields.length, FIELD_COUNT);
+  assert.equal(back.tileLayout, 3);
+  for (const i of [5, 200, 500, 641]) {
+    assert.equal(back.fields[MOVED_FROM_642[i]].crop, 'wheat');
+    assert.ok(back.fields[MOVED_FROM_642[i]].owned);
+  }
+  assert.equal(back.fields.filter((f) => f.crop).length, 4);
+  assert.equal(back.fields.filter((f) => f.owned).length, START_TILES + 4 - (5 < START_TILES ? 1 : 0));
+  assert.equal(back.cash, cash);
+  assert.equal(new Set(MOVED_FROM_642).size, 642);
+  for (let i = 0; i < 136; i++) assert.equal(MOVED_FROM_642[i], i);
   // Loading again changes nothing.
   assert.deepEqual(parseSave(serialise(back)).fields, back.fields);
 });

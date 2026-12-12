@@ -57,7 +57,16 @@ function rustPaint(R, base, { size = 512, wear = 0.5, label = null } = {}) {
   });
 }
 
-export function createJunk(scene, T) {
+// Where the big pieces stand. Will (Dec 12) had the caravan, the containers and the solar array
+// moved just off the green, still beside the farm, so the plantable ground is clear, and the dish
+// put up on the homestead's roof (scene3d.js passes where that is).
+export const JUNK_AT = {
+  caravan: { x: -34.5, z: 2.5, ry: 1.75 },
+  containers: [{ x: -33.5, z: -22.5, ry: 1.45 }, { x: -34.2, z: -19.2, ry: 1.52 }, { x: 37.5, z: -15, ry: -1.6 }],
+  solar: { x: -35.5, z: -9.5, ry: 1.57 },
+};
+
+export function createJunk(scene, T, { dish: dishAt = null } = {}) {
   const R = rng(5150);
   const animated = [];
   const ground = (x, z) => heightAt(x, z);
@@ -152,13 +161,14 @@ export function createJunk(scene, T) {
     contactShadow(gp, 0, 0, L * 0.6, W * 0.75, 0.6);
     return gp;
   };
-  container(-22, -21, 0.4, '#4f7f7a', 'GLOBAL FREIGHT', 0.5, 0.03);
-  container(-21.6, -18.2, 0.48, '#a84a32', '', 0.2, 0);
-  container(27, -16, -1.1, '#c8a050', 'SEASIDE LOGISTICS', 1.1, -0.08);
+  const [c1, c2, c3] = JUNK_AT.containers;
+  container(c1.x, c1.z, c1.ry, '#4f7f7a', 'GLOBAL FREIGHT', 0.5, 0.03);
+  container(c2.x, c2.z, c2.ry, '#a84a32', '', 0.2, 0);
+  container(c3.x, c3.z, c3.ry, '#c8a050', 'SEASIDE LOGISTICS', 1.1, -0.08);
 
   // ---------------- An old caravan on blocks, where the drone lives ----------------
   {
-    const cv = group(-15.5, 4, 2.2, 0);
+    const cv = group(JUNK_AT.caravan.x, JUNK_AT.caravan.z, JUNK_AT.caravan.ry, 0);
     // Ribbed aluminium sides: fine vertical ribs in the bump map, rust weeping from the rivet lines.
     const ribs = canvasTex(512, 64, (g, w, h) => {
       for (let x = 0; x < w; x++) { const v = 128 + Math.sin((x / 6.4) * Math.PI * 2) * 90; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(x, 0, 1, h); }
@@ -321,7 +331,7 @@ export function createJunk(scene, T) {
     });
     const panelMat = M({ map: sol, roughness: 0.18, metalness: 0.6, envMapIntensity: 1.6 });
     weather(sol, 'solar', 0.5);
-    const arr = group(-17.5, -7, 0.5, 0);
+    const arr = group(JUNK_AT.solar.x, JUNK_AT.solar.z, JUNK_AT.solar.ry, 0);
     for (let row = 0; row < 2; row++) {
       for (let k = 0; k < 4; k++) {
         const x = -3.3 + k * 2.2;
@@ -389,11 +399,24 @@ export function createJunk(scene, T) {
   // ---------------- Satellite dish by the homestead, slowly tracking something ----------------
   const dishPivot = new THREE.Group();
   {
-    const sd = group(19.5, -1.5, -0.6, 0);
+    // Up on the homestead's roof, on a short mast bolted to the ridge (Will, Dec 12).
+    const sd = dishAt ? new THREE.Group() : group(19.5, -1.5, -0.6, 0);
+    if (dishAt) {
+      sd.position.set(dishAt.x, dishAt.y, dishAt.z);
+      sd.rotation.y = dishAt.ry;
+      sd.scale.setScalar(0.7);
+      sd.userData.junk = true;
+      scene.add(sd);
+    }
+    const mastH = dishAt ? 1.3 : 2.2;
     const white = M({ color: '#e8e4dc', roughness: 0.45, metalness: 0.2, side: THREE.DoubleSide });
-    add(new THREE.CylinderGeometry(0.12, 0.16, 2.2, 10), darkMetal, sd, 0, 1.1, 0);
-    add(new THREE.BoxGeometry(0.9, 0.2, 0.9), M({ map: T.concrete.map, color: '#8a8074' }), sd, 0, 0.1, 0, false);
-    dishPivot.position.y = 2.2;
+    add(new THREE.CylinderGeometry(0.12, 0.16, mastH, 10), darkMetal, sd, 0, mastH / 2, 0);
+    if (dishAt) for (const a of [0.4, 2.5, 4.6]) {
+      const stay = add(new THREE.CylinderGeometry(0.02, 0.02, 1.1, 5), darkMetal, sd, Math.cos(a) * 0.35, 0.4, Math.sin(a) * 0.35, false);
+      stay.rotation.set(Math.sin(a) * 0.7, 0, -Math.cos(a) * 0.7);
+    }
+    else add(new THREE.BoxGeometry(0.9, 0.2, 0.9), M({ map: T.concrete.map, color: '#8a8074' }), sd, 0, 0.1, 0, false);
+    dishPivot.position.y = mastH;
     dishPivot.userData.keep = true;
     sd.add(dishPivot);
     const bowl = add(new THREE.SphereGeometry(1.5, 28, 10, 0, Math.PI * 2, 0, 0.62), white, dishPivot, 0, 0.6, 0);
@@ -403,7 +426,7 @@ export function createJunk(scene, T) {
     void feedArm;
     add(new THREE.CylinderGeometry(0.08, 0.06, 0.2, 10), darkMetal, dishPivot, 0, 1.55, 0);
     dishPivot.rotation.x = -0.9;
-    contactShadow(sd, 0, 0, 1.6, 1.6, 0.45);
+    if (!dishAt) contactShadow(sd, 0, 0, 1.6, 1.6, 0.45);
     animated.push((t) => { dishPivot.rotation.y = Math.sin(t * 0.05) * 0.6; dishPivot.rotation.x = -0.9 + Math.sin(t * 0.031) * 0.12; });
   }
 
@@ -462,7 +485,7 @@ export function createJunk(scene, T) {
     // It also goes home while you're down close to the beds, so it never buzzes across the lens.
     const close = cam && cam.y < 6 && Math.hypot(cam.x - 2, cam.z) < 11;
     if (dormant || close) {
-      drone.position.lerp(new THREE.Vector3(-15.5, 3.2, 4), close ? 0.04 : 0.02);
+      drone.position.lerp(new THREE.Vector3(JUNK_AT.caravan.x, heightAt(JUNK_AT.caravan.x, JUNK_AT.caravan.z) + 3.2, JUNK_AT.caravan.z), close ? 0.04 : 0.02);
       spray.visible = false;
       return;
     }
