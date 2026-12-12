@@ -226,14 +226,15 @@ function frame(ms) {
 }
 
 // The finished farm (Will, Dec 12): a picture of every tile planted and ripe, so the end goal is
-// on show. It's only a picture: the save underneath is untouched. Since the app review (Will, Dec 12)
-// the farm opens on your own farm, and the switch (under the camera bar, and in the shed) shows the
-// finished farm. The choice is kept on this device.
-const SHOWCASE_KEY = 'glowstead-showcase';
-let showcase = (() => { try { return store.getItem(SHOWCASE_KEY) === 'on'; } catch (e) { return false; } })();
-function setShowcase(on) {
+// on show. It's only a picture: the save underneath is untouched. The farm opens on the finished
+// farm (Will, Dec 12, confirmed again after the app review); the switch (under the camera bar, and in
+// the shed) shows your own farm. A choice made with the switch is kept on this device. The key is new,
+// so phones that stored "your farm" during the short own-farm-first spell open on the finished farm again.
+const SHOWCASE_KEY = 'glowstead-showcase-v2';
+let showcase = (() => { try { return store.getItem(SHOWCASE_KEY) !== 'off'; } catch (e) { return true; } })();
+function setShowcase(on, keep = true) {
   showcase = on;
-  try { store.setItem(SHOWCASE_KEY, on ? 'on' : 'off'); } catch (e) { /* ignore */ }
+  if (keep) { try { store.setItem(SHOWCASE_KEY, on ? 'on' : 'off'); } catch (e) { /* ignore */ } }
   const b = document.getElementById('showcaseBtn');
   if (b) {
     b.classList.toggle('on', on);
@@ -246,7 +247,7 @@ function setShowcase(on) {
   b.className = 'showcase-btn';
   b.onclick = () => setShowcase(!showcase);
   document.body.appendChild(b);
-  setShowcase(showcase);
+  setShowcase(showcase, false);
 }
 
 function localHour(t) {
