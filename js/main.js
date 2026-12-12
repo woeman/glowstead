@@ -832,10 +832,13 @@ function fieldMapHTML(tiles) {
     if (PADDOCKS[k]) {
       const i = at[`${c},${r}`];
       let fence = '';
-      if (ch(c, r - 1) !== k) fence += ' fn';
-      if (ch(c + 1, r) !== k) fence += ' fe';
-      if (ch(c, r + 1) !== k) fence += ' fs';
-      if (ch(c - 1, r) !== k) fence += ' fw';
+      // Open ground has no fences.
+      if (!PADDOCKS[k].open) {
+        if (ch(c, r - 1) !== k) fence += ' fn';
+        if (ch(c + 1, r) !== k) fence += ' fe';
+        if (ch(c, r + 1) !== k) fence += ' fs';
+        if (ch(c - 1, r) !== k) fence += ' fw';
+      }
       if (PADDOCKS[k].terrace) fence += ' terr';
       out.push(tiles[i].replace('class="tile', `class="tile${fence}`).replace('style="', `style="${area};`));
       return;
@@ -880,7 +883,7 @@ function officeFields(t) {
     const g = glut(state, id);
     return `<span class="mix${g < 1 ? ' over' : ''}" style="--c:${CROPS[id].glow}">${esc(CROPS[id].name)} ${Math.round(plantedShare(state, id) * 100)}%${g < 1 ? ` · price ×${g.toFixed(2)}` : ''}</span>`;
   }).join('');
-  let panel = '<p class="muted">Tap a tile to plan it. Each fenced paddock is its own patch of ground.</p>';
+  let panel = '<p class="muted">Tap a tile to plan it. Every patch of ground on the farm can be planted; the fenced paddocks are the old ones.</p>';
   const p = F[tileSel];
   if (p) panel = '';
   if (p) {
@@ -1208,6 +1211,7 @@ function welcomeBack(awayH, result) {
 function firstVisit() {
   showModal(`<h2>Welcome to Glowstead</h2>
     <p>A sleepy country town where a few locals with a shed full of tools and a clever computer cracked fusion. Now the town runs off-grid on Mabel, the little fusion reactor out the back, and her glow grows crops nobody has seen before. Bigger, faster, and a bit luminous.</p>
+    <p>That patch of green round the farm is their work too. They bioengineered the soil, and within reach of the homestead the dust has turned back into ground that grows things again. Every bit of it can be planted.</p>
     <ul>
       <li>Study to keep Mabel running. Each right answer is ${FUEL_RIGHT_H} hours of power, and a full tank lasts 8 days.</li>
       <li>Tap a garden bed to plant, water and harvest. The Farm office has the fields, the market and the rest.</li>

@@ -899,15 +899,50 @@ export function createHomestead(scene, T, at) {
     f.rotation.y = R() * 3;
   }
 
-  // ---------------- A skillion lean-to at the back, older and rustier ----------------
-  const LW = 5.5;
-  const LD = 2.4;
-  const lt = new THREE.Group();
-  lt.position.set(-1.6, 0, -D / 2 - LD / 2);
-  house.add(lt);
-  mesh(uvScale(new THREE.BoxGeometry(LW, 2.5, LD), 2, 1), stoneMat, lt, 0, 1.25, 0);
-  const sk = mesh(uvScale(new THREE.PlaneGeometry(LW + 0.4, LD + 0.5), 4, 1), rustSheet, lt, 0, 2.75, -0.05);
-  sk.rotation.x = -Math.PI / 2 + 0.22;
+  // ---------------- The back porch, looking out over the back yard ----------------
+  // The same hardwood boards, iron posts and candy-striped bullnose as the front, a back door
+  // with a fly screen, two old cane chairs and a tea crate for a table, and steps down to the lawn.
+  const BVD = 2.0;
+  const BZ = -(D / 2 + BVD);
+  const bz = -D / 2 - 0.03;
+  mesh(uvScale(new THREE.BoxGeometry(W + 0.2, 0.12, BVD), 5, 1), boardMat, house, 0, FLOOR - 0.06, -D / 2 - BVD / 2);
+  mesh(new THREE.BoxGeometry(W + 0.3, 0.2, 0.16), timber, house, 0, FLOOR - 0.12, BZ);
+  for (const x of postXs) {
+    mesh(new THREE.CylinderGeometry(0.05, 0.05, postH, 10), ironTrim, house, x, FLOOR + postH / 2, BZ + 0.12);
+    mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.28, 10), ironTrim, house, x, FLOOR + 0.14, BZ + 0.12);
+  }
+  for (let k = 0; k < postXs.length - 1; k++) {
+    const x0 = postXs[k] + 0.05, x1 = postXs[k + 1] - 0.05;
+    mesh(uvScale(new THREE.PlaneGeometry(x1 - x0, FH), Math.max(1, Math.round((x1 - x0) / 0.8)), 1), laceMat, house, (x0 + x1) / 2, friezeTop - FH / 2, BZ + 0.12, false);
+    mesh(new THREE.BoxGeometry(x1 - x0, 0.03, 0.03), ironTrim, house, (x0 + x1) / 2, friezeTop - FH, BZ + 0.12, false);
+  }
+  mesh(new THREE.BoxGeometry(W - 0.2, 0.12, 0.12), ironTrim, house, 0, FLOOR + postH + 0.02, BZ + 0.12);
+  const br = mesh(bullnose(W + 0.2, BVD + 0.05, TOP - (FLOOR + postH) - 0.1), stripeMat, house, 0, TOP - 0.15, -D / 2);
+  br.rotation.y = Math.PI;
+  // The back door: the same green panels, with a timber fly-screen door half open in front.
+  mesh(new THREE.BoxGeometry(DW + 0.3, DH + 0.2, 0.06), cream, house, 0.8, FLOOR + (DH + 0.2) / 2, bz - 0.01, false);
+  const bd = mesh(new THREE.PlaneGeometry(DW, DH), doorMat, house, 0.8, FLOOR + DH / 2, bz - 0.05, false);
+  bd.rotation.y = Math.PI;
+  const screen = new THREE.Group();
+  screen.position.set(0.8 + DW / 2, FLOOR, bz - 0.08);
+  screen.rotation.y = Math.PI + 0.6;
+  house.add(screen);
+  for (const [w, h, x, y] of [[0.06, DH, 0.03, DH / 2], [0.06, DH, DW - 0.03, DH / 2], [DW, 0.06, DW / 2, 0.03], [DW, 0.06, DW / 2, DH - 0.03], [DW, 0.06, DW / 2, DH * 0.45]]) {
+    mesh(new THREE.BoxGeometry(w, h, 0.04), timber, screen, x, y, 0, false);
+  }
+  mesh(new THREE.PlaneGeometry(DW - 0.1, DH - 0.1), new THREE.MeshStandardMaterial({ color: '#30302c', transparent: true, opacity: 0.35, side: THREE.DoubleSide, roughness: 0.9 }), screen, DW / 2, DH / 2, 0, false);
+  sash(-2.6, bz, Math.PI, winMat2);
+  // Steps down to the back lawn, in front of the door.
+  mesh(uvScale(new THREE.BoxGeometry(1.4, 0.16, 0.45), 0.6, 0.1), stoneMat, house, 0.8, FLOOR - 0.24, BZ - 0.22);
+  // Two chairs facing out over the yard, and a tea crate between them with a teapot.
+  chair(-3.4, -D / 2 - 1.1, 0.5);
+  chair(-1.7, -D / 2 - 1.25, -0.2);
+  mesh(new THREE.BoxGeometry(0.5, 0.42, 0.38), timber, house, -2.55, FLOOR + 0.21, -D / 2 - 1.35);
+  mesh(new THREE.SphereGeometry(0.1, 12, 8), new THREE.MeshStandardMaterial({ color: '#c8503a', roughness: 0.4, metalness: 0.2 }), house, -2.5, FLOOR + 0.52, -D / 2 - 1.35);
+  // A pot of geraniums on the steps and a hanging basket of ferns.
+  mesh(new THREE.CylinderGeometry(0.16, 0.12, 0.26, 12), new THREE.MeshStandardMaterial({ color: '#b8603e', roughness: 0.9 }), house, 1.75, FLOOR + 0.13, -D / 2 - 0.4);
+  for (let k = 0; k < 5; k++) mesh(new THREE.SphereGeometry(0.08, 6, 5), k % 2 ? leafMat : geranium, house, 1.75 + (R() - 0.5) * 0.2, FLOOR + 0.32 + R() * 0.06, -D / 2 - 0.4 + (R() - 0.5) * 0.2, false);
+  mesh(new THREE.SphereGeometry(0.28, 10, 8), leafMat, house, 3.6, FLOOR + postH - 0.55, BZ + 0.5, false);
 
   // Lights for the evening.
   const houseLight = new THREE.PointLight('#ffc070', 0, 10, 1.8);

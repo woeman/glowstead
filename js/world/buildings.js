@@ -1,4 +1,4 @@
-// The farmhouse, rainwater tank, windmill, fence, billboard, sign, and the yard clutter
+// The farmhouse, rainwater tank, power pole, billboard, sign, and the yard clutter
 // (tyres, drums, crates, the washing line) that makes the place look lived in.
 import * as THREE from 'three';
 import { rng, canvasTex, corrugatedSheet, contactShadow, bakeShallow } from './util.js';
@@ -114,78 +114,7 @@ export function createBuildings(scene, T, L) {
   mesh(new THREE.CylinderGeometry(0.03, 0.03, SH, 8), darkMetal, tank, 0.95, SH / 2 + 0.15, 0.3);
   mesh(new THREE.BoxGeometry(0.12, 0.06, 0.06), new THREE.MeshStandardMaterial({ color: '#a8302a', roughness: 0.6 }), tank, 0.95, 0.9, 0.36, false);
 
-  // ---------------- Windmill ----------------
-  const mill = new THREE.Group();
-  mill.position.set(L.mill.x, heightAt(L.mill.x, L.mill.z), L.mill.z);
-  mill.rotation.y = 0.5;
-  scene.add(mill);
-  const steelLat = new THREE.MeshStandardMaterial({ color: '#7a6658', roughness: 0.75, metalness: 0.55, map: T.iron.map });
-  const MH = 9;
-  const base = 1.3;
-  const top = 0.22;
-  const corner = (sx, sz, y) => {
-    const k = y / MH;
-    const r = base + (top - base) * k;
-    return new THREE.Vector3(sx * r, y, sz * r);
-  };
-  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
-  corners.forEach(([sx, sz]) => beam(corner(sx, sz, 0), corner(sx, sz, MH), 0.07, steelLat, mill));
-  for (let y = 1.2, i = 0; y < MH - 0.5; y += 1.6, i++) {
-    for (let k = 0; k < 4; k++) {
-      const [ax, az] = corners[k];
-      const [bx, bz] = corners[(k + 1) % 4];
-      beam(corner(ax, az, y), corner(bx, bz, y), 0.04, steelLat, mill, false);
-      beam(corner(ax, az, y), corner(bx, bz, Math.min(MH - 0.3, y + 1.6)), 0.025, steelLat, mill, false);
-    }
-  }
-  // Platform, head and turning fan.
-  mesh(new THREE.BoxGeometry(0.9, 0.05, 0.9), darkTimber, mill, 0, MH - 0.7, 0);
-  const head = new THREE.Group();
-  head.position.set(0, MH, 0);
-  mill.add(head);
-  mesh(new THREE.BoxGeometry(0.3, 0.3, 0.7), darkMetal, head, 0, 0, 0);
-  const fan = new THREE.Group();
-  fan.userData.keep = true;
-  fan.position.set(0, 0, 0.5);
-  head.add(fan);
-  const bladeMat = new THREE.MeshStandardMaterial({ color: '#c8c0ac', roughness: 0.55, metalness: 0.5, side: THREE.DoubleSide, map: T.iron.map });
-  const bladeRust = new THREE.MeshStandardMaterial({ color: '#a86040', roughness: 0.8, metalness: 0.35, side: THREE.DoubleSide, map: T.iron.map });
-  const bladeNew = new THREE.MeshStandardMaterial({ color: '#e8e4dc', roughness: 0.4, metalness: 0.6, side: THREE.DoubleSide });
-  const bladeGeo = new THREE.PlaneGeometry(0.34, 1.35, 1, 4);
-  {
-    const p = bladeGeo.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i);
-      const y = p.getY(i);
-      p.setX(i, x * (0.6 + (y + 0.675) / 1.35 * 0.5));
-      p.setZ(i, Math.abs(x) * 0.25);
-    }
-    bladeGeo.translate(0, 1.05, 0);
-    bladeGeo.computeVertexNormals();
-  }
-  const NB = 18;
-  for (let k = 0; k < NB; k++) {
-    const mat = k % 7 === 3 ? bladeNew : k % 5 === 0 ? bladeRust : bladeMat;
-    const b = new THREE.Mesh(bladeGeo, mat);
-    b.rotation.z = (k / NB) * Math.PI * 2;
-    b.rotateY(0.55);
-    b.castShadow = true;
-    fan.add(b);
-  }
-  for (const r of [0.6, 1.62]) {
-    const ring = mesh(new THREE.TorusGeometry(r, 0.02, 6, 48), darkMetal, fan, 0, 0, 0, false);
-    ring.rotation.set(0, 0, 0);
-  }
-  mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.2, 12), darkMetal, fan).rotation.x = Math.PI / 2;
-  // Tail boom and vane.
-  beam(new THREE.Vector3(0, 0, -0.2), new THREE.Vector3(0, 0.05, -2.0), 0.05, darkMetal, head);
-  const vane = mesh(uvScale(new THREE.PlaneGeometry(1.4, 0.8), 1, 1), bladeRust, head, 0, 0.1, -2.1);
-  vane.rotation.y = Math.PI / 2;
-  // A solar panel bolted on half way up.
-  solarPanel(mill, 0, 5.0, base * 0.55 + 0.25, -1.0, 0);
-  // Pump rod and a trough at the bottom.
-  mesh(new THREE.CylinderGeometry(0.02, 0.02, MH, 6), darkMetal, mill, 0, MH / 2, 0, false);
-  mesh(new THREE.BoxGeometry(2.0, 0.4, 0.6), new THREE.MeshStandardMaterial({ color: '#8a8a84', roughness: 0.9, map: T.concrete.map }), mill, 1.8, 0.2, 0.6);
+  // (The windmill that stood beside the tank was taken down: Will, Dec 12.)
 
   // Power pole with sagging wires to the house.
   const pole = new THREE.Group();
@@ -203,49 +132,7 @@ export function createBuildings(scene, T, L) {
     scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(c.getPoints(16)), wireMat));
   }
 
-  // ---------------- Fence round the paddock, with a wire gate ----------------
-  const { x0, x1, z0, z1 } = L.fence;
-  const posts = [];
-  const nX = 9;
-  const nZ = 5;
-  for (let i = 0; i <= nX; i++) { const x = x0 + (i / nX) * (x1 - x0); posts.push([x, z0]); if (Math.abs(x - 1.6) > 0.7) posts.push([x, z1]); }
-  for (let i = 1; i < nZ; i++) { const z = z0 + (i / nZ) * (z1 - z0); posts.push([x0, z], [x1, z]); }
-  const postGeo = new THREE.CylinderGeometry(0.035, 0.045, 0.85, 6);
-  const fencePost = new THREE.MeshStandardMaterial({ map: T.oldWood.map, bumpMap: T.oldWood.bump, bumpScale: 2, color: '#a89880', roughness: 0.95 });
-  posts.forEach(([x, z]) => {
-    const p = mesh(postGeo, fencePost, scene, x, 0.42, z);
-    p.rotation.set((R() - 0.5) * 0.08, R() * 3, (R() - 0.5) * 0.08);
-    p.scale.y = 0.9 + R() * 0.2;
-  });
-  const gateL = 1.0;
-  const gateR = 2.2;
-  for (const yy of [0.3, 0.52, 0.74]) {
-    const pts = [[gateL, z1], [x0, z1], [x0, z0], [x1, z0], [x1, z1], [gateR, z1]].map(([x, z]) => new THREE.Vector3(x, yy + (R() - 0.5) * 0.02, z));
-    scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), wireMat));
-  }
-  // The gate: a steel frame with mesh, left half open.
-  const gate = new THREE.Group();
-  gate.position.set(gateL, 0, z1);
-  gate.rotation.y = -0.9;
-  scene.add(gate);
-  const gw = gateR - gateL;
-  for (const [a, b] of [[[0, 0.12], [gw, 0.12]], [[0, 0.8], [gw, 0.8]], [[0, 0.12], [0, 0.8]], [[gw, 0.12], [gw, 0.8]], [[0, 0.12], [gw, 0.8]]]) {
-    beam(new THREE.Vector3(a[0], a[1], 0), new THREE.Vector3(b[0], b[1], 0), 0.035, darkMetal, gate, false);
-  }
-  const meshTex = canvasTex(128, 128, (g, w) => {
-    g.clearRect(0, 0, w, w);
-    g.strokeStyle = '#9a9a92';
-    g.lineWidth = 3;
-    for (let k = -w; k < w * 2; k += 16) {
-      g.beginPath(); g.moveTo(k, 0); g.lineTo(k + w, w); g.stroke();
-      g.beginPath(); g.moveTo(k + w, 0); g.lineTo(k, w); g.stroke();
-    }
-  });
-  meshTex.wrapS = meshTex.wrapT = THREE.RepeatWrapping;
-  meshTex.repeat.set(gw * 4, 3.2);
-  const gm = mesh(new THREE.PlaneGeometry(gw, 0.66), new THREE.MeshStandardMaterial({ map: meshTex, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide, metalness: 0.5, roughness: 0.6 }), gate, gw / 2, 0.46, 0, true);
-  gm.castShadow = true;
-  mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.9, 8), fencePost, scene, gateR, 0.45, z1);
+  // (No fence round the paddock any more: Will wanted the front farm open, Dec 12.)
 
   // ---------------- Billboard ----------------
   const bb = new THREE.Group();
@@ -385,12 +272,10 @@ export function createBuildings(scene, T, L) {
     }
   }
 
-  bakeShallow(fan);
 
   function update(t, { night, wind }) {
     const n = Math.max(0, night - 0.3);
     homestead.update(t, { night });
-    fan.rotation.z = -t * 0.9 * wind;
     clothes.forEach((c, k) => {
       c.rotation.x = 0.15 * wind + Math.sin(t * 1.6 + k) * 0.12 * wind;
       c.rotation.y = Math.sin(t * 0.9 + k * 2) * 0.08;

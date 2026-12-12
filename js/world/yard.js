@@ -1,7 +1,7 @@
 // The back yard: one lived-in yard that ties the farm, the cottage and the Galah Roadhouse together.
-// A flagstone path with saw-tooth brick edging runs from a stile over the back fence of the paddock,
+// A flagstone path with saw-tooth brick edging runs from the paddock,
 // under the washing, past a fire pit with a retired couch and a vine-covered pergola with a long
-// table made from an old door, through a timber arch and on to the roadhouse's back step.
+// table made from an old door, and on to the roadhouse.
 // Festoon lights strung on poles zig-zag over the path and glow warm at night.
 import * as THREE from 'three';
 import { rng, canvasTex, contactShadow, bakeGroup } from './util.js';
@@ -240,16 +240,6 @@ export function createYard(scene, T) {
   edging.receiveShadow = true;
   scene.add(edging);
 
-  // A low stile where the path meets the paddock's back fence.
-  {
-    const s = place(1.4, -2.55, 0.12);
-    for (const x of [-0.45, 0.45]) add(new THREE.BoxGeometry(0.09, 1.0, 0.09), greyTimber, x, 0.5, 0, s);
-    add(new THREE.BoxGeometry(1.1, 0.06, 0.3), timber, 0, 0.3, -0.35, s);
-    add(new THREE.BoxGeometry(1.1, 0.06, 0.3), timber, 0, 0.3, 0.35, s);
-    add(new THREE.BoxGeometry(1.0, 0.06, 0.22), timber, 0, 0.62, 0, s);
-    for (const z of [-0.35, 0.35]) for (const x of [-0.45, 0.45]) add(new THREE.BoxGeometry(0.06, 0.3, 0.06), greyTimber, x, 0.15, z, s);
-  }
-
   // ---- Festoon lights on poles, zig-zagging across the path ----
   const poles = [];
   [0.04, 0.24, 0.45, 0.66, 0.86, 0.99].forEach((t, k) => {
@@ -485,38 +475,6 @@ export function createYard(scene, T) {
   };
   for (const [t, off] of [[0.02, 1.0], [0.03, -1.0], [0.55, 1.05], [0.93, -1.05], [0.95, 1.05]]) geranium(...side(t, off));
   for (const [t, off, m] of [[0.12, 1.1, YELLOW], [0.18, -1.15, PINK], [0.33, 1.1, YELLOW], [0.4, -1.2, YELLOW], [0.62, -1.15, PINK], [0.75, 1.1, YELLOW], [0.8, -1.15, YELLOW]]) daisies(...side(t, off), m);
-
-  // ---- A timber arch at the roadhouse end, with a sign hung on chains ----
-  {
-    curve.getPointAt(0.93, pt);
-    curve.getTangentAt(0.93, tan);
-    const a = place(pt.x, pt.z, Math.atan2(tan.x, tan.z));
-    for (const x of [-1.0, 1.0]) add(new THREE.BoxGeometry(0.12, 2.6, 0.12), greyTimber, x, 1.25, 0, a);
-    add(new THREE.BoxGeometry(2.5, 0.14, 0.16), timber, 0, 2.6, 0, a);
-    for (const x of [-0.9, 0.9]) {
-      const br = add(new THREE.BoxGeometry(0.07, 0.5, 0.07), timber, x * 0.86, 2.4, 0, a);
-      br.rotation.z = x > 0 ? 0.8 : -0.8;
-    }
-    const signTex = canvasTex(512, 160, (c, w, h) => {
-      c.fillStyle = '#d8c8a8';
-      c.fillRect(0, 0, w, h);
-      for (let i = 0; i < 40; i++) { c.fillStyle = `rgba(120,90,60,${0.1 + R() * 0.2})`; c.fillRect(0, R() * h, w, 1 + R() * 2); }
-      c.fillStyle = '#9a2a24';
-      c.font = '700 54px "Stencil", "Black Ops One", "Arial Black", sans-serif';
-      c.textAlign = 'center';
-      c.fillText('THE GALAH', w / 2, 62);
-      c.fillStyle = '#2a2420';
-      c.font = '600 28px "Arial Narrow", Arial, sans-serif';
-      c.fillText('SHORTCUT  ·  PIES THIS WAY', w / 2, 102);
-      c.font = 'italic 22px Georgia, serif';
-      c.fillText('Beware of the kelpie. She will lick you.', w / 2, 138);
-    });
-    const plank = add(new THREE.BoxGeometry(1.5, 0.46, 0.04), new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.85 }), 0, 1.98, 0, a);
-    plank.rotation.y = Math.PI;
-    for (const x of [-0.6, 0.6]) add(new THREE.CylinderGeometry(0.008, 0.008, 0.36, 3), wire, x, 2.36, 0, a, false);
-    contactShadow(a, -1, 0, 0.2, 0.2, 0.4);
-    contactShadow(a, 1, 0, 0.2, 0.2, 0.4);
-  }
 
   // ---- A finger post where the path bends, for anyone who's forgotten where everything is ----
   {

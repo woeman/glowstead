@@ -35,20 +35,21 @@ export const INSURE_PAYOUT = 15; // paid for each 6-hour storm while crops are g
 export const LOAN_RATE = 0.03; // the tractor loan's usual rate per week (the real one follows the Gazette's cash rate)
 // The fields: a top-down map of paddocks for planning, beside the six garden beds the cameras watch.
 // One letter per square of the map. Paddock letters are tiles you can farm; the rest is the farm around them:
-// T gum tree, ~ creek, = the track, S the shed, D the dam, . grass.
+// T gum tree, ~ creek, = the track, S the shed, D the dam. Every other square (o) is open ground,
+// unfenced and yours to plant once you take it on, so the whole farm can be farmed.
 export const FIELD_MAP = [
-  'TcccT.ddT',
-  '.ccc..ddd',
-  '~....=...',
-  '.~aa.=..T',
-  'e.~aa=SS.',
-  'ee.~.=SS.',
-  'eee.~=hhh',
-  'TT..D=hhh',
-  '....D=...',
-  'fff.~=ggT',
-  '.ff.~=gg.',
-  'T...~=...',
+  'TcccToddT',
+  'occcooddd',
+  '~oooo=ooo',
+  'o~aao=ooT',
+  'eo~aa=SSo',
+  'eeo~o=SSo',
+  'eeeo~=hhh',
+  'TTooD=hhh',
+  'ooooD=ooo',
+  'fffo~=ggT',
+  'offo~=ggo',
+  'Tooo~=ooo',
 ];
 export const FIELD_COLS = FIELD_MAP[0].length;
 export const FIELD_ROWS = FIELD_MAP.length;
@@ -60,12 +61,14 @@ export const PADDOCKS = {
   e: { name: 'Gully paddock' },
   f: { name: 'Bottom paddock' },
   g: { name: 'Dam paddock' },
+  o: { name: 'Open ground', open: true },
 };
 // Every farmable square in order: the house beds first (you start owning those), then the rest as you read the map.
 export const FIELD_POS = (() => {
   const out = [];
   FIELD_MAP.forEach((line, r) => [...line].forEach((ch, c) => { if (PADDOCKS[ch]) out.push({ c, r, pad: ch }); }));
-  return out.filter((q) => q.pad === 'h').concat(out.filter((q) => q.pad !== 'h'));
+  // The open ground comes last, so tiles in saves from before it was farmable keep their numbers.
+  return out.filter((q) => q.pad === 'h').concat(out.filter((q) => q.pad !== 'h' && q.pad !== 'o'), out.filter((q) => q.pad === 'o'));
 })();
 export const FIELD_COUNT = FIELD_POS.length;
 export const START_TILES = 6;
@@ -550,8 +553,10 @@ export function parseSave(text) {
   while (merged.plots.length < PLOT_COUNT) merged.plots.push(emptyPlot());
   // Older saves have no traits or size on their plots.
   merged.plots = merged.plots.map((p) => Object.assign(emptyPlot(), p));
-  merged.fields = Array.isArray(s.fields) && s.fields.length === FIELD_COUNT
-    ? s.fields.map((p) => Object.assign(emptyPlot(), p)) : newFields();
+  // Saves from before the open ground was farmable have fewer tiles: keep theirs and add the new ones, unbought.
+  merged.fields = Array.isArray(s.fields) && s.fields.length > 0 && s.fields.length <= FIELD_COUNT
+    ? newFields().map((fresh, i) => (i < s.fields.length ? Object.assign(emptyPlot(), s.fields[i]) : Object.assign(fresh, { owned: false })))
+    : newFields();
   for (const id of ['saltbush', 'wheat', 'rattlebean']) if (merged.seeds[id] == null) merged.seeds[id] = newState(0).seeds[id];
   return merged;
 }

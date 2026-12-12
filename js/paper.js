@@ -35,12 +35,13 @@ const LEADS = [
   { head: 'THE LAST CRICKET MATCH: STUMPS STILL NOT CALLED', deck: 'Test enters its eleventh year; result possible', body: 'Play continues at the Adelaide Oval, where the remaining fielder, a sprinkler, has held the slips cordon without a dropped catch since the change of era. The batting side is thought to have declared, though nobody heard it. Bad light has been offered and refused. Your correspondent will report the result when there is one, and suspects that will not be soon.' },
   { head: 'A LIGHT ON THE HORIZON', deck: 'Correspondent saw it; correspondent would like you to know', body: 'At 9.40 p.m., looking south-west from the homestead, a small light was seen low on the horizon. It did not move. It was not a star. By morning it was gone. It may have been a campfire. It may have been a reflection. Your correspondent does not wish to raise anyone’s hopes and has, therefore, raised only its own.' },
   { head: 'THE DOG FENCE STANDS', deck: '5,600 km of wire now guards nothing from nothing', body: 'The great fence running across three states remains upright for most of its length. Dingoes on the northern side and sheep on the southern side have both gone, leaving the fence to do its job on principle. A section near Coober Pedy has started leaning towards the north, which some have read as a sign of the fence choosing sides.' },
+  { head: 'THE GREEN PATCH, EXPLAINED', deck: 'Bioengineered soil brings the ground back to life round the farm', body: 'Readers have asked why one patch of red country is green. The answer is in the dirt. The microbes bred in the farm shed, kept warm by Mabel, have spent years working the soil and putting back what the dust took out. Within a short walk of the homestead the ground holds water again, the grass has come back, and there is a pond where the windmill used to stand. Past that it is still the desert. Your correspondent says: give it time.' },
   { head: 'THE GREAT ARTESIAN BASIN IS GENEROUS AGAIN', deck: 'Bores near the farm run clear and slightly warm', body: 'Deep under the red country the old water moves, very slowly, like a thought that takes a million years to have. Your correspondent cannot see it but believes in it. Bellwether Water would like to remind you it owns it. The water would like to remind Bellwether it was here first.' },
 ];
 
 // Small items: the paper's real business, which is almost nothing.
 const SMALLS = [
-  ['LOCAL CROW HAS OPINION', 'A crow on the windmill gave its views for twenty minutes this morning. They were mostly about the windmill.'],
+  ['LOCAL CROW HAS OPINION', 'A crow on the tank stand gave its views for twenty minutes this morning. They were mostly about the tank.'],
   ['WIND CHANGES DIRECTION', 'At 2.14 p.m. the wind, which had been coming from the north, came from the west instead. No reason was given.'],
   ['TIN CAN FOUND', 'A tin can was found near the old road. It was empty. It had always been empty. Your correspondent has nonetheless kept it.'],
   ['KETTLE BOILS', 'The kettle at the homestead boiled at 7.02 a.m. Witnesses described the whistle as "on time" and "a relief".'],
@@ -62,7 +63,7 @@ const SMALLS = [
   ['FLYWIRE HOLDS', 'The flywire on the kitchen window held against an estimated 400 flies. Mallee Flywire has been informed and is "not surprised".'],
   ['DUST SETTLES', 'Yesterday’s dust settled overnight on everything, evenly, like a fair government.'],
   ['SPOON FOUND', 'A teaspoon was found in the drawer where the teaspoons are kept. This is the first time in weeks. Celebrations were brief but heartfelt.'],
-  ['WINDMILL SQUEAKS', 'The windmill squeaked once at 4.30 p.m. and then went back to turning quietly. An oiling has been pencilled in, which is as close as the windmill will come.'],
+  ['DUCKS STAY ANOTHER WEEK', 'The pair of wood ducks on the pond have been seen inspecting the reeds again. They have not paid rent. Nobody has the heart to ask.'],
   ['ANT TRAIL REROUTED', 'The ants that cross the kitchen step have moved their road a hand’s width to the left, without consultation. Your correspondent respects this. It is their road.'],
   ['STAR FALLS', 'A shooting star crossed the sky over the paddock at 10.06 p.m. A wish was made on the reader’s behalf. It is private.'],
   ['HAT BLOWS OFF', 'The farmer’s hat blew off near the tank stand and was recovered by the kelpie, who did not give it back for some time. Terms were negotiated.'],
@@ -107,7 +108,7 @@ const NOTICES = [
   ['LETTERS', '"Dear Editor, why do you only print good news? Yours, DISPATCH." Dear DISPATCH, it was all that was left, and we kept it for you.'],
   ['LETTERS', '"Dear Editor, the crossword has not been printed for nine years. Yours, DISPATCH." The crossword is the empty paddock behind the shed. 1 Across: grass.'],
   ['PUBLIC NOTICE', 'Bellwether Holdings advises that the warranty on the world has expired. Customers who wish to extend their warranty are invited to send money to an address that is no longer there.'],
-  ['ENGAGEMENTS', 'The windmill and the water tank are pleased to announce nothing whatsoever. They have simply stood next to each other for fifty years, which the Courier considers the same thing.'],
+  ['ENGAGEMENTS', 'The pond and the water tank are pleased to announce nothing whatsoever. They have simply stood next to each other since the pond arrived, which the Courier considers the same thing.'],
   ['COMMUNITY CALENDAR', 'Monday: nothing. Tuesday: missing (see LOST). Wednesday: tea. Thursday: town meeting, one chair. Friday: fish and chips, if fish. Weekend: sunset, both days, free entry.'],
   ['SITUATIONS VACANT', 'Journalist. Must be able to type, wait, and find meaning in a tin can. Current incumbent has been doing it for a while and would like a cup of tea.'],
 ];

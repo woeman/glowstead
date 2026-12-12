@@ -1120,7 +1120,9 @@ p.po-kick.po-top { padding-top: 12px; }
 @keyframes rec { 50% { opacity: 0.15; } }
 .free-look .rec { background: var(--amber-dim); box-shadow: none; animation: none; }
 .free-look #camTime { display: none; }
-@media (max-width: 380px) { #camTime { display: none; } }
+@media (max-width: 420px) { #camTime { display: none; } }
+.cam-name { min-width: 0; overflow: hidden; }
+.cam-name b { overflow: hidden; text-overflow: ellipsis; }
 
 /* ---- Study sheet (v1.0) ---- */
 .act-study .ico { color: #b6ff6a; filter: drop-shadow(0 0 4px rgba(182, 255, 106, 0.7)); }

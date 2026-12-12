@@ -7,7 +7,7 @@ import {
   newState, simulate, plant, water, harvest, refuel, isRipe, isDormant,
   hoursLeft, parseSave, serialise, HOUR, DAY, FUEL_MAX_H,
   START_FUEL_H, FUEL_RIGHT_H, FUEL_TRY_H, XP_RIGHT, XP_TRY, answer, startFocus, finishFocus, focusLeftMin, studyDays, dayKey,
-  FIELD_POS, FIELD_MAP, PADDOCKS, weekIndex, seasonOf, fairOpen, nextFair, soilAfter, yieldOf, neighbours, WEEK, LOAN_RATE, loanRate, cashRate, pestFamily, buyTile, tilePrice, START_TILES, INSURE_PREMIUM, INSURE_PAYOUT, HANDS,
+  FIELD_POS, FIELD_MAP, PADDOCKS, FIELD_COUNT, weekIndex, seasonOf, fairOpen, nextFair, soilAfter, yieldOf, neighbours, WEEK, LOAN_RATE, loanRate, cashRate, pestFamily, buyTile, tilePrice, START_TILES, INSURE_PREMIUM, INSURE_PAYOUT, HANDS,
 } from '../js/state.js';
 import {
   sell, quote, demand, marketPrice, sellAllAtStall, buySeeds, inShop, cook, buyAnimal, offers, acceptContract, deliver,
@@ -456,7 +456,7 @@ test('saves from before the economy load with cash and soil', () => {
 test('field tiles: six to start, more to buy, and they grow like the beds', () => {
   const s = calm(T0);
   refuel(s, T0);
-  assert.equal(s.fields.length, 36);
+  assert.equal(s.fields.length, FIELD_COUNT);
   assert.equal(s.fields.filter((f) => f.owned).length, START_TILES);
   assert.equal(plant(s, T0, 10, 'wheat', 'fields'), false); // not yours yet
   assert.ok(buyTile(s, T0, 10));
@@ -567,8 +567,13 @@ test('the weekly challenge changes each Monday and pays once', () => {
 });
 
 
-test('paddock map: 36 farmable squares in fenced paddocks, house beds first', () => {
-  assert.equal(FIELD_POS.length, 36);
+test('paddock map: every square that is not a tree, creek, track, shed or dam can be farmed, house beds first', () => {
+  const ground = FIELD_MAP.join('').replace(/[T~=SD]/g, '').length;
+  assert.equal(FIELD_POS.length, ground);
+  assert.ok(FIELD_POS.length > 70);
+  // The old fenced paddocks keep their tile numbers; the open ground comes after them.
+  assert.ok(FIELD_POS.slice(0, 36).every((q) => q.pad !== 'o'));
+  assert.ok(FIELD_POS.slice(36).every((q) => q.pad === 'o'));
   assert.ok(FIELD_POS.slice(0, START_TILES).every((q) => q.pad === 'h'));
   for (const q of FIELD_POS) assert.ok(PADDOCKS[FIELD_MAP[q.r][q.c]]);
   // every tile touches at least one other, and neighbours are symmetric
@@ -578,7 +583,19 @@ test('paddock map: 36 farmable squares in fenced paddocks, house beds first', ()
     for (const j of n) assert.ok(neighbours(j, 'fields').includes(i));
   });
   const s = calm(T0);
-  assert.equal(s.fields.length, 36);
+  assert.equal(s.fields.length, FIELD_COUNT);
+});
+test('saves from before the open ground keep their tiles and get the new ground unbought', () => {
+  const old = calm(T0);
+  old.fields = old.fields.slice(0, 36);
+  old.fields[10].owned = true;
+  old.fields[10].crop = 'wheat';
+  const back = parseSave(serialise(old));
+  assert.equal(back.fields.length, FIELD_COUNT);
+  assert.equal(back.fields[10].crop, 'wheat');
+  assert.ok(back.fields[10].owned);
+  assert.ok(back.fields.slice(36).every((f) => !f.owned && !f.crop));
+  assert.equal(back.fields.filter((f) => f.owned).length, START_TILES + 1);
 });
 test('the week ahead: the Gazette outlook comes true next week', () => {
   for (let k = 0; k < 40; k++) {

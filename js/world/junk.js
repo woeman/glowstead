@@ -298,24 +298,6 @@ export function createJunk(scene, T) {
     contactShadow(bw, 0, 0, 0.8, 0.7, 0.5);
   }
 
-  // ---------------- A wind turbine that fell over years ago, half swallowed by a dune ----------------
-  {
-    const wt = group(46, -38, -0.6, 0.8);
-    const white = M({ color: '#d8d4cc', roughness: 0.6, metalness: 0.2 });
-    const tower = add(new THREE.CylinderGeometry(0.9, 1.6, 34, 16, 1, true), white, wt, 0, 1.2, 0);
-    tower.rotation.z = Math.PI / 2;
-    tower.position.x = -17;
-    add(new THREE.BoxGeometry(5, 2.6, 2.6), white, wt, 2.6, 2.2, 0);
-    const hub = add(new THREE.SphereGeometry(1.2, 16, 10), white, wt, 5.4, 2.2, 0);
-    hub.scale.set(1.4, 1, 1);
-    for (let k = 0; k < 3; k++) {
-      const a = (k / 3) * Math.PI * 2 + 0.4;
-      const blade = add(new THREE.BoxGeometry(0.9, 26, 0.25), white, wt, 6.2, 2.2 + Math.sin(a) * 13, Math.cos(a) * 13);
-      blade.rotation.x = -a + Math.PI / 2;
-      blade.rotation.y = 0.15;
-    }
-  }
-
   // ---------------- An old bus, roof-deep in sand out on the plain ----------------
   {
     const bus = group(-44, -52, 0.9, 1.3);

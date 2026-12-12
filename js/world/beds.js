@@ -154,8 +154,8 @@ export function createBeds(scene, T, positions, field = null) {
     return { g, plants, soilMat, hit, sel, glow, key: '', sway: [] };
   });
 
-  // ---- The open ground: a square of tilled rows for each paddock tile you own ----
-  const FIELD_N = 36;
+  // ---- The farm's tiles: a square of tilled rows for each tile you own, anywhere on the farm ----
+  const FIELD_N = field && field.spots ? field.spots.length : 0;
   const fieldSoilGeo = (() => {
     const S = field ? field.size : 1;
     const g = new THREE.PlaneGeometry(S, S, 16, 16);
@@ -608,5 +608,5 @@ export function createBeds(scene, T, positions, field = null) {
     selectMat.opacity = 0.6 + 0.35 * Math.sin(t * 4);
   }
 
-  return { hits: beds.map((b) => b.hit), update, fieldOwned: (state) => tiles.map((_, i) => !!(state.fields && state.fields[i] && state.fields[i].owned)) };
+  return { hits: beds.map((b) => b.hit), update, fieldOwned: (state) => tiles.map((_, i) => { const p = state.fields && state.fields[i]; return !p || !p.owned ? 0 : p.crop ? 2 : 1; }) };
 }

@@ -21,8 +21,10 @@ import { createJunk } from './world/junk.js';
 import { createPosters } from './world/posters.js';
 import { createDiner } from './world/diner.js';
 import { createYard, YARD_PATH } from './world/yard.js';
+import { createPond } from './world/pond.js';
 import { swapPair, underpaint, streakUnder } from './world/phototex.js';
-import { heightAt } from './world/ground.js';
+import { heightAt, layoutField } from './world/ground.js';
+import { FIELD_COUNT } from './state.js';
 
 const BED_X = [-0.5, 2.0, 4.5];
 const BED_Z = [-1.0, 1.0];
@@ -31,31 +33,34 @@ const TARGET = new THREE.Vector3(0.9, 1.9, 0.4);
 // Where everything sits. Metres; +z is towards the camera at the start.
 const LAYOUT = {
   beds: BED_Z.flatMap((z) => BED_X.map((x) => ({ x, z }))),
-  mabel: { x: -3.3, z: 0.3, cableTo: [{ x: -1.55, z: -1.0 }, { x: -1.55, z: 1.0 }] },
-  fence: { x0: -2.3, x1: 6.5, z0: -2.4, z1: 2.6 },
+  // Mabel stands off to the west side now, by the old machinery, rather than out the front of the farm.
+  mabel: { x: -8.6, z: -2.2, cableTo: [] },
   house: { x: 12.5, z: -10.5, ry: -0.42 },
   tank: { x: 5.6, z: -6.8 },
-  mill: { x: 4.5, z: -12.5 },
   pole: { x: 18.2, z: 4.4 },
-  // Open ground east of the garden beds: one square of tilled earth for each paddock tile you own,
-  // planted straight into the ground in rows. Tiles you don't own yet stay grass, with pegs round the edge.
-  field: { x0: 10.4, z0: -2.6, cols: 6, step: 1.25, size: 1.05 },
+  // The farm's tiles, spread over the open ground round the garden beds (ground.js lays them out):
+  // one square of tilled earth for each tile you own, planted straight into the ground in rows.
+  // Tiles you don't own yet stay grass. Nothing is fenced.
+  field: { x0: 10.4, z0: -2.6, step: 1.25, size: 1.05 },
   // The billboards stand out along the road past the roadhouse, where billboards belong,
   // and the yard runs straight from the paddock to the roadhouse's back step.
   billboard: { x: -19.5, z: -27, ry: 0.5 },
   hoarding: { x: -12, z: -50, ry: 0.2 },
   diner: { x: -1.6, z: -26.2, ry: -0.08 },
   yard: { path: YARD_PATH, spots: [[-3.0, -12.6, 2.9], [2.85, -16.6, 2.6], [-1.6, -26.2, 7.5]] },
-  sign: { x: -4.9, z: 1.9 },
+  sign: { x: -6.6, z: -0.2 },
   shed: { x: -14, z: -4 },
   ruins: [{ x: -32, z: -36, ry: 0.3 }, { x: 26, z: -28, ry: -0.5 }],
-  tyres: [[7.4, 1.4, true, true], [8.1, 2.1, true, false], [8.3, 1.1, false, false], [-5.0, -1.3, true, true], [4.0, -4.0, true, true], [-1.2, 3.4, true, true]],
-  drums: [[8.9, -1.4, 0], [9.1, -0.5, 1], [4.4, -5.6, 2], [-5.3, -0.4, 3], [6.6, -7.6, 0]],
-  crates: [[7.8, -2.6, 0.3], [-4.7, -2.2, 0.8]],
+  // The clutter sits round the edges now (by Mabel and the tank), out of the way of the planted ground.
+  tyres: [[7.6, -4.4, true, true], [8.3, -5.1, true, false], [7.2, -5.3, false, false], [-10.2, -0.6, true, true], [4.0, -4.0, true, true], [-9.6, 0.9, true, true]],
+  drums: [[8.9, -1.4, 0], [9.1, -0.5, 1], [4.4, -5.6, 2], [-10.6, -3.6, 3], [6.6, -7.6, 0]],
+  crates: [[7.8, -2.6, 0.3], [-7.0, -4.4, 0.8]],
   clothesline: { x: 1.8, z: -5.6, ry: 0.1 },
   farmer: { x: 6.0, z: 0.9, ry: -Math.PI / 2 - 0.35 },
   dog: { x: 6.1, z: 2.0, ry: -2.3 },
 };
+
+LAYOUT.field.spots = layoutField(LAYOUT, LAYOUT.field, FIELD_COUNT);
 
 // ---------- light through the day ----------
 const KEYS = [
@@ -121,8 +126,9 @@ export function createScene(canvas) {
   controls.panSpeed = 1.1;
   controls.minPolarAngle = 0.7;
   controls.maxPolarAngle = 1.42;
-  controls.minAzimuthAngle = -1.7;
-  controls.maxAzimuthAngle = 1.7;
+  // Free look turns all the way round.
+  controls.minAzimuthAngle = -Infinity;
+  controls.maxAzimuthAngle = Infinity;
   controls.rotateSpeed = 0.6;
   controls.zoomSpeed = 0.9;
   controls.zoomToCursor = true;
@@ -181,6 +187,7 @@ export function createScene(canvas) {
   const posters = createPosters(scene, LAYOUT, heightAt);
   const diner = createDiner(scene, T, LAYOUT.diner);
   const yard = createYard(scene, T);
+  const pond = createPond(scene, T);
   bakeContactShadows(scene);
   bakeStatic(scene);
   fixAllNormals(scene);
@@ -239,7 +246,7 @@ export function createScene(canvas) {
   let vw = 1;
   let vh = 1;
   let framed = false;
-  const LENS = { p: 0.3, d: 0.24, pe: 0.38, de: 0.22, dx: 0.12, ...(window.__lens || {}) };
+  const LENS = { p: 0.3, d: 0.24, pe: 0.5, de: 0.4, dx: 0.12, ...(window.__lens || {}) };
   function resize(w, h) {
     vw = w;
     vh = h;
@@ -255,9 +262,9 @@ export function createScene(canvas) {
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     const halfH = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     const halfW = halfH * camera.aspect;
-    // Fit Mabel and the beds across the screen: about 11 m wide.
-    const dist = Math.max(portrait ? 9 : 11, (portrait ? 5.3 : 8.5) / halfW);
-    home.target.set(portrait ? 0.4 : TARGET.x, portrait ? 1.0 : TARGET.y, portrait ? TARGET.z - 0.6 : TARGET.z);
+    // Fit the farm round the beds across the screen: about 26 m wide (a narrower slice on a phone).
+    const dist = Math.max(portrait ? 16 : 18, (portrait ? 6.2 : 13) / halfW);
+    home.target.set(portrait ? 3.0 : 4.0, portrait ? 0.4 : 0.8, portrait ? -0.8 : -1.2);
     const el = portrait ? LENS.pe : LENS.de;
     const dir = new THREE.Vector3(portrait ? -0.05 : LENS.dx, Math.sin(el), Math.cos(el)).normalize();
     home.pos.copy(home.target).addScaledVector(dir, dist);
@@ -444,16 +451,25 @@ export function createScene(canvas) {
   // Each camera looks at a spot (t) from a spot (p). The first is the usual view of the paddock,
   // worked out to fit the screen. Phones stand upright, so their cameras step back a little (pull).
   const CAMS = [
-    { name: 'PADDOCK', home: true },
-    { name: 'GARDEN BEDS', t: [2.0, 0.35, 0.1], p: [3.4, 4.6, 6.4], pull: 1.35 },
-    { name: 'MABEL', t: [-3.3, 1.5, 0.3], p: [0.4, 2.9, 4.6], pull: 1.3 },
+    // The whole farm from the south, high enough to see the planted ground spread round the house.
+    { name: 'THE FARM', home: true },
+    // Standing on the front verandah, looking out over the farm between the posts.
+    { name: 'FRONT PORCH', t: [5.5, 0.5, 1.5], p: [12.13, 1.88, -5.74], pull: 1 },
+    // In the front garden at eye height, looking at the verandah (the roof stays at the top edge).
+    { name: 'VERANDAH', t: [10.08, 1.35, -6.54], p: [10.92, 1.5, 1.39], pull: 1 },
+    // From the end of the back porch, out over the pond, the fire pit and the pergola.
+    { name: 'BACK PORCH', t: [2.6, 0.7, -12.5], p: [10.4, 1.85, -17.0], pull: 1 },
     // From the west side of the yard, so the rainwater tank stays out of the way.
     { name: 'BACK YARD', t: [-0.6, 0.6, -15.5], p: [-5.2, 4.4, -6.0], pull: 1.15 },
+    { name: 'MABEL', t: [-8.6, 1.4, -2.2], p: [-5.4, 2.7, 2.4], pull: 1.3 },
     // Eye height, well back, so the buildings sit in the frame rather than their roofs filling it.
     { name: 'ROADHOUSE', t: [-1.6, 1.5, -26.0], p: [7.6, 2.6, -13.4], pull: 1.1 },
-    { name: 'HOMESTEAD', t: [12.5, 1.5, -10.5], p: [4.2, 2.0, 1.4], pull: 1.1 },
-    // Side on, from the east: the open ground in front, the garden beds behind.
-    { name: 'SIDE PADDOCK', t: [6.0, 0.3, 0.4], p: [20.5, 5.2, 1.2], pull: 1.2 },
+    // On the roadhouse's front step, looking back up the yard to the farm and the house.
+    { name: 'ROADHOUSE FRONT', t: [8.0, 0.8, -9.0], p: [-3.43, 1.65, -22.13], pull: 1 },
+    // Side on, from the east, across the planted ground.
+    { name: 'FIELDS', t: [5.0, 0.3, -0.5], p: [21.0, 5.5, 3.0], pull: 1.2 },
+    // High over the back yard, looking south across the whole farm to the creek.
+    { name: 'OVER THE FARM', t: [5.0, 0.0, 1.0], p: [-7.0, 10.5, -11.0], pull: 1.15 },
   ];
   let camMode = 'fixed';
   controls.enabled = false;
@@ -577,6 +593,7 @@ export function createScene(canvas) {
     junk.update(t, { night, wind, dormant, cam: camera.position });
     diner.update(t, { night, dust: w.dust });
     yard.update(t, { night });
+    pond.update(t, { wind });
 
     // Steam from the chimney, drifting with the wind.
     if (!dormant && t - lastPuff > 0.8) {

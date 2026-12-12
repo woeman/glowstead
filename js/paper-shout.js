@@ -20,7 +20,7 @@ const LEADS = [
   { head: 'FLYING DOCTOR DIPS A WING', kicker: 'ALL CLEAR, PROBABLY', body: 'The flying doctor’s plane passed over very high on Thursday and dipped a wing, which the Shout is choosing to interpret as a clean bill of health for the whole district. Residents are advised to drink water, wear a hat, and wave at planes, in that order.' },
   { head: 'TOWN POPULATION SIGN REPAINTED: 1', kicker: 'DOG OBJECTS', body: 'The sign at the edge of town has been repainted to show the current population, which is one. The kelpie sat in front of it for the rest of the day in silent protest. A second sign has been added underneath: “+ DOG”. The kelpie has accepted this.' },
   { head: 'SATELLITE WAVES BACK', kicker: 'EDITOR “ALMOST SURE”', body: 'At 9.41 p.m. BAZZA-9 waved at a satellite crossing the sky above the roadhouse. At 9.42 p.m. the satellite appeared to blink. Experts (BAZZA-9) say this could be a reflection, a fault, or a satellite being friendly. The Shout has decided it’s the last one and you can’t stop us.' },
-  { head: 'CRICKET IN THE CREEK BED CALLED OFF FOR RAIN', kicker: 'FIRST TIME SINCE FEDERATION', body: 'Sunday’s match in the dry creek bed (Shed XI v. Tank Stand XI, both teams one windmill) was abandoned after a light shower, the first rain to stop play here since 1901. Fans rushed onto the pitch, which was the creek, which was briefly wet. Shed XI were 4 for not much.' },
+  { head: 'CRICKET IN THE CREEK BED CALLED OFF FOR RAIN', kicker: 'FIRST TIME SINCE FEDERATION', body: 'Sunday’s match in the dry creek bed (Shed XI v. Tank Stand XI, both teams one duck short) was abandoned after a light shower, the first rain to stop play here since 1901. Fans rushed onto the pitch, which was the creek, which was briefly wet. Shed XI were 4 for not much.' },
 ];
 
 const SHORTS = [
@@ -90,7 +90,7 @@ const CLASSIFIEDS = [
 ];
 
 const FOOTY = [
-  'Shed 4.2 (26) d. Tank Stand 3.1 (19). Best on ground: the windmill, for effort.',
+  'Shed 4.2 (26) d. Tank Stand 3.1 (19). Best on ground: the ducks, for effort.',
   'Roadhouse 0.0 (0) drew with Bore 0.0 (0). Nobody turned up, which was respectful.',
   'Kelpie 11.6 (72) d. Willy-Willy 9.9 (63). Controversial: the willy-willy took the ball home.',
   'Mabel 2.12 (24) d. Dust Storm 1.3 (9). A grinding win in the conditions.',
