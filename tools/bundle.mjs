@@ -32,11 +32,19 @@ const b64 = (f) => readFileSync(new URL(`../${f}`, import.meta.url)).toString('b
 const assets = {};
 for (const dir of ['art/ads', 'art/paper', 'art/tex', 'art/tex/sm']) for (const f of readdirSync(new URL(`../${dir}/`, import.meta.url)).filter((x) => x.endsWith('.jpg'))) assets[`${dir}/${f}`] = `data:image/jpeg;base64,${b64(`${dir}/${f}`)}`;
 for (const f of readdirSync(new URL('../art/models/', import.meta.url))) assets[`art/models/${f}`] = `data:${f.endsWith('.json') ? 'application/json' : 'application/octet-stream'};base64,${b64(`art/models/${f}`)}`;
-const css = read('style.css').replace(/url\((vendor\/fonts\/[^)]+\.woff2)\)/g, (_, f) => `url(data:font/woff2;base64,${b64(f)})`);
+for (const f of readdirSync(new URL('../art/crops/', import.meta.url)).filter((x) => x.endsWith('.jpg'))) assets[`art/crops/${f}`] = `data:image/jpeg;base64,${b64(`art/crops/${f}`)}`;
+// Both style sheets, with their fonts and pictures inlined (a picture used twice is inlined once, as a CSS variable).
+const pics = new Map();
+const inlineCss = (text) => text
+  .replace(/url\((vendor\/fonts\/[^)]+\.woff2)\)/g, (_, f) => `url(data:font/woff2;base64,${b64(f)})`)
+  .replace(/url\(['"]?(art\/[^)'"]+\.(jpg|png))['"]?\)/g, (_, f) => { if (!pics.has(f)) pics.set(f, `--pic-${pics.size}`); return `var(${pics.get(f)})`; });
+const sheets = inlineCss(read('style.css')) + '\n' + inlineCss(read('ui-polish.css'));
+const css = `:root {\n${[...pics].map(([f, v]) => `  ${v}: url(data:image/${f.endsWith('png') ? 'png' : 'jpeg'};base64,${b64(f)});`).join('\n')}\n}\n${sheets}`;
 
 let html = read('index.html')
   .replace(/<link rel="(manifest|icon|apple-touch-icon)"[^>]*>\n?/g, '')
   .replace(/<link rel="preload"[^>]*>\n?/g, '')
+  .replace('<link rel="stylesheet" href="ui-polish.css">\n', '')
   .replace('<link rel="stylesheet" href="style.css">', `<meta name="claude:viewport-fit-sides" content="cover">\n<style>\n${css}\n</style>\n<script>window.__glowAssets = ${JSON.stringify(assets)};</script>`)
   .replace(/<script type="importmap">[\s\S]*?<\/script>/, `<script type="importmap">${JSON.stringify({ imports })}</script>`)
   .replace('<script type="module" src="js/main.js"></script>', `<script type="module">import 'gs/js/main.js';</script>`);

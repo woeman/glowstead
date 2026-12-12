@@ -410,7 +410,7 @@ function placeTags() {
 
 // Painted crop portraits (Will's Gemini art). Crops without one just show their name.
 const CROP_ART = new Set(['sparkbeet', 'duskspud', 'lantern', 'wheat', 'sherbetpea', 'prize', 'miragemelon', 'embercorn', 'frostradish']);
-const cropArt = (id) => (CROP_ART.has(id) ? `<span class="crop-art" style="background-image:url(art/crops/${id}.jpg)" aria-hidden="true"></span>` : '');
+const cropArt = (id) => (CROP_ART.has(id) ? `<span class="crop-art" style="background-image:url(${(typeof window !== 'undefined' && window.__glowAssets && window.__glowAssets[`art/crops/${id}.jpg`]) || `art/crops/${id}.jpg`})" aria-hidden="true"></span>` : '');
 
 function seedButtons(onPick, plot) {
   const have = CROP_ORDER.filter((id) => (state.seeds[id] || 0) > 0);
