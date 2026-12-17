@@ -19,7 +19,7 @@ const LAYOUT = new Function('YARD_PATH', 'ROAD', 'roadPoles', 'GUMS', pre + src.
 
 const farm = await import(new URL('farmland.js', G));
 assert.deepEqual({ ...farm.GRID }, { x0: LAYOUT.field.x0, z0: LAYOUT.field.z0, step: LAYOUT.field.step, size: LAYOUT.field.size }, 'farmland.js and scene3d.js use the same grid');
-for (const q of farm.FIELD_POS) assert.ok(ground.plantable(q.x, q.z, LAYOUT), `field ${q.f + 1} tile at ${q.x.toFixed(2)},${q.z.toFixed(2)} is on open green`);
+for (const q of farm.FIELD_POS) assert.ok(ground.plantable(q.x, q.z, LAYOUT), `${farm.PADDOCKS[q.p].name} tile at ${q.x.toFixed(2)},${q.z.toFixed(2)} is on open green`);
 for (const q of farm.FIELD_POS) assert.ok(ground.healedAt(q.x, q.z) > 0.95, `tile at ${q.x},${q.z} is on green grass`);
 // No two tiles share a square.
 assert.equal(new Set(farm.FIELD_POS.map((q) => `${q.c},${q.r}`)).size, farm.FIELD_POS.length);
@@ -35,4 +35,51 @@ for (let c = -50; c <= 50; c++) for (let r = -50; r <= 50; r++) {
   assert.ok(!touches, `plantable square ${c},${r} beside a field isn't farmed: run tools/fields.mjs`);
 }
 assert.ok(lawn < 30, `${lawn} plantable squares left as lawn`);
-console.log(`layout ok: ${farm.FIELDS.length} fields, ${farm.FIELD_POS.length} tiles, all on open green, ${lawn} stray squares left as lawn`);
+// Each paddock is one piece of ground: no stray squares cut off from the rest of it.
+for (const P of farm.PADDOCKS) {
+  const tiles = farm.paddockTiles(P.p);
+  const seen = new Set([tiles[0]]);
+  const todo = [tiles[0]];
+  while (todo.length) for (const j of state.neighbours(todo.pop(), 'fields')) if (!seen.has(j)) { seen.add(j); todo.push(j); }
+  assert.equal(seen.size, tiles.length, `${P.name} is one piece`);
+  assert.ok(tiles.length >= 40, `${P.name} is a real paddock, not a scrap`);
+}
+assert.ok(farm.PADDOCKS.length >= 4 && farm.PADDOCKS.length <= 10, 'a few big paddocks');
+// One kind of lane, and every lane goes somewhere (Will, Dec 17): each end is a farm gate on the rim
+// of the green, the homestead's gate, the Galah's step, or another lane.
+const lanes = await import(new URL('world/lanes.js', G));
+const gapWithout = (k, x, z) => {
+  const keep = lanes.LANES;
+  let best = Infinity;
+  keep.forEach((L, j) => {
+    if (j === k) return;
+    for (let i = 0; i < L.pts.length - 1; i++) {
+      const [ax, az] = L.pts[i];
+      const bx = L.pts[i + 1][0] - ax;
+      const bz = L.pts[i + 1][1] - az;
+      const t = Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz)));
+      best = Math.min(best, Math.hypot(x - ax - bx * t, z - az - bz * t));
+    }
+  });
+  return best;
+};
+lanes.LANES.forEach((L, k) => {
+  [L.pts[0], L.pts[L.pts.length - 1]].forEach(([x, z], e) => {
+    const what = L.ends[e];
+    if (what === 'gate') {
+      const g = ground.greenAt(x, z);
+      assert.ok(g > 0.8 && g < 1.02, `${L.name} lane's gate stands on the rim of the green (${g.toFixed(2)})`);
+    } else if (what === 'house') {
+      assert.ok(Math.hypot(x - LAYOUT.house.x, z - LAYOUT.house.z) < 9, `${L.name} lane ends at the homestead`);
+    } else if (what === 'galah') {
+      assert.ok(Math.hypot(x - LAYOUT.diner.x, z - LAYOUT.diner.z) < 5, `${L.name} lane ends at the Galah`);
+    } else {
+      assert.ok(gapWithout(k, x, z) < 0.01, `${L.name} lane's end at ${x},${z} meets another lane`);
+    }
+  });
+});
+for (const q of farm.FIELD_POS) assert.ok(lanes.laneGap(q.x, q.z) > 0, 'no tile on a lane');
+// The road from the highway ends on the top lane.
+const [rx, rz] = D.ROAD[0];
+assert.ok(lanes.laneGap(rx, rz) <= 0, 'the road ends on a lane');
+console.log(`layout ok: ${farm.PADDOCKS.length} paddocks, ${farm.FIELD_POS.length} tiles, all on open green, ${lawn} stray squares left as lawn`);

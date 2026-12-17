@@ -9,9 +9,9 @@ import {
   newState, simulate, plant, water, harvest, refuel, isRipe, isDormant,
   hoursLeft, parseSave, serialise, HOUR, DAY, FUEL_MAX_H,
   START_FUEL_H, FUEL_RIGHT_H, FUEL_TRY_H, XP_RIGHT, XP_TRY, answer, startFocus, finishFocus, focusLeftMin, studyDays, dayKey,
-  FIELD_POS, FIELDS, PER_FIELD, FIELD_W, FIELD_H, tilesOf, rowOf, MOVED_FROM_642, MOVED_FROM_760, MOVED_FROM_1014, TILE_LAYOUT, FIELD_COUNT, weekIndex, seasonOf, fairOpen, nextFair, soilAfter, yieldOf, neighbours, WEEK, LOAN_RATE, loanRate, cashRate, pestFamily, clearTile, plantMany, harvestMany, waterMany, clearMany, INSURE_PREMIUM, INSURE_PAYOUT, HANDS,
+  FIELD_POS, FIELDS, PADDOCKS, SPLITS, tilesOf, splitPaddock, sections, fieldsOf, paddockTiles, MOVED_FROM_642, MOVED_FROM_760, MOVED_FROM_1014, TILE_LAYOUT, FIELD_COUNT, weekIndex, seasonOf, fairOpen, nextFair, soilAfter, yieldOf, neighbours, WEEK, LOAN_RATE, loanRate, cashRate, pestFamily, clearTile, plantMany, harvestMany, waterMany, clearMany, INSURE_PREMIUM, INSURE_PAYOUT, HANDS,
 } from '../js/state.js';
-import { FROM_LAYOUT_5, tileAtPoint, tileAtSquare, layout6Square, fieldOf, tileIn } from '../js/farmland.js';
+import { FROM_LAYOUT_5, tileAtPoint, tileAtSquare, layout6Square, layout7Square, LAYOUT_7_COUNT, fieldOf, spanOf, setSplits } from '../js/farmland.js';
 import {
   sell, quote, demand, marketPrice, sellAllAtStall, buySeeds, inShop, cook, buyAnimal, offers, acceptContract, deliver,
   insure, buyTractor, repay, hire, enterFair, rivals, supplyMise, miseWants, netWorth, totalXP, profile, good, glut, plantedShare, tipFor, gazette, outlook, budgetFor, BUDGETS, books, balance, cashDays, addRule, runRules, checkRule, ruleCode, challengeFor, tryChallenge, runQuery, challengeDone,
@@ -24,8 +24,9 @@ function test(name, fn) {
   console.log('ok -', name);
 }
 
-// A field with all its tiles, for tests that work on a whole field.
-const FULL = FIELDS.findIndex((F) => F.n === PER_FIELD);
+// The smallest whole paddock, for tests that work on a whole field, and a row of it.
+const FULL = PADDOCKS.reduce((a, P) => (P.n < PADDOCKS[a].n ? P.p : a), 0);
+const rowOf = (f, k) => { const S = spanOf(tilesOf(f)); return tilesOf(f).filter((i) => FIELD_POS[i].r === S.r0 + k); };
 const T0 = Date.UTC(2026, 11, 1, 0, 0, 0);
 // Most tests check exact growth, so they turn dust storms off.
 function calm(t) { const s = newState(t); s.hazards = false; return s; }
@@ -451,38 +452,42 @@ test('field tiles: every one is yours from the start, and they grow like the bed
   const got = harvest(s, T0 + 24 * HOUR, 10, 'fields');
   assert.ok(got.amount >= 4);
   assert.equal(s.fields[10].last, 'grain');
-  // A full field's first tile is its north-west corner: its neighbours are the tile east and the tile south.
-  const c0 = FIELDS[FULL].start;
-  assert.deepEqual(neighbours(c0, 'fields').sort((a, b) => a - b), [c0 + 1, c0 + FIELD_W]);
+  // A tile in the middle of a paddock has the four tiles round it as neighbours.
+  const mid = FIELD_POS.findIndex((q) => [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, b]) => { const j = tileAtSquare(q.c + a, q.r + b); return j >= 0 && FIELD_POS[j].p === q.p; }));
+  const q = FIELD_POS[mid];
+  assert.deepEqual(neighbours(mid, 'fields').sort((a, b) => a - b), [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => tileAtSquare(q.c + a, q.r + b)).sort((a, b) => a - b));
 });
-test('batches: plant, water, harvest and clear a whole field at once, as if done tile by tile', () => {
+test('batches: plant, water, harvest and clear a whole paddock at once, as if done tile by tile', () => {
   const s = calm(T0);
   refuel(s, T0);
-  s.seeds.wheat = 25;
   const field = tilesOf(FULL);
-  assert.equal(field.length, PER_FIELD);
+  const n = field.length;
+  s.seeds.wheat = n - 3;
   // Seed runs out part way: the rest stay empty.
-  assert.equal(plantMany(s, T0, field, 'wheat'), 20);
-  assert.equal(s.seeds.wheat, 5);
+  assert.equal(plantMany(s, T0, field, 'wheat'), n - 3);
+  assert.equal(s.seeds.wheat, 0);
   assert.equal(plantMany(s, T0, field, 'wheat'), 0, 'nothing to plant twice');
-  assert.equal(waterMany(s, T0, rowOf(FULL, 0)), FIELD_W);
-  assert.ok(s.fields[rowOf(FULL, 0)[0]].wetUntil > T0 && !s.fields[rowOf(FULL, 1)[0]].wetUntil);
+  const row0 = rowOf(FULL, 0).filter((i) => s.fields[i].crop);
+  assert.equal(waterMany(s, T0, row0), row0.length);
+  assert.ok(s.fields[row0[0]].wetUntil > T0 && !s.fields[rowOf(FULL, 1).find((i) => s.fields[i].crop)].wetUntil);
   // Not ripe yet: nothing to harvest.
   assert.equal(harvestMany(s, T0, field).length, 0);
   const t = T0 + 30 * HOUR;
   const crate = s.crate.wheat || 0;
   const got = harvestMany(s, t, field);
-  assert.equal(got.length, 20);
-  assert.equal(s.crate.wheat - crate, got.reduce((n, g) => n + g.amount, 0));
-  assert.equal(s.harvests, 20);
-  assert.ok(field.every((i) => !s.fields[i].crop && s.fields[i].last === 'grain'));
+  assert.equal(got.length, n - 3);
+  assert.equal(s.crate.wheat - crate, got.reduce((k, g) => k + g.amount, 0));
+  assert.equal(s.harvests, n - 3);
+  assert.ok(field.every((i) => !s.fields[i].crop));
   // Clearing digs out growing crops without a harvest, and keeps the soil.
-  plantMany(s, t, rowOf(FULL, 3), 'wheat');
-  const soil = s.fields[rowOf(FULL, 3)[0]].soil;
-  assert.equal(clearMany(s, t, field), FIELD_W);
+  const row3 = rowOf(FULL, 3);
+  const k = plantMany(s, t, row3, 'wheat');
+  assert.ok(k > 0);
+  const soil = s.fields[row3[0]].soil;
+  assert.equal(clearMany(s, t, field), k);
   assert.equal(clearTile(s, t, field[0], 'fields'), false);
-  assert.equal(s.fields[rowOf(FULL, 3)[0]].soil, soil);
-  assert.equal(s.harvests, 20);
+  assert.equal(s.fields[row3[0]].soil, soil);
+  assert.equal(s.harvests, n - 3);
 });
 test('planting one crop everywhere floods the market for it', () => {
   const s = calm(T0);
@@ -584,29 +589,57 @@ test('the weekly challenge changes each Monday and pays once', () => {
 });
 
 
-test('the fields: the whole green cut into blocks of 5 by 4, edge to edge, every tile on its own square', () => {
-  assert.equal(PER_FIELD, FIELD_W * FIELD_H);
-  assert.equal(FIELD_COUNT, FIELDS.reduce((n, F) => n + F.n, 0));
-  assert.ok(FIELDS.length > 60 && FIELD_COUNT > 1000, 'the whole farm');
-  assert.ok(FIELDS.filter((F) => F.n === PER_FIELD).length >= 25, 'mostly full fields');
+test('the paddocks: a few big paddocks fill the green, every tile on its own square', () => {
+  setSplits({});
+  assert.equal(FIELDS.length, PADDOCKS.length);
+  assert.equal(FIELD_COUNT, PADDOCKS.reduce((n, P) => n + P.n, 0));
+  assert.ok(PADDOCKS.length >= 4 && PADDOCKS.length <= 10 && FIELD_COUNT > 900, 'a few big paddocks over the whole farm');
   const squares = new Set(FIELD_POS.map((q) => `${q.c},${q.r}`));
   assert.equal(squares.size, FIELD_COUNT);
-  FIELDS.forEach((F, f) => {
-    assert.ok(F.n >= 1 && F.n <= PER_FIELD);
-    assert.deepEqual(tilesOf(f), Array.from({ length: F.n }, (_, k) => F.start + k));
-    // All on one grid of blocks, so fields sit edge to edge and never overlap.
-    assert.equal(((F.c - FIELDS[0].c) % FIELD_W + FIELD_W) % FIELD_W, 0);
-    assert.equal(((F.r - FIELDS[0].r) % FIELD_H + FIELD_H) % FIELD_H, 0);
-  });
+  PADDOCKS.forEach((P) => assert.deepEqual(tilesOf(P.p), paddockTiles(P.p)));
   FIELD_POS.forEach((q, i) => {
-    assert.equal(fieldOf(i), q.f);
-    assert.equal(tileIn(q.f, q.col, q.row), i);
+    assert.equal(fieldOf(i), q.p);
+    assert.equal(tileAtSquare(q.c, q.r), i);
     assert.equal(tileAtPoint(q.x, q.z), i);
     for (const j of neighbours(i, 'fields')) {
-      assert.equal(FIELD_POS[j].f, q.f, 'neighbours stay in the field');
+      assert.equal(FIELD_POS[j].p, q.p, 'neighbours stay in the paddock');
       assert.ok(neighbours(j, 'fields').includes(i));
     }
   });
+});
+test('cutting a paddock into sections: they cover it, the crops stay, and it joins up again', () => {
+  for (const P of PADDOCKS) {
+    for (const n of SPLITS) {
+      const parts = sections(P.p, n);
+      assert.equal(parts.length, n, `${P.name} in ${n}`);
+      const all = parts.flat().sort((a, b) => a - b);
+      assert.deepEqual(all, paddockTiles(P.p));
+      const sizes = parts.map((x) => x.length);
+      assert.ok(Math.min(...sizes) >= Math.max(...sizes) * 0.4, `${P.name} in ${n}: even-ish sections ${sizes}`);
+    }
+  }
+  const s = calm(T0);
+  const p = 0;
+  const tile = paddockTiles(p)[5];
+  assert.ok(plant(s, T0, tile, 'wheat', 'fields'));
+  assert.ok(splitPaddock(s, p, 4));
+  assert.equal(FIELDS.length, PADDOCKS.length + 3);
+  assert.equal(fieldsOf(p).length, 4);
+  assert.ok(fieldsOf(p).every((F) => F.name.startsWith(PADDOCKS[p].name)));
+  assert.equal(s.fields[tile].crop, 'wheat');
+  // The cut is saved with the farm.
+  const back = parseSave(serialise(s));
+  assert.deepEqual(back.splits, { [p]: 4 });
+  assert.equal(FIELDS.length, PADDOCKS.length + 3);
+  assert.ok(!splitPaddock(s, p, 5), 'only 1, 2, 3, 4 or 6');
+  assert.ok(splitPaddock(s, p, 1));
+  assert.deepEqual(s.splits, {});
+  assert.equal(FIELDS.length, PADDOCKS.length);
+  // A save with nonsense cuts loads whole paddocks.
+  const odd = JSON.parse(serialise(s));
+  odd.splits = { 0: 5, 99: 2, 1: 'x' };
+  assert.deepEqual(parseSave(JSON.stringify(odd)).splits, {});
+  assert.equal(FIELDS.length, PADDOCKS.length);
 });
 // Where a tile of the old scattered farm (layout 5) ends up on the fields, if a field covers it.
 const to7 = (j) => FROM_LAYOUT_5.indexOf(j);
@@ -627,8 +660,11 @@ test('saves from the scattered farm move onto the fields and keep every crop', (
   assert.equal(back.tileLayout, TILE_LAYOUT);
   assert.equal(back.fields.length, FIELD_COUNT);
   assert.ok(back.fields.every((f) => f.owned));
-  assert.equal(back.fields[at].crop, 'wheat');
-  assert.equal(back.fields[at].soil, 1.2);
+  const now8 = tileAtSquare(...layout7Square(at));
+  if (now8 >= 0) {
+    assert.equal(back.fields[now8].crop, 'wheat');
+    assert.equal(back.fields[now8].soil, 1.2);
+  }
   assert.equal(back.fields.filter((f) => f.crop === 'wheat').length, 4);
   assert.equal(back.cash, cash);
   assert.equal(back.seeds.wheat, seeds);
@@ -661,6 +697,26 @@ test('saves from the seventeen even fields keep each crop on its square', () => 
     const i = tileAtSquare(...layout6Square(j));
     if (i >= 0) assert.equal(back.fields[i].growth, k + 1, `old tile ${j}`);
   }
+  assert.deepEqual(parseSave(serialise(back)).fields, back.fields);
+});
+test('saves from the 85 small fields keep each crop on its square', () => {
+  const old = calm(T0);
+  old.tileLayout = 7;
+  old.fields = Array.from({ length: LAYOUT_7_COUNT }, () => Object.assign({}, old.fields[0], { owned: true, crop: null }));
+  const marks = [0, 300, 777, LAYOUT_7_COUNT - 1];
+  marks.forEach((j, k) => Object.assign(old.fields[j], { crop: 'wheat', growth: k + 1 }));
+  const seeds = old.seeds.wheat || 0;
+  const back = parseSave(serialise(old));
+  assert.equal(back.tileLayout, TILE_LAYOUT);
+  assert.equal(back.fields.length, FIELD_COUNT);
+  assert.equal(back.fields.filter((f) => f.crop === 'wheat').length, marks.length);
+  assert.equal(back.seeds.wheat || 0, seeds);
+  let kept = 0;
+  for (const [k, j] of marks.entries()) {
+    const i = tileAtSquare(...layout7Square(j));
+    if (i >= 0) { assert.equal(back.fields[i].growth, k + 1, `old tile ${j}`); kept++; }
+  }
+  assert.ok(kept >= 2, 'most stay on their own square');
   assert.deepEqual(parseSave(serialise(back)).fields, back.fields);
 });
 test('a short save from before the open ground still loads onto the fields', () => {

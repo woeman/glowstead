@@ -7,9 +7,11 @@ import {
   formatDuration, answer, startFocus, finishFocus, focusLeftMin, studyDays,
   XP_RIGHT, XP_TRY, GRANT_RIGHT, GRANT_TRY, GRANT_FOCUS_PER_MIN,
   SEASONS, seasonOf, weekIndex, fairOpen, nextFair, HANDS, ANIMALS, INSURE_PREMIUM, INSURE_PAYOUT, TRACTOR_PRICE,
-  soilWord, neighbours, yieldOf, list, loanRate, INCOME, COSTS, FIELD_POS, FIELDS, PER_FIELD, FIELD_W, FIELD_H,
-  tilesOf, rowOf, tileIn, plantMany, waterMany, harvestMany, clearMany,
+  soilWord, neighbours, yieldOf, list, loanRate, INCOME, COSTS, FIELD_POS, FIELDS, PADDOCKS, SPLITS,
+  tilesOf, fieldOf, plantMany, waterMany, harvestMany, clearMany, splitPaddock,
 } from './state.js';
+import { spanOf, tileAtSquare, fieldBox, GRID } from './farmland.js';
+import { LANES, LANE_W } from './world/lanes.js';
 import {
   good, sell, quote, demand, sellAllAtStall, stallValue, runnerSells, seedPrice, inShop, buySeeds, RECIPES, canCook, cook,
   animalCount, buyAnimal, offers, acceptContract, deliver, insure, buyTractor, repay, hire, PRIZES, rivals, enterFair,
@@ -405,14 +407,28 @@ const tags = [];
 function makeTag(kind, i) {
   const b = document.createElement('button');
   b.className = 'tag';
-  b.setAttribute('aria-label', kind === 'reactor' ? 'Mabel' : `Garden bed ${i + 1}`);
-  b.innerHTML = `<svg viewBox="0 0 40 40" class="ring"><circle cx="20" cy="20" r="17" class="track"/><circle cx="20" cy="20" r="17" class="fill" stroke-dasharray="${RING}" stroke-dashoffset="${RING}"/></svg><span class="dot"></span><span class="txt"></span><span class="drop" hidden>DRY</span>`;
-  b.onclick = (e) => { e.stopPropagation(); if (kind === 'reactor') openReactor(); else openPlot(i); };
+  const F = kind === 'field' ? FIELDS[i] : null;
+  b.setAttribute('aria-label', kind === 'reactor' ? 'Mabel' : F ? F.name : `Garden bed ${i + 1}`);
+  b.innerHTML = `<svg viewBox="0 0 40 40" class="ring"><circle cx="20" cy="20" r="17" class="track"/><circle cx="20" cy="20" r="17" class="fill" stroke-dasharray="${RING}" stroke-dashoffset="${RING}"/></svg><span class="dot"></span><span class="txt"></span><span class="drop" hidden>DRY</span>${F ? `<span class="nm">${esc(F.short)}</span>` : ''}`;
+  b.onclick = (e) => { e.stopPropagation(); if (kind === 'reactor') openReactor(); else if (kind === 'field') openField(i); else openPlot(i); };
   $('tags').appendChild(b);
-  tags.push({ kind, i, el: b, fill: b.querySelector('.fill'), dot: b.querySelector('.dot'), txt: b.querySelector('.txt'), drop: b.querySelector('.drop') });
+  const tg = { kind, i, el: b, fill: b.querySelector('.fill'), dot: b.querySelector('.dot'), txt: b.querySelector('.txt'), drop: b.querySelector('.drop') };
+  if (kind !== 'field') tags.push(tg);
+  return tg;
 }
 state.plots.forEach((p, i) => makeTag('plot', i));
 makeTag('reactor', 0);
+// A tag over every paddock (or every section of a cut paddock), so the whole farm shows what to
+// plant, what's growing and what's ripe. Rebuilt whenever a paddock is cut or joined up again.
+let fieldTags = [];
+let fieldTagsFor = null;
+function syncFieldTags() {
+  if (fieldTagsFor === FIELDS) return;
+  fieldTagsFor = FIELDS;
+  for (const tg of fieldTags) tg.el.remove();
+  fieldTags = FIELDS.map((F) => makeTag('field', F.f));
+}
+syncFieldTags();
 
 function shortDur(h) {
   if (h < 1) return `${Math.max(1, Math.round(h * 60))}m`;
@@ -423,10 +439,24 @@ function shortDur(h) {
   return r ? `${d}d ${r}h` : `${d}d`;
 }
 
+// The crop most of these tiles hold (for a field tag's colour).
+function mainCrop(ids) {
+  const n = {};
+  let best = null;
+  for (const i of ids) {
+    const c = state.fields[i] && state.fields[i].crop;
+    if (!c) continue;
+    n[c] = (n[c] || 0) + 1;
+    if (!best || n[c] > n[best]) best = c;
+  }
+  return best;
+}
+
 function updateTagText() {
+  syncFieldTags();
   const t = now(state);
   const dormant = isDormant(state);
-  for (const tg of tags) {
+  for (const tg of tags.concat(fieldTags)) {
     let pct = 0;
     let txt = '';
     let cls = '';
@@ -437,6 +467,28 @@ function updateTagText() {
       txt = 'On';
       cls = dormant ? 'warn' : pct < 0.2 ? 'low' : 'fuel';
       col = '#ffa64a';
+    } else if (tg.kind === 'field') {
+      const ids = tilesOf(tg.i);
+      const n = countTiles(ids, t);
+      const top = mainCrop(n.ripe.length ? n.ripe : ids);
+      if (top) col = CROPS[top].glow;
+      if (n.ripe.length) {
+        txt = n.ripe.length === ids.length ? 'Ripe' : `${n.ripe.length} ripe`;
+        cls = 'ripe';
+        pct = 1;
+      } else if (n.growing.length) {
+        let sum = 0;
+        let left = Infinity;
+        for (const i of n.growing) {
+          const p = state.fields[i];
+          sum += Math.min(1, p.growth / CROPS[p.crop].growH);
+          left = Math.min(left, hoursLeft(p, t));
+        }
+        pct = sum / n.growing.length;
+        if (dormant) { txt = 'Paused'; cls = 'paused'; } else { txt = shortDur(left); dry = n.dry.length > 0; }
+        if (n.empty.length) cls += ' part';
+      } else { txt = 'Plant'; cls = 'empty'; }
+      cls += ' ftag';
     } else {
       const p = state.plots[tg.i];
       if (!p.crop) { txt = 'Plant'; cls = 'empty'; } else {
@@ -457,25 +509,39 @@ function updateTagText() {
   }
 }
 
+function placeTag(tg, show, at) {
+  // Only touch the page when something actually changed: each write costs the phone a little.
+  if (show !== tg.shown) {
+    tg.shown = show;
+    tg.el.style.opacity = show ? '1' : '0';
+    tg.el.style.pointerEvents = show ? 'auto' : 'none';
+  }
+  if (!show) return;
+  const sc = Math.max(0.72, Math.min(1.15, 10 / at.d));
+  const tf = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, -100%) scale(${sc.toFixed(2)})`;
+  if (tf !== tg.tf) {
+    tg.tf = tf;
+    tg.el.style.transform = tf;
+  }
+}
 function placeTags() {
   const hide = !!verandah;
+  const taken = [];
   for (const tg of tags) {
     const at = scene.project(tg.kind, tg.i);
     const focusedHere = sheetFor && ((sheetFor.kind === 'plot' && tg.kind === 'plot' && sheetFor.i === tg.i) || (sheetFor.kind === 'reactor' && tg.kind === 'reactor'));
     const show = at.on && !hide && (!sheetFor || focusedHere);
-    // Only touch the page when something actually changed: each write costs the phone a little.
-    if (show !== tg.shown) {
-      tg.shown = show;
-      tg.el.style.opacity = show ? '1' : '0';
-      tg.el.style.pointerEvents = show ? 'auto' : 'none';
-    }
-    if (!show) continue;
-    const sc = Math.max(0.72, Math.min(1.15, 10 / at.d));
-    const tf = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px) translate(-50%, -100%) scale(${sc.toFixed(2)})`;
-    if (tf !== tg.tf) {
-      tg.tf = tf;
-      tg.el.style.transform = tf;
-    }
+    if (show) taken.push(at);
+    placeTag(tg, show, at);
+  }
+  // Field tags: nearest first, and one that would sit on top of another tag stays hidden.
+  const cand = fieldTags.map((tg) => ({ tg, at: scene.project('field', tg.i) })).sort((a, b) => a.at.d - b.at.d);
+  for (const { tg, at } of cand) {
+    const focusedHere = sheetFor && sheetFor.kind === 'field' && sheetFor.f === tg.i;
+    let show = at.on && !hide && at.d < 80 && (!sheetFor || focusedHere);
+    if (show && !focusedHere && taken.some((o) => Math.abs(o.x - at.x) < 76 && Math.abs(o.y - at.y) < 40)) show = false;
+    if (show) taken.push(at);
+    placeTag(tg, show, at);
   }
 }
 
@@ -850,8 +916,8 @@ $('actPlant').onclick = () => {
     toast(n ? `Planted ${n} ${CROPS[id].name}.${left ? ` ${left} still empty: out of seed.` : ''}` : 'Out of seeds for that one.');
     updateHUD();
   });
-  const what = [emptyBeds ? `${emptyBeds} bed${emptyBeds > 1 ? 's' : ''}` : '', emptyTiles ? `${emptyTiles} field tile${emptyTiles > 1 ? 's' : ''}` : ''].filter(Boolean).join(' and ');
-  showSheet(`<h2>Plant everything empty</h2><p class="muted">${what} empty. Pick a crop: the beds fill first, then the fields in order, while the seed lasts. To plant one field, tap it.</p>${sb.html}`);
+  const what = [emptyBeds ? `${emptyBeds} bed${emptyBeds > 1 ? 's' : ''}` : '', emptyTiles ? `${emptyTiles} paddock tile${emptyTiles > 1 ? 's' : ''}` : ''].filter(Boolean).join(' and ');
+  showSheet(`<h2>Plant everything empty</h2><p class="muted">${what} empty. Pick a crop: the beds fill first, then each paddock in turn, while the seed lasts. To plant one paddock, tap it on the farm.</p>${sb.html}`);
   sb.wire();
 };
 
@@ -860,9 +926,10 @@ function floatFields(fs, text, colour = '#d8ff9a') {
   fs.slice(0, 8).forEach((f, k) => setTimeout(() => floatText('field', f, text, colour), k * 80));
 }
 
-// ---------- a field: tap one in 3D to see its tiles (up to 5 x 4) and work them all at once ----------
-// Nothing picked means the whole field. Tap tiles, drag across them, or tap a row's number to pick
-// some; the buttons then work on just those. Every action is the same as doing each tile by hand.
+// ---------- a field: tap a paddock in 3D to see its tiles and work them all at once ----------
+// A field is a whole paddock, or one section of it when the paddock is cut up (Will, Dec 17).
+// Nothing picked means the whole field. Tap tiles or drag across them to pick some; the buttons then
+// work on just those. Every action is the same as doing each tile by hand.
 let fieldPick = new Set();
 let fieldPlanting = false;
 let fieldDrag = null;
@@ -893,7 +960,7 @@ function tileHTML(i, t, cls = '') {
     else if (!(p.wetUntil > t)) more += ' dry';
   } else more += ' empty';
   const name = p.crop ? `${CROPS[p.crop].name}${isRipe(p) ? ', ripe' : ''}` : 'empty';
-  return `<button class="tile${more}${cls}" style="${style}" data-tile="${i}" aria-label="Tile ${FIELD_POS[i].row * FIELD_W + FIELD_POS[i].col + 1}, ${name}">${label}</button>`;
+  return `<button class="tile${more}${cls}" style="${style}" data-tile="${i}" aria-label="Tile ${i + 1}, ${name}">${label}</button>`;
 }
 // What a set of tiles holds: ripe, dry (growing, unwatered), growing, empty.
 function countTiles(ids, t) {
@@ -974,12 +1041,13 @@ function wireDragPick(box, onChange) {
   const boxPick = (i) => {
     const a = FIELD_POS[fieldDrag.start];
     const b = FIELD_POS[i];
+    const f = fieldOf(fieldDrag.start);
     fieldPick.clear();
     for (const j of fieldDrag.before) fieldPick.add(j);
-    for (let r = Math.min(a.row, b.row); r <= Math.max(a.row, b.row); r++) {
-      for (let c = Math.min(a.col, b.col); c <= Math.max(a.col, b.col); c++) {
-        const j = tileIn(a.f, c, r);
-        if (j < 0) continue;
+    for (let r = Math.min(a.r, b.r); r <= Math.max(a.r, b.r); r++) {
+      for (let c = Math.min(a.c, b.c); c <= Math.max(a.c, b.c); c++) {
+        const j = tileAtSquare(c, r);
+        if (j < 0 || fieldOf(j) !== f) continue;
         fieldDrag.add ? fieldPick.add(j) : fieldPick.delete(j);
       }
     }
@@ -1014,47 +1082,44 @@ function drawField(force) {
   if (fieldDrag) return;
   const f = sheetFor.f;
   const F = FIELDS[f];
+  if (!F) { closeSheet(); return; }
+  const P = PADDOCKS[F.p];
   const t = now(state);
   const all = tilesOf(f);
+  for (const i of [...fieldPick]) if (fieldOf(i) !== f) fieldPick.delete(i);
   const ids = fieldPick.size ? all.filter((i) => fieldPick.has(i)) : all;
-  const key = `f${f}|${[...fieldPick].join(',')}|${fieldPlanting}|${JSON.stringify(state.seeds)}|${all.map((i) => { const p = state.fields[i]; return p.crop ? `${p.crop}${Math.floor((p.growth / CROPS[p.crop].growH) * 20)}${isRipe(p) ? 'r' : ''}${p.wetUntil > t ? 'w' : ''}` : '-'; }).join('')}`;
+  const key = `f${f}|${FIELDS.length}|${[...fieldPick].join(',')}|${fieldPlanting}|${JSON.stringify(state.seeds)}|${all.map((i) => { const p = state.fields[i]; return p.crop ? `${p.crop}${Math.floor((p.growth / CROPS[p.crop].growH) * 20)}${isRipe(p) ? 'r' : ''}${p.wetUntil > t ? 'w' : ''}` : '-'; }).join('')}`;
   if (!force && key === lastSheetKey) return;
   lastSheetKey = key;
   const c = countTiles(all, t);
   const sum = [c.ripe.length && `${c.ripe.length} ripe`, (c.growing.length) && `${c.growing.length} growing`, c.empty.length && `${c.empty.length} empty`].filter(Boolean).join(' · ');
-  // The tiles as a 5 x 4 grid, north at the top, with a number at the start of each row to pick it.
-  // A field cut short by the rim or the yard shows lawn where it has no tile.
+  // The tiles as they lie on the ground, north at the top. A square inside the field's outline that
+  // isn't one of its tiles (a lane, the rim, a tree) shows as lawn.
+  const S = spanOf(all);
+  const W = S.c1 - S.c0 + 1;
   let grid = '';
-  for (let r = 0; r < FIELD_H; r++) {
-    const rowIds = rowOf(f, r);
-    const rowOn = rowIds.length > 0 && rowIds.every((i) => fieldPick.has(i));
-    grid += rowIds.length ? `<button class="frow${rowOn ? ' on' : ''}" data-row="${r}" aria-label="Pick row ${r + 1}">${r + 1}</button>` : '<span class="frow none"></span>';
-    for (let c = 0; c < FIELD_W; c++) {
-      const i = tileIn(f, c, r);
-      grid += i < 0 ? '<span class="tile lawn" aria-hidden="true"></span>' : tileHTML(i, t, fieldPick.has(i) ? ' sel' : '');
+  for (let r = S.r0; r <= S.r1; r++) {
+    for (let cc = S.c0; cc <= S.c1; cc++) {
+      const i = tileAtSquare(cc, r);
+      grid += i < 0 || fieldOf(i) !== f ? '<span class="tile lawn" aria-hidden="true"></span>' : tileHTML(i, t, fieldPick.has(i) ? ' sel' : '');
     }
   }
-  const where = fieldPick.size ? 'picked' : 'in the field';
+  const size = W > 16 ? ' tiny' : W > 9 ? ' small' : '';
+  const where = fieldPick.size ? 'picked' : F.of > 1 ? 'in this section' : 'in the paddock';
+  const cut = F.of;
+  const splitRow = `<div class="fsplit"><span>Cut ${esc(P.name)} into</span><div class="seg">${SPLITS.map((n) => `<button data-split="${n}" aria-pressed="${cut === n}">${n === 1 ? 'Whole' : n}</button>`).join('')}</div></div>`;
   showSheet(`<h2>${esc(F.name)}</h2>
-    <div class="fnav"><button class="btn small ghost" data-fn="-1" aria-label="Previous field">‹</button><span>${sum || 'All empty'}</span><button class="btn small ghost" data-fn="1" aria-label="Next field">›</button></div>
-    <div class="fgrid" style="grid-template-columns:auto repeat(${FIELD_W},1fr)">${grid}</div>
-    <div class="fpick"><span>${fieldPick.size ? `${fieldPick.size} of ${all.length} tiles picked` : 'Whole field. Tap tiles, or drag across to pick a block.'}</span>
+    <div class="fnav"><button class="btn small ghost" data-fn="-1" aria-label="Previous field">‹</button><span>${all.length} tiles · ${sum || 'all empty'}</span><button class="btn small ghost" data-fn="1" aria-label="Next field">›</button></div>
+    ${fieldActions(ids, t, where)}
+    <div class="fgrid${size}" style="grid-template-columns:repeat(${W},1fr)">${grid}</div>
+    <div class="fpick"><span>${fieldPick.size ? `${fieldPick.size} of ${all.length} tiles picked` : `Whole ${F.of > 1 ? 'section' : 'paddock'}. Tap tiles, or drag across to pick a block.`}</span>
       <button class="btn small ghost" data-fp="all">All</button><button class="btn small ghost" data-fp="none" ${fieldPick.size ? '' : 'disabled'}>None</button></div>
-    ${fieldActions(ids, t, where)}`);
+    ${splitRow}`);
   const box = document.querySelector('#sheet .fgrid');
   wireDragPick(box, (done) => {
     // While the finger moves, only the tiles' outlines change; the sheet is redrawn when it lifts.
     box.querySelectorAll('[data-tile]').forEach((b) => b.classList.toggle('sel', fieldPick.has(+b.dataset.tile)));
     if (done) drawField(true);
-  });
-  box.querySelectorAll('[data-row]').forEach((b) => {
-    b.onclick = () => {
-      const rowIds = rowOf(f, +b.dataset.row);
-      const on = rowIds.every((i) => fieldPick.has(i));
-      rowIds.forEach((i) => (on ? fieldPick.delete(i) : fieldPick.add(i)));
-      haptic(6);
-      drawField(true);
-    };
   });
   document.querySelectorAll('#sheet [data-fp]').forEach((b) => {
     b.onclick = () => { fieldPick = b.dataset.fp === 'all' ? new Set(all) : new Set(); drawField(true); };
@@ -1062,8 +1127,24 @@ function drawField(force) {
   document.querySelectorAll('#sheet [data-fn]').forEach((b) => {
     b.onclick = () => openField((f + +b.dataset.fn + FIELDS.length) % FIELDS.length);
   });
+  document.querySelectorAll('#sheet [data-split]').forEach((b) => {
+    b.onclick = () => {
+      const n = +b.dataset.split;
+      if (n === cut) return;
+      // Stay on the section that holds this field's middle tile; the crops stay where they are.
+      const mid = tileAtPoint3(fieldBox(f));
+      splitPaddock(state, F.p, n);
+      save();
+      haptic(10);
+      syncFieldTags();
+      updateTagText();
+      toast(n === 1 ? `${P.name} is one paddock again.` : `${P.name} is now ${n} sections. Each one plants and harvests on its own.`);
+      openField(Math.max(0, fieldOf(mid)));
+    };
+  });
   wireFieldActions(ids, [f], () => drawField(true));
 }
+const tileAtPoint3 = (b) => tileAtSquare(Math.round((b.x - GRID.x0) / GRID.step), Math.round((b.z - GRID.z0) / GRID.step));
 function wireFieldActions(ids, fs, redraw) {
   document.querySelectorAll('#sheet [data-fa]').forEach((b) => {
     b.onclick = () => {
@@ -1131,34 +1212,40 @@ function trend(d) {
 // beds and the house to find your way. Tap fields (or drag across them) to pick them; the buttons
 // work on the picked fields, or on every field when none is picked.
 let officePick = new Set();
-// Each field's place on the map: the fields sit edge to edge on one grid of blocks (farmland.js).
-const MAP_C0 = Math.min(...FIELDS.map((F) => F.c));
-const MAP_R0 = Math.min(...FIELDS.map((F) => F.r));
-const mapCol = (c) => Math.floor((c - MAP_C0) / FIELD_W);
-const mapRow = (r) => Math.floor((r - MAP_R0) / FIELD_H);
-const MAP_COLS = Math.max(...FIELDS.map((F) => mapCol(F.c))) + 1;
-const MAP_ROWS = Math.max(...FIELDS.map((F) => mapRow(F.r))) + 1;
-// The garden beds and the homestead, in field squares (beds round x 2, z 0; house at 12.5, -10.5).
+// The map is drawn to scale, one square per tile, with the farm lanes between the paddocks.
+const MAP = (() => {
+  const xs = FIELD_POS.map((q) => q.c);
+  const ys = FIELD_POS.map((q) => q.r);
+  return { c0: Math.min(...xs) - 1, c1: Math.max(...xs) + 1, r0: Math.min(...ys) - 1, r1: Math.max(...ys) + 1 };
+})();
+const toC = (x) => (x - GRID.x0) / GRID.step;
+const toR = (z) => (z - GRID.z0) / GRID.step;
+// The garden beds, the homestead, Mabel and the Galah, to find your way.
 const LANDMARKS = [
-  { name: 'Beds', c: (2 - 10.4) / 1.25, r: (0 + 2.6) / 1.25 },
-  { name: 'House', c: (12.5 - 10.4) / 1.25, r: (-10.5 + 2.6) / 1.25 },
+  { name: 'Beds', x: 2, z: 0 },
+  { name: 'House', x: 12.5, z: -10.5 },
+  { name: 'Galah', x: -1.6, z: -26.2 },
 ];
 function farmMapHTML(t) {
-  const cells = FIELDS.map((F) => {
-    const ids = tilesOf(F.f);
-    const n = countTiles(ids, t);
-    // One dot per square of the field's block; a square it doesn't have is lawn.
-    let dots = '';
-    for (let k = 0; k < PER_FIELD; k++) {
-      const i = tileIn(F.f, k % FIELD_W, Math.floor(k / FIELD_W));
-      const p = i >= 0 ? state.fields[i] : null;
-      dots += !p ? '<i class="x"></i>' : p.crop ? `<i style="--c:${CROPS[p.crop].glow}" class="${isRipe(p) ? 'r' : ''}"></i>` : '<i></i>';
-    }
-    const note = n.ripe.length ? `${n.ripe.length} ripe` : n.growing.length ? `${n.growing.length} growing` : 'empty';
-    return `<button class="mfield${officePick.has(F.f) ? ' sel' : ''}${n.ripe.length ? ' ripe' : ''}" data-mf="${F.f}" style="grid-area:${mapRow(F.r) + 1}/${mapCol(F.c) + 1}" aria-label="${esc(F.name)}, ${F.n} tiles, ${note}"><span class="mdots">${dots}</span>${officePick.has(F.f) ? `<b>${F.f + 1}</b>` : ''}</button>`;
+  const n1 = (v) => +v.toFixed(2);
+  let rects = '';
+  FIELD_POS.forEach((q, i) => {
+    const p = state.fields[i];
+    const f = fieldOf(i);
+    const cls = [officePick.has(f) ? 'sel' : '', p && isRipe(p) ? 'r' : '', p && p.crop ? 'g' : ''].filter(Boolean).join(' ');
+    rects += `<rect x="${q.c - 0.46}" y="${q.r - 0.46}" width="0.92" height="0.92" data-mf="${f}"${cls ? ` class="${cls}"` : ''}${p && p.crop ? ` style="--c:${CROPS[p.crop].glow}"` : ''}/>`;
   });
-  const marks = LANDMARKS.map((L) => `<span class="mmark" style="grid-area:${mapRow(Math.round(L.r)) + 1}/${mapCol(Math.round(L.c)) + 1}">${L.name}</span>`);
-  return `<div class="farmmap" style="grid-template-columns:repeat(${MAP_COLS},1fr);grid-template-rows:repeat(${MAP_ROWS},auto)" role="group" aria-label="Your fields">${cells.join('')}${marks.join('')}</div>`;
+  const lanes = LANES.map((L) => `<polyline points="${L.pts.map(([x, z]) => `${n1(toC(x))},${n1(toR(z))}`).join(' ')}"/>`).join('');
+  const labels = FIELDS.map((F) => {
+    const b = fieldBox(F.f);
+    const n = countTiles(F.tiles, t);
+    const note = n.ripe.length ? `${n.ripe.length} ripe` : n.growing.length ? `${n.growing.length} growing` : 'empty';
+    return `<text x="${n1(toC(b.x))}" y="${n1(toR(b.z))}" class="ml${officePick.has(F.f) ? ' sel' : ''}">${esc(F.short)}<title>${esc(F.name)}, ${F.tiles.length} tiles, ${note}</title></text>`;
+  }).join('');
+  const marks = LANDMARKS.map((L) => `<text x="${n1(toC(L.x))}" y="${n1(toR(L.z))}" class="mk">${L.name}</text>`).join('');
+  const W = MAP.c1 - MAP.c0;
+  const H = MAP.r1 - MAP.r0;
+  return `<div class="fieldmap"><svg class="farmmap" viewBox="${MAP.c0} ${MAP.r0} ${W} ${H}" role="group" aria-label="Your paddocks"><g class="lanes" style="stroke-width:${n1((LANE_W * 2) / GRID.step)}">${lanes}</g><g class="tiles">${rects}</g><g class="labels">${labels}${marks}</g></svg></div>`;
 }
 function officeFields(t) {
   const F = state.fields;
@@ -1178,21 +1265,31 @@ function officeFields(t) {
   }).join('');
   const fs = officePick.size ? [...officePick].sort((a, b) => a - b) : FIELDS.map((Q) => Q.f);
   const ids = fs.flatMap((f) => tilesOf(f));
-  const where = officePick.size ? `in ${fs.length === 1 ? FIELDS[fs[0]].name : `${fs.length} fields`}` : 'on the farm';
+  const where = officePick.size ? `in ${fs.length === 1 ? FIELDS[fs[0]].name : `${fs.length} paddocks`}` : 'on the farm';
   const emptyN = F.filter((q) => !q.crop && q.lastCrop).length;
+  // Each crop growing in the picked paddocks (or the whole farm), with its own buttons.
+  const cropIds = (id) => ids.filter((i) => F[i].crop === id);
+  const byCrop = CROP_ORDER.filter((id) => ids.some((i) => F[i].crop === id)).map((id) => {
+    const n = countTiles(cropIds(id), t);
+    const bits = [n.ripe.length && `${n.ripe.length} ripe`, n.growing.length && `${n.growing.length} growing`, n.dry.length && `${n.dry.length} dry`].filter(Boolean).join(' · ');
+    return row(`<i class="cdot" style="--c:${CROPS[id].glow}"></i>${esc(CROPS[id].name)}`, bits,
+      ob('cropDo', `harvest:${id}`, 'Harvest', n.ripe.length > 0) + ob('cropDo', `water:${id}`, 'Water', n.dry.length > 0) + ob('cropDo', `clear:${id}`, 'Clear', n.growing.length > 0, 'ghost'));
+  }).join('');
   const pickLine = officePick.size
-    ? `${officePick.size === 1 ? FIELDS[fs[0]].name : `${officePick.size} fields`} picked.`
-    : 'All fields. Tap or drag over fields to pick some.';
+    ? `${officePick.size === 1 ? FIELDS[fs[0]].name : `${officePick.size} paddocks`} picked.`
+    : 'The whole farm. Tap paddocks on the map, or drag across them, to pick some.';
   return {
     html: `${stagePic}${farmMapHTML(t)}
-      <div class="fpick"><span>${pickLine}</span>${officePick.size === 1 ? ob('openField', fs[0], 'Open field') : ''}${ob('pickNone', '', 'None', officePick.size > 0, 'ghost')}</div>
+      <div class="fpick"><span>${pickLine}</span>${officePick.size === 1 ? ob('openField', fs[0], 'Open') : ''}${ob('pickNone', '', 'None', officePick.size > 0, 'ghost')}</div>
       ${fieldActions(ids, t, where)}
       <div class="row">${ob('replant', '1', `Replant ${emptyN} with what grew last`, emptyN > 0, 'ghost')}</div>
+      ${byCrop ? `<h3 class="of-h">Crop by crop ${where}</h3>${byCrop}` : ''}
       ${mix ? `<p class="mixes">${mix}</p>` : ''}
       <p class="muted">A mix pays best. Past a quarter of the ground, a crop floods the market. The same crop twice tires the soil, and each week's pest only hits one kind of crop.</p>`,
     act: {
       openField: (f) => { officePick = new Set(); openField(+f); },
       pickNone: () => { officePick = new Set(); drawOffice(); },
+      cropDo: (arg) => { const [act, id] = arg.split(':'); if (doFieldAction(act, cropIds(id), null, fs)) drawOffice(); },
       replant: () => { const n = replantEmpty('fields'); officeAct(n ? `Replanted ${n} tile${n === 1 ? '' : 's'} with what grew there last.` : 'No seeds for what grew there last.'); },
     },
     wire: () => {

@@ -1,5 +1,5 @@
 // The back yard: one lived-in yard that ties the farm, the cottage and the Galah Roadhouse together.
-// A flagstone path with saw-tooth brick edging runs from the paddock,
+// The main farm lane runs straight through it from the paddock,
 // under the washing, past a fire pit with a retired couch and a vine-covered pergola with a long
 // table made from an old door, and on to the roadhouse.
 // Festoon lights strung on poles zig-zag over the path and glow warm at night.
@@ -9,11 +9,9 @@ import { heightAt } from './ground.js';
 import { SCENERY } from './quality.js';
 import { underpaint, dress, cardsFor } from './phototex.js';
 
-// The path's centre line, from the paddock's back fence to the roadhouse. Also read by ground.js,
+// The yard's line, down the main farm lane from the house lane to the top lane by the roadhouse. Also read by ground.js,
 // so rocks and spinifex keep off it.
-export const YARD_PATH = [
-  [1.4, -2.9], [0.0, -4.9], [-2.7, -6.6], [-3.9, -9.0], [-1.6, -11.4], [-0.5, -13.8], [-0.4, -15.8], [-1.0, -18.6], [-1.2, -21.4],
-];
+export const YARD_PATH = [[-4.6, -4.0], [-4.6, -20.1]];
 
 const _up = new THREE.Vector3(0, 1, 0);
 
@@ -86,159 +84,18 @@ export function createYard(scene, T) {
   const bunchCardGeo = new THREE.PlaneGeometry(0.16, 0.2);
   const lanternMat = new THREE.MeshStandardMaterial({ color: '#f8e8c0', emissive: '#ffb050', emissiveIntensity: 0, roughness: 0.2, transparent: true, opacity: 0.85 });
 
-  // ---- The path: flagstones set in pale gravel ----
-  const pathTex = canvasTex(256, 512, (c, w, h) => {
-    c.clearRect(0, 0, w, h);
-    const edge = c.createLinearGradient(0, 0, w, 0);
-    edge.addColorStop(0, 'rgba(170,120,90,0)');
-    edge.addColorStop(0.1, 'rgba(196,160,124,0.95)');
-    edge.addColorStop(0.9, 'rgba(196,160,124,0.95)');
-    edge.addColorStop(1, 'rgba(170,120,90,0)');
-    c.fillStyle = edge;
-    c.fillRect(0, 0, w, h);
-    // Gravel.
-    for (let i = 0; i < 2600; i++) {
-      const v = 120 + R() * 90;
-      c.fillStyle = `rgba(${v + 20},${v - 5},${v - 30},${0.35 + R() * 0.4})`;
-      c.fillRect(w * (0.1 + R() * 0.8), R() * h, 1 + R() * 3, 1 + R() * 2.5);
-    }
-    // Irregular sandstone flags, two or three across, with dark joints and worn centres.
-    let y = 4;
-    while (y < h - 20) {
-      const rowH = 56 + R() * 40;
-      let x = w * 0.13;
-      while (x < w * 0.85) {
-        const fw = 50 + R() * 60;
-        const x1 = Math.min(w * 0.87, x + fw);
-        const pts = [[x + R() * 6, y + R() * 6], [x1 - R() * 6, y + R() * 8], [x1 - R() * 4, y + rowH - R() * 8], [x + R() * 8, y + rowH - R() * 6]];
-        c.beginPath();
-        pts.forEach(([px, py], k) => (k ? c.lineTo(px, py) : c.moveTo(px, py)));
-        c.closePath();
-        const tone = R();
-        c.fillStyle = tone < 0.33 ? '#b88c66' : tone < 0.66 ? '#a87e5c' : '#c49a72';
-        c.fill();
-        c.lineWidth = 3;
-        c.strokeStyle = 'rgba(80,48,30,0.55)';
-        c.stroke();
-        // Wear and lichen.
-        const cx = (x + x1) / 2;
-        const cy = y + rowH / 2;
-        const gr = c.createRadialGradient(cx, cy, 2, cx, cy, fw * 0.6);
-        gr.addColorStop(0, 'rgba(240,210,170,0.22)');
-        gr.addColorStop(1, 'rgba(255,240,215,0)');
-        c.fillStyle = gr;
-        c.fill();
-        for (let k = 0; k < 4; k++) {
-          c.fillStyle = R() < 0.5 ? 'rgba(150,150,90,0.35)' : 'rgba(110,80,60,0.3)';
-          c.beginPath();
-          c.arc(x + R() * fw, y + R() * rowH, 1 + R() * 4, 0, Math.PI * 2);
-          c.fill();
-        }
-        x = x1 + 3 + R() * 6;
-      }
-      y += rowH + 3 + R() * 5;
-    }
-    // Red sand blown across in drifts.
-    for (let i = 0; i < 12; i++) {
-      const yy = R() * h;
-      const gr = c.createLinearGradient(0, yy - 30, 0, yy + 30);
-      gr.addColorStop(0, 'rgba(190,110,70,0)');
-      gr.addColorStop(0.5, 'rgba(186,104,66,0.6)');
-      gr.addColorStop(1, 'rgba(190,110,70,0)');
-      c.fillStyle = gr;
-      c.fillRect(R() < 0.5 ? 0 : w * 0.4, yy - 30, w * 0.6, 60);
-    }
-  });
-  pathTex.wrapT = THREE.RepeatWrapping;
-  // The photo of real flagstones takes over when it loads, faded out at the edges into the dirt.
-  underpaint(pathTex, 'flagstones', (c, img, w, h) => {
-    c.clearRect(0, 0, w, h);
-    for (let y = 0; y < h; y += w) c.drawImage(img, 0, y, w, w);
-    // Warmed and dulled with red dust, so it sits in the dirt instead of glaring.
-    c.globalCompositeOperation = 'multiply';
-    c.fillStyle = '#c4a088';
-    c.fillRect(0, 0, w, h);
-    c.globalCompositeOperation = 'destination-in';
-    const e = c.createLinearGradient(0, 0, w, 0);
-    e.addColorStop(0, 'rgba(0,0,0,0)');
-    e.addColorStop(0.1, 'rgba(0,0,0,1)');
-    e.addColorStop(0.9, 'rgba(0,0,0,1)');
-    e.addColorStop(1, 'rgba(0,0,0,0)');
-    c.fillStyle = e;
-    c.fillRect(0, 0, w, h);
-    c.globalCompositeOperation = 'source-over';
-  });
+  // ---- The line the yard follows ----
+  // The yard's own flagstone path is gone (Will, Dec 17: one kind of path): the main farm lane
+  // (lanes.js) runs straight through here, and the festoons and pots line it.
   const curve = new THREE.CatmullRomCurve3(YARD_PATH.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal');
   const len = curve.getLength();
-  const N = 90;
-  const HW = 0.72;
-  const pp = [];
-  const puv = [];
-  const pi = [];
   const pt = new THREE.Vector3();
   const tan = new THREE.Vector3();
-  for (let i = 0; i <= N; i++) {
-    const t = i / N;
-    curve.getPointAt(t, pt);
-    curve.getTangentAt(t, tan);
-    for (const s of [-1, 1]) {
-      const x = pt.x - tan.z * HW * s;
-      const z = pt.z + tan.x * HW * s;
-      pp.push(x, heightAt(x, z) + 0.05, z);
-      puv.push(s < 0 ? 0 : 1, (t * len) / 2.2);
-    }
-    if (i < N) {
-      const k = i * 2;
-      pi.push(k, k + 2, k + 1, k + 1, k + 2, k + 3);
-    }
-  }
-  const pathGeo = new THREE.BufferGeometry();
-  pathGeo.setAttribute('position', new THREE.Float32BufferAttribute(pp, 3));
-  pathGeo.setAttribute('uv', new THREE.Float32BufferAttribute(puv, 2));
-  pathGeo.setIndex(pi);
-  pathGeo.computeVertexNormals();
-  const path = new THREE.Mesh(pathGeo, new THREE.MeshStandardMaterial({ map: pathTex, transparent: true, side: THREE.DoubleSide, roughness: 0.95, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }));
-  path.receiveShadow = true;
-  path.renderOrder = 1;
-  path.userData.keep = true;
-  scene.add(path);
-
-  // Edging: a line of rough sandstone rocks and the odd old brick, picked up round the place.
-  const edgeGeo = new THREE.DodecahedronGeometry(0.1, 0);
-  const edgeMat = new THREE.MeshStandardMaterial({ map: T.concrete.map, bumpMap: T.concrete.bump, bumpScale: 2, color: '#c8a07a', roughness: 0.92, flatShading: true });
-  const step = 0.3;
-  const count = Math.floor(len / step) * 2 + 2;
-  const edging = new THREE.InstancedMesh(edgeGeo, edgeMat, count);
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const e3 = new THREE.Euler();
   const sc = new THREE.Vector3();
   const col = new THREE.Color();
-  let bi = 0;
-  for (let k = 0; k < count / 2; k++) {
-    const t = (k * step + 0.15) / len;
-    if (t > 1) break;
-    curve.getPointAt(t, pt);
-    curve.getTangentAt(t, tan);
-    for (const s of [-1, 1]) {
-      if (R() < 0.12) continue;
-      const off = HW + 0.02 + (R() - 0.5) * 0.06;
-      const x = pt.x - tan.z * off * s;
-      const z = pt.z + tan.x * off * s;
-      const brick = R() < 0.2;
-      const k2 = 0.8 + R() * 0.6;
-      sc.set(brick ? 1.1 : k2 * 1.2, brick ? 0.45 : k2 * 0.6, brick ? 0.55 : k2);
-      q.setFromEuler(e3.set((R() - 0.5) * 0.4, Math.atan2(tan.x, tan.z) + (R() - 0.5) * 0.6, (R() - 0.5) * 0.4));
-      m4.compose(new THREE.Vector3(x, heightAt(x, z) + 0.02, z), q, sc);
-      edging.setMatrixAt(bi, m4);
-      edging.setColorAt(bi, brick ? col.set('#a8583e').offsetHSL(0, 0, (R() - 0.5) * 0.1) : col.set('#c8a07a').offsetHSL((R() - 0.5) * 0.03, (R() - 0.5) * 0.15, (R() - 0.5) * 0.2));
-      bi++;
-    }
-  }
-  edging.count = bi;
-  edging.castShadow = small;
-  edging.receiveShadow = true;
-  scene.add(edging);
 
   // ---- Festoon lights on poles, zig-zagging across the path ----
   const poles = [];
@@ -289,7 +146,7 @@ export function createYard(scene, T) {
 
   // ---- The fire pit, with a retired lounge and two stumps ----
   {
-    const f = place(-3.0, -12.6, 0.3);
+    const f = place(-0.9, -12.9, 0.3);
     const rockGeo = new THREE.DodecahedronGeometry(0.17, 0);
     for (let k = 0; k < 11; k++) {
       const a = (k / 11) * Math.PI * 2;

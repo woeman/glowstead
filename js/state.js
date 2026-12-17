@@ -2,10 +2,10 @@
 // Pure logic: no DOM here, so it can be tested in Node.
 import { CROPS } from './crops.js';
 import { spellKind } from './weather.js';
-import { FIELD_COUNT, FIELD_POS, FROM_LAYOUT_5, layout6Square, tileAtSquare } from './farmland.js';
+import { FIELD_COUNT, FIELD_POS, FROM_LAYOUT_5, layout6Square, layout7Square, LAYOUT_7_COUNT, tileAtSquare, cleanSplits, setSplits, PADDOCKS, SPLITS } from './farmland.js';
 
 const FIELD_AT = new Map(FIELD_POS.map((q, i) => [`${q.c},${q.r}`, i]));
-export { FIELD_COUNT, FIELD_POS, FIELDS, PER_FIELD, FIELD_W, FIELD_H, fieldOf, tilesOf, rowOf, tileIn } from './farmland.js';
+export { FIELD_COUNT, FIELD_POS, FIELDS, PADDOCKS, SPLITS, fieldOf, tilesOf, paddockOf, paddockTiles, fieldsOf, setSplits, sections } from './farmland.js';
 
 export const HOUR = 3600 * 1000;
 export const DAY = 24 * HOUR;
@@ -43,9 +43,9 @@ export const STORM_RATE = 0.5; // a dust storm halves growth while it blows
 export const INSURE_PREMIUM = 40; // a week of storm cover
 export const INSURE_PAYOUT = 15; // paid for each 6-hour storm while crops are growing
 export const LOAN_RATE = 0.03; // the tractor loan's usual rate per week (the real one follows the Gazette's cash rate)
-// The fields: the whole green cut into even paddocks of up to 5 x 4 tiles (farmland.js), every tile
-// yours to plant from the start (Will, Dec 17: even it out, let everything be modified, and fill the
-// whole farm), beside the six garden beds.
+// The fields: the whole green in a few big paddocks between the farm lanes (farmland.js), every tile
+// yours to plant from the start, beside the six garden beds. A paddock can be cut into sections, each
+// planted and harvested on its own (Will, Dec 17).
 // The farm had 1038 tiles scattered over the green before this (layout 5); OLD_TILES is how many,
 // so saves from then can be moved onto the fields.
 const OLD_TILES = 1038;
@@ -53,8 +53,9 @@ const OLD_TILES = 1038;
 // 3 the farm with the caravan, containers and solar array moved off the green, 4 the tidied farm
 // (Mabel by the tank, the ute, shed, billboard and drums gone, the gums at the rim, more green out the back),
 // 5 the farm with the front path by the beds and the ground round the back of the roadhouse planted,
-// 6 the seventeen even fields (Dec 17, preview only), 7 the fields edge to edge over the whole green.
-export const TILE_LAYOUT = 7;
+// 6 the seventeen even fields (Dec 17, preview only), 7 the fields edge to edge over the whole green,
+// 8 the big paddocks between the farm lanes.
+export const TILE_LAYOUT = 8;
 // The farm had 691 tiles for a few hours on Dec 12; then the big back pond and the track to the
 // roadhouse took these 49 (numbers in that 691-tile farm). Saves from then drop them, and get back
 // the tile price and any seed that was in the ground.
@@ -150,6 +151,8 @@ export function now(s) {
 }
 
 export function newState(t) {
+  // A new farm has every paddock whole.
+  setSplits({});
   return {
     version: SAVE_VERSION,
     tileLayout: TILE_LAYOUT,
@@ -160,6 +163,8 @@ export function newState(t) {
     dormantSince: null,
     plots: Array.from({ length: PLOT_COUNT }, () => emptyPlot()),
     fields: newFields(),
+    // Paddocks cut into sections: { paddock: 2, 3, 4 or 6 }. Missing means one whole paddock.
+    splits: {},
     seeds: { sparkbeet: 6, duskspud: 4, lantern: 2, saltbush: 4, wheat: 4, rattlebean: 2 },
     crate: {},
     harvests: 0,
@@ -486,12 +491,24 @@ export function clearMany(s, t, ids, where = 'fields') {
   return n;
 }
 
-// Beds beside bed i (the six beds are two rows of three; a field tile's neighbours are the tiles touching it in its field).
+// Cut paddock p into n sections (1 joins it back up). Nothing in the ground moves: each tile just
+// belongs to a smaller field. Returns false if n isn't one of the ways a paddock can be cut.
+export function splitPaddock(s, p, n) {
+  if (!PADDOCKS[p] || !SPLITS.includes(n)) return false;
+  const next = Object.assign({}, cleanSplits(s.splits));
+  if (n > 1) next[p] = n;
+  else delete next[p];
+  s.splits = next;
+  setSplits(next);
+  return true;
+}
+
+// Beds beside bed i (the six beds are two rows of three; a field tile's neighbours are the tiles touching it in its paddock).
 export function neighbours(i, where = 'plots') {
   if (where === 'fields') {
     const me = FIELD_POS[i];
     if (!me) return [];
-    return [[0, -1], [1, 0], [0, 1], [-1, 0]].map(([dc, dr]) => FIELD_AT.get(`${me.c + dc},${me.r + dr}`)).filter((j) => j != null && FIELD_POS[j].f === me.f);
+    return [[0, -1], [1, 0], [0, 1], [-1, 0]].map(([dc, dr]) => FIELD_AT.get(`${me.c + dc},${me.r + dr}`)).filter((j) => j != null && FIELD_POS[j].p === me.p);
   }
   const cols = 3, rows = 2;
   const col = i % cols, row = Math.floor(i / cols), out = [];
@@ -639,14 +656,15 @@ export function parseSave(text) {
     });
     fields = next.map((f) => f || emptyPlot());
   }
-  // Saves from the seventeen even fields (layout 6): each tile goes to the tile on the same square;
-  // crops on squares the fields no longer cover move to the first empty tiles, or their seed comes back.
-  if (s.tileLayout === 6 && Array.isArray(fields)) {
+  // From here on a save is moved square by square: each crop goes to the tile on the same square of
+  // the ground. Crops on squares that are now a lane or the homestead's yard move to the first empty
+  // tiles, or their seed comes back if the farm is full.
+  const bySquare = (squareOf) => {
     const next = [];
     const spill = [];
     fields.forEach((f, j) => {
       if (!f || !f.crop) return;
-      const i = tileAtSquare(...layout6Square(j));
+      const i = tileAtSquare(...squareOf(j));
       if (i >= 0 && !next[i]) next[i] = f;
       else spill.push(f);
     });
@@ -656,9 +674,16 @@ export function parseSave(text) {
       if (k < FIELD_COUNT) next[k] = f;
       else merged.seeds[f.crop] = (merged.seeds[f.crop] || 0) + 1;
     }
-    fields = Array.from({ length: next.length }, (_, i) => next[i] || emptyPlot());
-  }
+    return Array.from({ length: Math.max(next.length, 0) }, (_, i) => next[i] || emptyPlot());
+  };
+  const from = s.tileLayout || 0;
+  // The seventeen even fields (layout 6).
+  if (from === 6 && Array.isArray(fields)) fields = bySquare(layout6Square);
+  // The fields edge to edge (layout 7), and the scattered farm moved onto them above.
+  else if ((from === 7 || from < 6) && Array.isArray(fields) && fields.length <= LAYOUT_7_COUNT) fields = bySquare(layout7Square);
   merged.tileLayout = TILE_LAYOUT;
+  merged.splits = cleanSplits(s.splits);
+  setSplits(merged.splits);
   // Saves leave bare tiles off the end: keep theirs and add the rest back. Every tile is the farm's.
   merged.fields = Array.isArray(fields) && fields.length <= FIELD_COUNT
     ? newFields().map((fresh, i) => (i < fields.length && fields[i] ? Object.assign(emptyPlot(), fields[i], { owned: true }) : fresh))

@@ -5,7 +5,7 @@ import { dress, loadPhoto, cardsFor } from './phototex.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, fbm, contactShadow, canvasTex } from './util.js';
 import { SCENERY } from './quality.js';
-import { trackGap } from './tracks.js';
+import { laneGap } from './lanes.js';
 
 // The garden beds' patch of dug ground, which stays clear of grass and field tiles.
 export const BEDS_BOX = { x0: -1.9, x1: 5.9, z0: -2.1, z1: 2.1 };
@@ -31,11 +31,11 @@ export function isClear(x, z, layout) {
   if (Math.abs(lx) < 0.6 && lz > 5.5 && lz < 8.2) return false;
   if (Math.hypot(x - tank.x, z - tank.z) < 1.6) return false;
   if (pondAt(x, z) < 0.9) return false;
-  // The walking tracks to the roadhouse and the front gate.
-  if (trackGap(x, z) < 0.35) return false;
+  // The farm lanes.
+  if (laneGap(x, z) < 0.3) return false;
   // The farmed tiles grow their own grass or crops, so keep the scattered grass off them.
   if (layout.field && inField(x, z, layout.field, 0.2)) return false;
-  // The back yard: keep the path and its outdoor rooms clear.
+  // The back yard: keep the lane through it and its outdoor rooms clear.
   if (layout.yard) {
     const P = layout.yard.path;
     for (let i = 0; i < P.length - 1; i++) {
@@ -43,9 +43,22 @@ export function isClear(x, z, layout) {
       const bx = P[i + 1][0] - ax;
       const bz = P[i + 1][1] - az;
       const t = Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz)));
-      if (Math.hypot(x - ax - bx * t, z - az - bz * t) < 1.7) return false;
+      if (Math.hypot(x - ax - bx * t, z - az - bz * t) < 0.9) return false;
     }
-    for (const [cx, cz, r] of layout.yard.spots) if (Math.hypot(x - cx, z - cz) < r) return false;
+    const RH = layout.roadhouse;
+    for (const [cx, cz, r] of layout.yard.spots) {
+      // The roadhouse keeps only its own footprint and front apron bare, so lawn grows right round it
+      // (Will, Dec 17: the bare patch beside the Galah).
+      if (RH && cx === RH.x && cz === RH.z) continue;
+      if (Math.hypot(x - cx, z - cz) < r) return false;
+    }
+    if (RH) {
+      const dx = x - RH.x;
+      const dz = z - RH.z;
+      const lx = dx * Math.cos(RH.ry) - dz * Math.sin(RH.ry);
+      const lz = dx * Math.sin(RH.ry) + dz * Math.cos(RH.ry);
+      if (Math.abs(lx) < RH.len / 2 + RH.rad + 0.5 && lz > -RH.rad - 0.6 && lz < RH.rad + 3.4) return false;
+    }
   }
   return true;
 }
@@ -129,13 +142,8 @@ export function layoutField(layout, F, count) {
     } else if (hits(byRoadhouse(x, z) ? wideNoR : wide, x, z)) continue;
     if (pondAt(x, z) < 1.3) continue;
     // Nothing planted on the walking tracks (Will, Dec 12).
-    if (trackGap(x, z, true) < 0.55) continue;
+    if (laneGap(x, z) < 0.55) continue;
     // The front path came later: a tile round the beds that it crosses moves to freed-up ground.
-    if (trackGap(x, z) < 0.55) {
-      if (!near) continue;
-      if (spareSpot) continue;
-      gone = true;
-    }
     if (!near && onRoad(x, z)) continue;
     let onPath = false;
     const P = layout.yard.path;
@@ -198,36 +206,24 @@ export function plantable(x, z, layout, F = layout.field) {
     ...layout.tyres.map(([tx, tz]) => [tx, tz, 0.85]), ...layout.drums.map(([tx, tz]) => [tx, tz, 0.75]),
     ...layout.crates.map(([tx, tz]) => [tx, tz, 0.8]),
   ];
-  // Round the back and the ends of the Galah Roadhouse the ground is planted right up to it; the
-  // front, with its door, sign and bowsers, stays open.
-  const R = layout.roadhouse;
-  let byRoadhouse = false;
-  if (R && Math.hypot(x - R.x, z - R.z) < 10) {
-    const dx = x - R.x;
-    const dz = z - R.z;
-    const c = Math.cos(R.ry);
-    const s = Math.sin(R.ry);
-    const rx = dx * c - dz * s;
-    const rz = dx * s + dz * c;
-    byRoadhouse = rz < 0.5 && Math.hypot(Math.max(Math.abs(rx) - R.len / 2, 0), rz) - R.rad > 1.3;
-  }
-  const things = keep.concat((layout.clearings || []).filter(([kx, kz]) => !(byRoadhouse && R && kx === R.x && kz === R.z)));
+  const things = keep.concat(layout.clearings || []);
   if (things.some(([kx, kz, r]) => Math.hypot(x - kx, z - kz) < r + h * 0.6)) return false;
   if (pondAt(x, z) < 1.3) return false;
-  if (trackGap(x, z) < 0.55) return false;
-  const near = (P, w) => {
-    for (let i = 0; i < P.length - 1; i++) {
-      const [ax, az] = P[i];
-      const bx = P[i + 1][0] - ax;
-      const bz = P[i + 1][1] - az;
-      const t = Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz)));
-      if (Math.hypot(x - ax - bx * t, z - az - bz * t) < w) return true;
-    }
-    return false;
-  };
-  if (near(layout.road || [], 3.4)) return false;
-  if (near(layout.yard.path, 1.45)) return false;
-  if (layout.yard.spots.some(([cx, cz, r]) => !(byRoadhouse && R && cx === R.x && cz === R.z) && Math.hypot(x - cx, z - cz) < r + 0.8)) return false;
+  // The lanes, and the road out to the Galah.
+  if (laneGap(x, z) < 0.55) return false;
+  const P = layout.road || [];
+  for (let i = 0; i < P.length - 1; i++) {
+    const [ax, az] = P[i];
+    const bx = P[i + 1][0] - ax;
+    const bz = P[i + 1][1] - az;
+    const t = Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz)));
+    if (Math.hypot(x - ax - bx * t, z - az - bz * t) < 3.4) return false;
+  }
+  if (layout.yard.spots.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r + 0.8)) return false;
+  // The homestead's own yard (the house, the beds, Mabel, the pond, the fire pit and the pergola)
+  // is lawn and garden, not paddock.
+  const Y = layout.homeYard;
+  if (Y && x > Y.x0 && x < Y.x1 && z > Y.z0 && z < Y.z1) return false;
   return true;
 }
 
@@ -303,7 +299,7 @@ export function duneAt(x, z) {
 export const POND = { x: 1.0, z: -8.2, rx: 3.7, rz: 2.6 };
 // The big pond out the back, past the roadhouse and the house, where the old ruin stood
 // (Will, Dec 12: a larger pond at the back, with a dinghy on it).
-export const BACK_POND = { x: 21.5, z: -25.5, rx: 6.4, rz: 4.6 };
+export const BACK_POND = { x: 21.5, z: -29, rx: 5.8, rz: 4.2 };
 export const PONDS = [POND, BACK_POND];
 const pondE = (P, x, z) => Math.hypot((x - P.x) / P.rx, (z - P.z) / P.rz);
 // How far a point is from the nearest pond's middle (1 is the water's edge).
@@ -449,12 +445,20 @@ function radialFade() {
 
 export function createGround(scene, T, layout) {
   const R = rng(1234);
-  // A random point on the green: the paddock's patch or the homestead's, in proportion to their size.
+  // A random point anywhere on the green circle (Will, Dec 17: "a full green circle of grass"), a
+  // little past its rim with grow. Before Dec 17 this only picked the two patches round the house and
+  // the beds, so open green ground elsewhere (beside the Galah) had no grass and looked bare.
+  const GX0 = Math.min(GREEN.x - GREEN.rx, GREEN_BACK.x - GREEN_BACK.rx) - 2;
+  const GX1 = Math.max(GREEN.x + GREEN.rx, GREEN_BACK.x + GREEN_BACK.rx) + 2;
+  const GZ0 = Math.min(GREEN.z - GREEN.rz, GREEN_BACK.z - GREEN_BACK.rz) - 2;
+  const GZ1 = Math.max(GREEN.z + GREEN.rz, GREEN_BACK.z + GREEN_BACK.rz) + 2;
   const onGreen = (grow = 0) => {
-    const E = R() < 0.55 ? HEAL : HEAL2;
-    const a = R() * Math.PI * 2;
-    const rr = Math.sqrt(R());
-    return [E.x + Math.cos(a) * (E.rx + grow) * rr, E.z + Math.sin(a) * (E.rz + grow * 0.5) * rr];
+    for (let k = 0; k < 40; k++) {
+      const x = GX0 + R() * (GX1 - GX0);
+      const z = GZ0 + R() * (GZ1 - GZ0);
+      if (greenAt(x, z) <= GREEN_CORE + 0.06 + grow * 0.02) return [x, z];
+    }
+    return [HEAL.x, HEAL.z];
   };
   const windU = { uTime: { value: 0 }, uWind: { value: 1 } };
 
@@ -585,7 +589,8 @@ export function createGround(scene, T, layout) {
     clumpGeometry(R, 8, 0.16, 0.32, '#3a5a20', '#a4b458', 0.07, 0.016),
   ];
   const grassMat = windMaterial({}, windU);
-  const GRASS = Math.round((8400 * SCENERY.grass) / 3) * 3;
+  // Spread over the whole green now (the farmed squares grow their own), so a few more clumps.
+  const GRASS = Math.round((11000 * SCENERY.grass) / 3) * 3;
   grassGeos.forEach((g, gi) => {
     const mesh = new THREE.InstancedMesh(g, grassMat, GRASS / 3);
     let n = 0;
