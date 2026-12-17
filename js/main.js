@@ -885,7 +885,7 @@ function tileHTML(i, t, cls = '') {
   if (p.crop) {
     const c = CROPS[p.crop];
     const f = Math.min(1, p.growth / c.growH);
-    style = `--c:${c.glow};--f:${Math.round(f * 100)}%`;
+    style = `--c:${c.glow};--f:${Math.round(12 + f * 88)}%`;
     label = initials(p.crop);
     if (isRipe(p)) more += ' ripe';
     else if (!(p.wetUntil > t)) more += ' dry';
@@ -967,23 +967,43 @@ function wireDragPick(box, onChange) {
     const b = el && el.closest('[data-tile]');
     return b && box.contains(b) ? +b.dataset.tile : null;
   };
+  // A drag picks the whole box of tiles between where it started and the tile under the finger, so a
+  // sweep from one corner to the other takes the lot. Starting on a picked tile unpicks the box instead.
+  const cr = (i) => { const k = i % PER_FIELD; return [k % FIELD_W, Math.floor(k / FIELD_W)]; };
+  const boxPick = (i) => {
+    const [c0, r0] = cr(fieldDrag.start);
+    const [c1, r1] = cr(i);
+    const base = fieldDrag.start - (fieldDrag.start % PER_FIELD);
+    fieldPick.clear();
+    for (const j of fieldDrag.before) fieldPick.add(j);
+    for (let r = Math.min(r0, r1); r <= Math.max(r0, r1); r++) {
+      for (let c = Math.min(c0, c1); c <= Math.max(c0, c1); c++) {
+        const j = base + r * FIELD_W + c;
+        fieldDrag.add ? fieldPick.add(j) : fieldPick.delete(j);
+      }
+    }
+  };
   box.addEventListener('pointerdown', (e) => {
     const i = tileUnder(e);
     if (i == null) return;
     e.preventDefault();
-    fieldDrag = { add: !fieldPick.has(i), seen: new Set([i]), id: e.pointerId };
+    fieldDrag = { add: !fieldPick.has(i), start: i, last: i, before: new Set(fieldPick), id: e.pointerId };
     try { box.setPointerCapture(e.pointerId); } catch { /* fine */ }
-    fieldDrag.add ? fieldPick.add(i) : fieldPick.delete(i);
+    boxPick(i);
     onChange(false);
   });
   box.addEventListener('pointermove', (e) => {
     if (!fieldDrag || e.pointerId !== fieldDrag.id) return;
     const i = tileUnder(e);
-    if (i == null || fieldDrag.seen.has(i)) return;
-    fieldDrag.seen.add(i);
-    fieldDrag.add ? fieldPick.add(i) : fieldPick.delete(i);
+    if (i == null || i === fieldDrag.last) return;
+    fieldDrag.last = i;
+    boxPick(i);
     haptic(3);
     onChange(false);
+  });
+  box.addEventListener('pointerup', (e) => {
+    // Some pointers only report where they let go, so pick up to that tile too.
+    if (fieldDrag && e.pointerId === fieldDrag.id) { const i = tileUnder(e); if (i != null && i !== fieldDrag.last) boxPick(i); }
   });
   const end = () => { if (!fieldDrag) return; fieldDrag = null; onChange(true); };
   box.addEventListener('pointerup', end);
@@ -1013,7 +1033,7 @@ function drawField(force) {
   showSheet(`<h2>${esc(F.name)}</h2>
     <div class="fnav"><button class="btn small ghost" data-fn="-1" aria-label="Previous field">‹</button><span>${sum || 'All empty'}</span><button class="btn small ghost" data-fn="1" aria-label="Next field">›</button></div>
     <div class="fgrid" style="grid-template-columns:auto repeat(${FIELD_W},1fr)">${grid}</div>
-    <div class="fpick"><span>${fieldPick.size ? `${fieldPick.size} of ${PER_FIELD} tiles picked` : 'Whole field. Tap or drag over tiles to pick some.'}</span>
+    <div class="fpick"><span>${fieldPick.size ? `${fieldPick.size} of ${PER_FIELD} tiles picked` : 'Whole field. Tap tiles, or drag across to pick a block.'}</span>
       <button class="btn small ghost" data-fp="all">All</button><button class="btn small ghost" data-fp="none" ${fieldPick.size ? '' : 'disabled'}>None</button></div>
     ${fieldActions(ids, t, where)}`);
   const box = document.querySelector('#sheet .fgrid');
