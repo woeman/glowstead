@@ -1,8 +1,8 @@
 // Offline support: keep a copy of the game's files so it opens without a connection.
-const CACHE = 'glowstead-v1.5.8';
+const CACHE = 'glowstead-v1.6.0';
 const FILES = [
   './', 'index.html', 'style.css', 'ui-polish.css', 'tutorial.css', 'js/tutorial-credit.js', 'manifest.webmanifest',
-  'js/main.js', 'js/music.js', 'js/state.js', 'js/study.js', 'js/economy.js', 'js/gazette-lines.js', 'js/gazette-greening.js', 'js/world/pond.js', 'js/world/tracks.js', 'js/world/dinghy.js', 'js/crops.js', 'js/crop-cards.js', 'js/scene3d.js',
+  'js/main.js', 'js/music.js', 'js/state.js', 'js/study.js', 'js/economy.js', 'js/gazette-lines.js', 'js/gazette-greening.js', 'js/world/pond.js', 'js/world/tracks.js', 'js/world/dinghy.js', 'js/farmland.js', 'js/farmland-data.js', 'js/crops.js', 'js/crop-cards.js', 'js/scene3d.js',
   'js/world/util.js', 'js/world/textures.js', 'js/world/sky.js', 'js/world/ground.js',
   'js/world/mabel.js', 'js/world/beds.js', 'js/world/buildings.js', 'js/world/characters.js',
   'js/world/homestead.js', 'js/world/distance.js', 'js/weather.js',
@@ -15,7 +15,7 @@ const FILES = [
   'art/ads/southern-shade.jpg', 'art/ads/cockys-pies.jpg', 'art/ads/harbour-glimpses.jpg', 'art/ads/mallee-flywire.jpg', 'art/ads/sunland-plaza.jpg', 'art/ads/long-paddock-mobile.jpg', 'art/ads/magpie-mutual.jpg', 'art/ads/border-fry.jpg', 'art/ads/nullarbor-bullet.jpg', 'art/ads/barra-box.jpg',
   'art/crops/sparkbeet.jpg', 'art/crops/duskspud.jpg', 'art/crops/lantern.jpg', 'art/crops/wheat.jpg', 'art/crops/sherbetpea.jpg', 'art/crops/prize.jpg', 'art/crops/miragemelon.jpg', 'art/crops/embercorn.jpg', 'art/crops/frostradish.jpg',
   'art/map/stage-1.jpg', 'art/map/stage-2.jpg', 'art/map/stage-3.jpg', 'art/map/stage-4.jpg',
-  'art/boot/homestead.jpg', 'art/tex/wear.jpg', 'art/tex/paper.jpg', 'art/tex/paper-grey.jpg',
+  'art/tex/wear.jpg', 'art/tex/paper.jpg', 'art/tex/paper-grey.jpg',
   'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/monochrome-512.png',
 ];
 

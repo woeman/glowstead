@@ -8,7 +8,7 @@ import {
   XP_RIGHT, XP_TRY, GRANT_RIGHT, GRANT_TRY, GRANT_FOCUS_PER_MIN,
   SEASONS, seasonOf, weekIndex, fairOpen, nextFair, HANDS, ANIMALS, INSURE_PREMIUM, INSURE_PAYOUT, TRACTOR_PRICE,
   soilWord, neighbours, yieldOf, list, loanRate, INCOME, COSTS, FIELD_POS, FIELDS, PER_FIELD, FIELD_W, FIELD_H,
-  tilesOf, plantMany, waterMany, harvestMany, clearMany,
+  tilesOf, rowOf, tileIn, plantMany, waterMany, harvestMany, clearMany,
 } from './state.js';
 import {
   good, sell, quote, demand, sellAllAtStall, stallValue, runnerSells, seedPrice, inShop, buySeeds, RECIPES, canCook, cook,
@@ -49,9 +49,9 @@ if (!state) {
 }
 
 const canvas = $('scene');
-// A word from the wireless while the farm is put together, then a breath so the screen can show it.
-const bootBulletin = randomBulletin();
-$('bootMsg').innerHTML = `<b>${bootBulletin.from.toUpperCase()}</b><br>${bootBulletin.text}`;
+// The start-up screen's meter (index.html) follows the real steps; a breath first so it can show.
+const bootStep = (part, text) => { if (window.glowBoot) window.glowBoot(part, text); };
+bootStep(0.45, 'Raising the ranges');
 await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 30)));
 // If this browser can't start 3D at all (no WebGL, or the graphics driver refuses), the farm still
 // runs: a stand-in with no picture keeps the HUD, the bottom bar, the Farm office and study working.
@@ -64,6 +64,7 @@ try {
   no3D = true;
   scene = flatScene();
 }
+bootStep(0.8, 'Waking Mabel');
 function flatScene() {
   let camMode = 'fixed';
   let dragMode = 'move';
@@ -212,9 +213,10 @@ function frame(ms) {
   lastDrawn = ms;
   if (!booted) {
     booted = true;
-    // Leave the start-up screen long enough to read the bulletin; a tap skips it.
+    bootStep(1, 'Mabel is warm');
+    // Leave the start-up screen long enough to read its line from town; a tap skips it (?boot keeps it up).
     $('boot').addEventListener('pointerdown', hideBoot, { once: true });
-    setTimeout(hideBoot, Math.max(600, 3200 - (performance.now() - bootAt)));
+    if (!new URLSearchParams(location.search).has('boot')) setTimeout(hideBoot, Math.max(600, 3200 - (performance.now() - bootAt)));
   }
   const t = now(state);
   let hour = localHour(t);
@@ -858,7 +860,7 @@ function floatFields(fs, text, colour = '#d8ff9a') {
   fs.slice(0, 8).forEach((f, k) => setTimeout(() => floatText('field', f, text, colour), k * 80));
 }
 
-// ---------- a field: tap one in 3D to see its 20 tiles and work them all at once ----------
+// ---------- a field: tap one in 3D to see its tiles (up to 5 x 4) and work them all at once ----------
 // Nothing picked means the whole field. Tap tiles, drag across them, or tap a row's number to pick
 // some; the buttons then work on just those. Every action is the same as doing each tile by hand.
 let fieldPick = new Set();
@@ -891,7 +893,7 @@ function tileHTML(i, t, cls = '') {
     else if (!(p.wetUntil > t)) more += ' dry';
   } else more += ' empty';
   const name = p.crop ? `${CROPS[p.crop].name}${isRipe(p) ? ', ripe' : ''}` : 'empty';
-  return `<button class="tile${more}${cls}" style="${style}" data-tile="${i}" aria-label="Tile ${(i % PER_FIELD) + 1}, ${name}">${label}</button>`;
+  return `<button class="tile${more}${cls}" style="${style}" data-tile="${i}" aria-label="Tile ${FIELD_POS[i].row * FIELD_W + FIELD_POS[i].col + 1}, ${name}">${label}</button>`;
 }
 // What a set of tiles holds: ripe, dry (growing, unwatered), growing, empty.
 function countTiles(ids, t) {
@@ -969,16 +971,15 @@ function wireDragPick(box, onChange) {
   };
   // A drag picks the whole box of tiles between where it started and the tile under the finger, so a
   // sweep from one corner to the other takes the lot. Starting on a picked tile unpicks the box instead.
-  const cr = (i) => { const k = i % PER_FIELD; return [k % FIELD_W, Math.floor(k / FIELD_W)]; };
   const boxPick = (i) => {
-    const [c0, r0] = cr(fieldDrag.start);
-    const [c1, r1] = cr(i);
-    const base = fieldDrag.start - (fieldDrag.start % PER_FIELD);
+    const a = FIELD_POS[fieldDrag.start];
+    const b = FIELD_POS[i];
     fieldPick.clear();
     for (const j of fieldDrag.before) fieldPick.add(j);
-    for (let r = Math.min(r0, r1); r <= Math.max(r0, r1); r++) {
-      for (let c = Math.min(c0, c1); c <= Math.max(c0, c1); c++) {
-        const j = base + r * FIELD_W + c;
+    for (let r = Math.min(a.row, b.row); r <= Math.max(a.row, b.row); r++) {
+      for (let c = Math.min(a.col, b.col); c <= Math.max(a.col, b.col); c++) {
+        const j = tileIn(a.f, c, r);
+        if (j < 0) continue;
         fieldDrag.add ? fieldPick.add(j) : fieldPick.delete(j);
       }
     }
@@ -1021,19 +1022,23 @@ function drawField(force) {
   lastSheetKey = key;
   const c = countTiles(all, t);
   const sum = [c.ripe.length && `${c.ripe.length} ripe`, (c.growing.length) && `${c.growing.length} growing`, c.empty.length && `${c.empty.length} empty`].filter(Boolean).join(' · ');
-  // The 5 x 4 tiles as a grid, north at the top, with a number at the start of each row to pick it.
+  // The tiles as a 5 x 4 grid, north at the top, with a number at the start of each row to pick it.
+  // A field cut short by the rim or the yard shows lawn where it has no tile.
   let grid = '';
   for (let r = 0; r < FIELD_H; r++) {
-    const rowIds = all.slice(r * FIELD_W, r * FIELD_W + FIELD_W);
-    const rowOn = rowIds.every((i) => fieldPick.has(i));
-    grid += `<button class="frow${rowOn ? ' on' : ''}" data-row="${r}" aria-label="Pick row ${r + 1}">${r + 1}</button>`;
-    grid += rowIds.map((i) => tileHTML(i, t, fieldPick.has(i) ? ' sel' : '')).join('');
+    const rowIds = rowOf(f, r);
+    const rowOn = rowIds.length > 0 && rowIds.every((i) => fieldPick.has(i));
+    grid += rowIds.length ? `<button class="frow${rowOn ? ' on' : ''}" data-row="${r}" aria-label="Pick row ${r + 1}">${r + 1}</button>` : '<span class="frow none"></span>';
+    for (let c = 0; c < FIELD_W; c++) {
+      const i = tileIn(f, c, r);
+      grid += i < 0 ? '<span class="tile lawn" aria-hidden="true"></span>' : tileHTML(i, t, fieldPick.has(i) ? ' sel' : '');
+    }
   }
   const where = fieldPick.size ? 'picked' : 'in the field';
   showSheet(`<h2>${esc(F.name)}</h2>
     <div class="fnav"><button class="btn small ghost" data-fn="-1" aria-label="Previous field">‹</button><span>${sum || 'All empty'}</span><button class="btn small ghost" data-fn="1" aria-label="Next field">›</button></div>
     <div class="fgrid" style="grid-template-columns:auto repeat(${FIELD_W},1fr)">${grid}</div>
-    <div class="fpick"><span>${fieldPick.size ? `${fieldPick.size} of ${PER_FIELD} tiles picked` : 'Whole field. Tap tiles, or drag across to pick a block.'}</span>
+    <div class="fpick"><span>${fieldPick.size ? `${fieldPick.size} of ${all.length} tiles picked` : 'Whole field. Tap tiles, or drag across to pick a block.'}</span>
       <button class="btn small ghost" data-fp="all">All</button><button class="btn small ghost" data-fp="none" ${fieldPick.size ? '' : 'disabled'}>None</button></div>
     ${fieldActions(ids, t, where)}`);
   const box = document.querySelector('#sheet .fgrid');
@@ -1044,7 +1049,7 @@ function drawField(force) {
   });
   box.querySelectorAll('[data-row]').forEach((b) => {
     b.onclick = () => {
-      const rowIds = all.slice(+b.dataset.row * FIELD_W, +b.dataset.row * FIELD_W + FIELD_W);
+      const rowIds = rowOf(f, +b.dataset.row);
       const on = rowIds.every((i) => fieldPick.has(i));
       rowIds.forEach((i) => (on ? fieldPick.delete(i) : fieldPick.add(i)));
       haptic(6);
@@ -1122,15 +1127,15 @@ function trend(d) {
   return d >= 1.15 ? `<i class="up">▲ ${d.toFixed(1)}×</i>` : d <= 0.85 ? `<i class="down">▼ ${d.toFixed(1)}×</i>` : `<i>${d.toFixed(1)}×</i>`;
 }
 
-// The fields: a map of the farm's seventeen fields, laid out as they are on the ground, with the
-// garden beds and the house to find your way. Tap fields (or drag across them) to pick them; the
-// buttons work on the picked fields, or on every field when none is picked.
+// The fields: a map of the whole farm, every field where it lies, with a dot per tile, the garden
+// beds and the house to find your way. Tap fields (or drag across them) to pick them; the buttons
+// work on the picked fields, or on every field when none is picked.
 let officePick = new Set();
-// Each field's place on the map: fields sit on a grid 6 squares across and 5 deep (farmland.js).
+// Each field's place on the map: the fields sit edge to edge on one grid of blocks (farmland.js).
 const MAP_C0 = Math.min(...FIELDS.map((F) => F.c));
 const MAP_R0 = Math.min(...FIELDS.map((F) => F.r));
-const mapCol = (c) => Math.round((c - MAP_C0) / (FIELD_W + 1));
-const mapRow = (r) => Math.round((r - MAP_R0) / (FIELD_H + 1));
+const mapCol = (c) => Math.floor((c - MAP_C0) / FIELD_W);
+const mapRow = (r) => Math.floor((r - MAP_R0) / FIELD_H);
 const MAP_COLS = Math.max(...FIELDS.map((F) => mapCol(F.c))) + 1;
 const MAP_ROWS = Math.max(...FIELDS.map((F) => mapRow(F.r))) + 1;
 // The garden beds and the homestead, in field squares (beds round x 2, z 0; house at 12.5, -10.5).
@@ -1142,17 +1147,18 @@ function farmMapHTML(t) {
   const cells = FIELDS.map((F) => {
     const ids = tilesOf(F.f);
     const n = countTiles(ids, t);
-    const dots = ids.map((i) => {
-      const p = state.fields[i];
-      return p.crop ? `<i style="--c:${CROPS[p.crop].glow}" class="${isRipe(p) ? 'r' : ''}"></i>` : '<i></i>';
-    }).join('');
+    // One dot per square of the field's block; a square it doesn't have is lawn.
+    let dots = '';
+    for (let k = 0; k < PER_FIELD; k++) {
+      const i = tileIn(F.f, k % FIELD_W, Math.floor(k / FIELD_W));
+      const p = i >= 0 ? state.fields[i] : null;
+      dots += !p ? '<i class="x"></i>' : p.crop ? `<i style="--c:${CROPS[p.crop].glow}" class="${isRipe(p) ? 'r' : ''}"></i>` : '<i></i>';
+    }
     const note = n.ripe.length ? `${n.ripe.length} ripe` : n.growing.length ? `${n.growing.length} growing` : 'empty';
-    // The label under the dots has little room on a phone: "9/20" rather than "9 growing".
-    const short = n.ripe.length ? `${n.ripe.length} ripe` : n.growing.length ? `${n.growing.length}/${PER_FIELD}` : 'empty';
-    return `<button class="mfield${officePick.has(F.f) ? ' sel' : ''}${n.ripe.length ? ' ripe' : ''}" data-mf="${F.f}" style="grid-area:${mapRow(F.r) + 1}/${mapCol(F.c) + 1}" aria-label="${esc(F.name)}, ${note}"><b>${F.f + 1}</b><span class="mdots">${dots}</span><em>${short}</em></button>`;
+    return `<button class="mfield${officePick.has(F.f) ? ' sel' : ''}${n.ripe.length ? ' ripe' : ''}" data-mf="${F.f}" style="grid-area:${mapRow(F.r) + 1}/${mapCol(F.c) + 1}" aria-label="${esc(F.name)}, ${F.n} tiles, ${note}"><span class="mdots">${dots}</span>${officePick.has(F.f) ? `<b>${F.f + 1}</b>` : ''}</button>`;
   });
   const marks = LANDMARKS.map((L) => `<span class="mmark" style="grid-area:${mapRow(Math.round(L.r)) + 1}/${mapCol(Math.round(L.c)) + 1}">${L.name}</span>`);
-  return `<div class="farmmap" style="grid-template-columns:repeat(${MAP_COLS},1fr);grid-template-rows:repeat(${MAP_ROWS},auto)" role="group" aria-label="Your fields">${marks.join('')}${cells.join('')}</div>`;
+  return `<div class="farmmap" style="grid-template-columns:repeat(${MAP_COLS},1fr);grid-template-rows:repeat(${MAP_ROWS},auto)" role="group" aria-label="Your fields">${cells.join('')}${marks.join('')}</div>`;
 }
 function officeFields(t) {
   const F = state.fields;

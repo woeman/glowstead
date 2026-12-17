@@ -7,7 +7,7 @@ import { rng, contactShadow, bakeGroup, canvasTex } from './util.js';
 const UP = new THREE.Vector3(0, 1, 0);
 import { heightAt, fieldSpot } from './ground.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { FIELDS, FIELD_W, FIELD_H, PER_FIELD, FIELD_POS, GRID, fieldBox } from '../farmland.js';
+import { FIELDS, PER_FIELD, FIELD_POS, GRID, fieldBox, fieldOf, tileAtSquare } from '../farmland.js';
 import { PHONE } from './quality.js';
 import { imgSrc } from '../paper-util.js';
 
@@ -204,18 +204,26 @@ export function createBeds(scene, T, positions, field = null) {
   fieldGroup.add(fieldSoil);
 
   // Each field is edged with low timber boards, so the paddocks read as paddocks from any camera.
-  // One board per tile edge round the outside, each set to the ground under it.
+  // One board on each tile edge where the next square belongs to another field or isn't farmed
+  // (one board between two fields, not two).
   const boardMat = new THREE.MeshStandardMaterial({ map: T.oldWood ? T.oldWood.map : null, color: '#9a8068', roughness: 0.95 });
   const boardGeo = new THREE.BoxGeometry(GRID.step, 0.09, 0.07);
-  const edges = [];
-  for (const F of FIELDS) {
-    for (let col = 0; col < FIELD_W; col++) {
-      edges.push([F.c + col, F.r - 0.5, 0], [F.c + col, F.r + FIELD_H - 0.5, 0]);
+  // [c, r, ry] of the middle of each edge of field f's tiles that borders something else.
+  const outline = (f, shared) => {
+    const out = [];
+    for (let i = FIELDS[f].start; i < FIELDS[f].start + FIELDS[f].n; i++) {
+      const q = FIELD_POS[i];
+      for (const [dc, dr] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
+        const j = tileAtSquare(q.c + dc, q.r + dr);
+        if (j >= 0 && FIELD_POS[j].f === f) continue;
+        // Between two fields, the field to the west or north lays the board.
+        if (shared && j >= 0 && (dc < 0 || dr < 0)) continue;
+        out.push([q.c + dc / 2, q.r + dr / 2, dc ? Math.PI / 2 : 0]);
+      }
     }
-    for (let row = 0; row < FIELD_H; row++) {
-      edges.push([F.c - 0.5, F.r + row, Math.PI / 2], [F.c + FIELD_W - 0.5, F.r + row, Math.PI / 2]);
-    }
-  }
+    return out;
+  };
+  const edges = FIELDS.flatMap((F) => outline(F.f, true));
   const boards = new THREE.InstancedMesh(boardGeo, boardMat, edges.length);
   {
     const m = new THREE.Matrix4();
@@ -255,8 +263,12 @@ export function createBeds(scene, T, positions, field = null) {
     new THREE.BoxGeometry(t, 0.02, d + t).translate(-w / 2, 0, 0),
     new THREE.BoxGeometry(t, 0.02, d + t).translate(w / 2, 0, 0),
   ]);
-  const fieldFrame = new THREE.Mesh(frameGeo(FIELD_W * GRID.step + 0.1, FIELD_H * GRID.step + 0.1, 0.06), selectMat);
-  fieldFrame.visible = false;
+  // The frame follows the open field's own edge, so a field cut short by the rim or the yard is
+  // outlined as it is.
+  const frameBar = new THREE.BoxGeometry(GRID.step + 0.06, 0.02, 0.06);
+  const fieldFrame = new THREE.InstancedMesh(frameBar, selectMat, PER_FIELD * 4);
+  fieldFrame.count = 0;
+  fieldFrame.frustumCulled = false;
   fieldGroup.add(fieldFrame);
   const tileMark = new THREE.InstancedMesh(frameGeo(GRID.size - 0.08, GRID.size - 0.08, 0.05), selectMat, PER_FIELD);
   tileMark.count = 0;
@@ -267,12 +279,23 @@ export function createBeds(scene, T, positions, field = null) {
     const key = sel ? `${sel.field}:${[...sel.tiles].join(',')}` : '';
     if (key === markKey) return;
     markKey = key;
-    fieldFrame.visible = !!sel;
+    fieldFrame.count = 0;
     tileMark.count = 0;
-    if (!sel) return;
-    const b = fieldBox(sel.field);
-    fieldFrame.position.set(b.x, heightAt(b.x, b.z) + 0.1, b.z);
+    if (!sel || !FIELDS[sel.field]) return;
     const m = new THREE.Matrix4();
+    const q4 = new THREE.Quaternion();
+    const up = new THREE.Vector3(0, 1, 0);
+    const v = new THREE.Vector3();
+    const one = new THREE.Vector3(1, 1, 1);
+    let e = 0;
+    for (const [c, r, ry] of outline(sel.field, false)) {
+      const x = GRID.x0 + c * GRID.step;
+      const z = GRID.z0 + r * GRID.step;
+      m.compose(v.set(x, heightAt(x, z) + 0.1, z), q4.setFromAxisAngle(up, ry), one);
+      fieldFrame.setMatrixAt(e++, m);
+    }
+    fieldFrame.count = e;
+    fieldFrame.instanceMatrix.needsUpdate = true;
     let n = 0;
     for (const i of sel.tiles) {
       const q = FIELD_POS[i];
@@ -909,7 +932,7 @@ export function createBeds(scene, T, positions, field = null) {
   const SHOW_CROPS = Object.keys(CROPS);
   // Each field one crop, mixed over the farm, to show what a player can do with Plant all.
   function showcaseCrop(i) {
-    const f = Math.floor(i / PER_FIELD);
+    const f = fieldOf(i);
     return SHOW_CROPS[(f * 7 + 3) % SHOW_CROPS.length];
   }
   function buildShowcase() {

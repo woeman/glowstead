@@ -2,10 +2,10 @@
 // Pure logic: no DOM here, so it can be tested in Node.
 import { CROPS } from './crops.js';
 import { spellKind } from './weather.js';
-import { FIELD_COUNT, FIELD_POS, FROM_LAYOUT_5 } from './farmland.js';
+import { FIELD_COUNT, FIELD_POS, FROM_LAYOUT_5, layout6Square, tileAtSquare } from './farmland.js';
 
 const FIELD_AT = new Map(FIELD_POS.map((q, i) => [`${q.c},${q.r}`, i]));
-export { FIELD_COUNT, FIELD_POS, FIELDS, PER_FIELD, FIELD_W, FIELD_H, fieldOf, tilesOf, rowOf } from './farmland.js';
+export { FIELD_COUNT, FIELD_POS, FIELDS, PER_FIELD, FIELD_W, FIELD_H, fieldOf, tilesOf, rowOf, tileIn } from './farmland.js';
 
 export const HOUR = 3600 * 1000;
 export const DAY = 24 * HOUR;
@@ -43,8 +43,9 @@ export const STORM_RATE = 0.5; // a dust storm halves growth while it blows
 export const INSURE_PREMIUM = 40; // a week of storm cover
 export const INSURE_PAYOUT = 15; // paid for each 6-hour storm while crops are growing
 export const LOAN_RATE = 0.03; // the tractor loan's usual rate per week (the real one follows the Gazette's cash rate)
-// The fields: seventeen even paddocks of 5 x 4 tiles (farmland.js), every tile yours to plant from
-// the start (Will, Dec 17: even it out, and let everything be modified), beside the six garden beds.
+// The fields: the whole green cut into even paddocks of up to 5 x 4 tiles (farmland.js), every tile
+// yours to plant from the start (Will, Dec 17: even it out, let everything be modified, and fill the
+// whole farm), beside the six garden beds.
 // The farm had 1038 tiles scattered over the green before this (layout 5); OLD_TILES is how many,
 // so saves from then can be moved onto the fields.
 const OLD_TILES = 1038;
@@ -52,8 +53,8 @@ const OLD_TILES = 1038;
 // 3 the farm with the caravan, containers and solar array moved off the green, 4 the tidied farm
 // (Mabel by the tank, the ute, shed, billboard and drums gone, the gums at the rim, more green out the back),
 // 5 the farm with the front path by the beds and the ground round the back of the roadhouse planted,
-// 6 the even fields.
-export const TILE_LAYOUT = 6;
+// 6 the seventeen even fields (Dec 17, preview only), 7 the fields edge to edge over the whole green.
+export const TILE_LAYOUT = 7;
 // The farm had 691 tiles for a few hours on Dec 12; then the big back pond and the track to the
 // roadhouse took these 49 (numbers in that 691-tile farm). Saves from then drop them, and get back
 // the tile price and any seed that was in the ground.
@@ -490,7 +491,7 @@ export function neighbours(i, where = 'plots') {
   if (where === 'fields') {
     const me = FIELD_POS[i];
     if (!me) return [];
-    return [[0, -1], [1, 0], [0, 1], [-1, 0]].map(([dc, dr]) => FIELD_AT.get(`${me.c + dc},${me.r + dr}`)).filter((j) => j != null);
+    return [[0, -1], [1, 0], [0, 1], [-1, 0]].map(([dc, dr]) => FIELD_AT.get(`${me.c + dc},${me.r + dr}`)).filter((j) => j != null && FIELD_POS[j].f === me.f);
   }
   const cols = 3, rows = 2;
   const col = i % cols, row = Math.floor(i / cols), out = [];
@@ -637,6 +638,25 @@ export function parseSave(text) {
       else merged.seeds[f.crop] = (merged.seeds[f.crop] || 0) + 1;
     });
     fields = next.map((f) => f || emptyPlot());
+  }
+  // Saves from the seventeen even fields (layout 6): each tile goes to the tile on the same square;
+  // crops on squares the fields no longer cover move to the first empty tiles, or their seed comes back.
+  if (s.tileLayout === 6 && Array.isArray(fields)) {
+    const next = [];
+    const spill = [];
+    fields.forEach((f, j) => {
+      if (!f || !f.crop) return;
+      const i = tileAtSquare(...layout6Square(j));
+      if (i >= 0 && !next[i]) next[i] = f;
+      else spill.push(f);
+    });
+    let k = 0;
+    for (const f of spill) {
+      while (k < FIELD_COUNT && next[k]) k++;
+      if (k < FIELD_COUNT) next[k] = f;
+      else merged.seeds[f.crop] = (merged.seeds[f.crop] || 0) + 1;
+    }
+    fields = Array.from({ length: next.length }, (_, i) => next[i] || emptyPlot());
   }
   merged.tileLayout = TILE_LAYOUT;
   // Saves leave bare tiles off the end: keep theirs and add the rest back. Every tile is the farm's.

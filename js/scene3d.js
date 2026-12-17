@@ -87,7 +87,7 @@ const LAYOUT = {
   ],
 };
 
-// The fields (farmland.js): seventeen even paddocks of 5 x 4 tiles, all on one grid.
+// The fields (farmland.js): the whole green cut into paddocks of up to 5 x 4 tiles, edge to edge.
 LAYOUT.field.spots = FIELD_POS.map((q) => ({ x: q.x, z: q.z }));
 LAYOUT.field.spots.near = FIELD_POS.length;
 
@@ -153,7 +153,8 @@ export function createScene(canvas) {
   controls.enablePan = true;
   controls.screenSpacePanning = false;
   controls.panSpeed = 1.1;
-  controls.minPolarAngle = 0.7;
+  // Steep enough to look nearly straight down on the fields (the FROM ABOVE camera).
+  controls.minPolarAngle = 0.2;
   controls.maxPolarAngle = 1.42;
   // Free look turns all the way round.
   controls.minAzimuthAngle = -Infinity;
@@ -169,8 +170,8 @@ export function createScene(canvas) {
     controls.mouseButtons = { LEFT: m === 'turn' ? MOUSE.ROTATE : MOUSE.PAN, MIDDLE: MOUSE.DOLLY, RIGHT: m === 'turn' ? MOUSE.PAN : MOUSE.ROTATE };
   }
   setDragMode('move');
-  // Keep the camera over the homestead: the point it looks at can't wander past the fence line.
-  const BOUND = { x0: -18, x1: 20, z0: -24, z1: 12 };
+  // Keep the camera over the farm: the point it looks at can't wander past the fields' outer edge.
+  const BOUND = { x0: -30, x1: 34, z0: -40, z1: 20 };
   const clampV = new THREE.Vector3();
   function clampTarget() {
     clampV.copy(controls.target);
@@ -311,7 +312,8 @@ export function createScene(canvas) {
     const dir = new THREE.Vector3(portrait ? -0.05 : LENS.dx, Math.sin(el), Math.cos(el)).normalize();
     home.pos.copy(home.target).addScaledVector(dir, dist);
     home.portrait = portrait;
-    controls.maxDistance = dist * 1.6;
+    // Far enough out to take in the whole farm (the rim cameras sit 30 to 100 m off).
+    controls.maxDistance = Math.max(dist * 1.6, 110);
     homeMinDist = 3.5;
     if (!focused && camMode === 'fixed') {
       // The cameras are bolted in place: refit the current one to the new screen shape.
@@ -495,27 +497,26 @@ export function createScene(canvas) {
   // Each camera looks at a spot (t) from a spot (p). The first is the usual view of the paddock,
   // worked out to fit the screen. Phones stand upright, so their cameras step back a little (pull).
   const CAMS = [
-    // The whole farm from the south, high enough to see the planted ground spread round the house.
-    { name: 'THE FARM', home: true },
-    // Standing on the front verandah, looking out over the farm between the posts.
-    { name: 'FRONT PORCH', t: [5.5, 0.5, 1.5], p: [12.13, 1.88, -5.74], pull: 1 },
-    // Just past the corner of the picket fence, looking in over the front garden at the verandah,
-    // on clear lawn where no tile is, so no orchard tree can stand in the way (Will, Dec 12).
-    { name: 'VERANDAH', t: [10.08, 1.5, -6.54], p: [14.71, 2.3, -0.75], pull: 1 },
-    // From the end of the back porch, out over the pond, the fire pit and the pergola.
-    { name: 'BACK PORCH', t: [2.6, 0.7, -12.5], p: [10.4, 1.85, -17.0], pull: 1 },
-    // From the west side of the yard, so the rainwater tank stays out of the way.
-    { name: 'BACK YARD', t: [-0.6, 0.6, -15.5], p: [-5.2, 4.4, -6.0], pull: 1.15 },
-    { name: 'MABEL', t: [-8.6, 1.4, -2.2], p: [-5.4, 2.7, 2.4], pull: 1.3 },
-    // Eye height, out on open ground south-east of the roadhouse, clear of the cottage and the pergola
-    // (the old spot sat against the cottage's back wall, and on phones stepped back inside it).
-    { name: 'ROADHOUSE', t: [-1.6, 1.5, -26.0], p: [6.6, 2.2, -18.0], pull: 1.05 },
-    // On the roadhouse's front step, looking back up the yard to the farm and the house.
-    { name: 'ROADHOUSE FRONT', t: [8.0, 0.8, -9.0], p: [-3.43, 1.65, -22.13], pull: 1 },
-    // Side on, from the east, across the planted ground.
-    { name: 'FIELDS', t: [5.0, 0.3, -0.5], p: [21.0, 5.5, 3.0], pull: 1.2 },
-    // High over the back yard, looking south across the whole farm to the creek.
-    { name: 'OVER THE FARM', t: [5.0, 0.0, 1.0], p: [-7.0, 10.5, -11.0], pull: 1.15 },
+    // Will, Dec 17: the cameras should "usefully see large amounts of the farmable land". So they sit
+    // on tall poles round the rim, each looking in over one side of the fields, plus one high over the
+    // whole farm, one straight down for planning, and Mabel and the house up close. On a phone, pt and
+    // pp (if given) are its own aim and spot; otherwise it steps back by pull.
+    // The whole farm from the south, the fields spread right round the house and the yard.
+    { name: 'THE FARM', t: [2, 0, -6], p: [3, 44, 40], pt: [2, 0, -2], pp: [2.5, 66, 36] },
+    // From a pole past the front fields, looking north over them to the house.
+    { name: 'FRONT FIELDS', t: [2, 0, 8], p: [3, 15, 31], pull: 1.45 },
+    // From the west, past the caravan, looking east across the west fields.
+    { name: 'WEST FIELDS', t: [-17, 0, -10], p: [-41, 17, -4], pull: 1.3 },
+    // From out past the roadhouse, looking back south over the back fields to the farm.
+    { name: 'BACK FIELDS', t: [0, 0, -30], p: [6, 17, -54], pull: 1.3 },
+    // From the east, looking west across the east fields and the big pond.
+    { name: 'EAST FIELDS', t: [23, 0, -9], p: [46, 17, -14], pull: 1.3 },
+    // Nearly straight down over the whole farm, like the map in the office.
+    { name: 'FROM ABOVE', t: [2, 0, -10], p: [2, 72, 8], pull: 1.3 },
+    // Mabel by the rainwater tank, from beside the garden beds.
+    { name: 'MABEL', t: [5, 1.3, -4.6], p: [1.2, 2.9, 0.6], pull: 1.25 },
+    // The front of the house, from out past the picket fence.
+    { name: 'HOMESTEAD', t: [11.2, 2.0, -8.0], p: [13.6, 3.2, 2.2], pull: 1.15 },
   ];
   let camMode = 'fixed';
   controls.enabled = false;
@@ -526,9 +527,9 @@ export function createScene(canvas) {
   function camPose(i) {
     const c = CAMS[i];
     if (c.home) return { t: home.target.clone(), p: home.pos.clone() };
-    const t = new THREE.Vector3(...c.t);
-    const p = new THREE.Vector3(...c.p);
-    if (home.portrait) p.sub(t).multiplyScalar(c.pull || 1.2).add(t);
+    const t = new THREE.Vector3(...(home.portrait && c.pt ? c.pt : c.t));
+    const p = new THREE.Vector3(...(home.portrait && c.pp ? c.pp : c.p));
+    if (home.portrait && !c.pp) p.sub(t).multiplyScalar(c.pull || 1.2).add(t);
     return { t, p };
   }
   function setCam(i, how = 'cut') {
@@ -596,7 +597,8 @@ export function createScene(canvas) {
     if (Math.abs(d.y) > 1e-4) {
       const k = (y0 - o.y) / d.y;
       const at = tileAtPoint(o.x + d.x * k, o.z + d.z * k);
-      if (at >= 0 && FIELD_POS[at].f === u.index) tile = at;
+      // Fields sit edge to edge, so a ray can pass through one field's box to the ground of the next.
+      if (at >= 0) return { kind: 'field', index: FIELD_POS[at].f, tile: at };
     }
     return { kind: 'field', index: u.index, tile };
   }

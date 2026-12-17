@@ -624,54 +624,153 @@ svg { stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round
 @media (prefers-reduced-motion: reduce) {
   .tag.ripe::before { animation: none; }
   .float { animation-duration: 0.01s; }
-  .boot-art { animation: none; }
 }
 
-/* ---------- start-up screen: the homestead's old terminal warming up ---------- */
+/* ---------- start-up screen: the plain at the farm's own hour, drawn in code (index.html) ---------- */
 .boot {
+  /* the light, set from the player's clock by the script in index.html: night, dawn, day or dusk */
+  --b-s1: #060912; --b-s2: #10172b; --b-s3: #262538; --b-s4: #40302a;
+  --b-far: #1d2236; --b-mid: #15171f; --b-near: #120d0f;
+  --b-p1: #1b0e09; --b-p2: #070403; --b-haze: rgba(70, 60, 70, 0.35);
+  --b-fore: #050303; --b-farm: #0a0807; --b-stars: 1; --b-glow: 1; --b-text: #e6d8bc;
   position: fixed;
   inset: 0;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  background: #120a05;
+  background: var(--b-p2);
   overflow: hidden;
   z-index: 40;
-  transition: opacity 0.7s ease;
+  transition: opacity 0.8s ease;
+}
+.boot[data-tod='dawn'] {
+  --b-s1: #101530; --b-s2: #2c2b45; --b-s3: #6e4a4c; --b-s4: #b97a52;
+  --b-far: #46465c; --b-mid: #2e2a36; --b-near: #1f1618;
+  --b-p1: #351a0e; --b-p2: #0e0704; --b-haze: rgba(190, 130, 100, 0.28);
+  --b-fore: #0a0605; --b-farm: #120c0b; --b-stars: 0.35; --b-glow: 0.75;
+}
+.boot[data-tod='day'] {
+  --b-s1: #4f6a86; --b-s2: #7e93a4; --b-s3: #b3a790; --b-s4: #c7a47c;
+  --b-far: #858a9a; --b-mid: #6c6566; --b-near: #573829;
+  --b-p1: #6e361b; --b-p2: #26100a; --b-haze: rgba(220, 190, 150, 0.35);
+  --b-fore: #1c0d07; --b-farm: #2a1810; --b-stars: 0; --b-glow: 0.45;
+}
+.boot[data-tod='dusk'] {
+  --b-s1: #0c1029; --b-s2: #2b2240; --b-s3: #6e3a3c; --b-s4: #c56a3c;
+  --b-far: #3a3248; --b-mid: #261e2d; --b-near: #1a1013;
+  --b-p1: #2b130a; --b-p2: #0b0503; --b-haze: rgba(200, 110, 70, 0.3);
+  --b-fore: #070403; --b-farm: #0c0706; --b-stars: 0.55; --b-glow: 0.9;
 }
 .boot.done { opacity: 0; pointer-events: none; }
-/* Will's concept painting of the homestead at golden hour, faded like an old print, drifting slowly closer. */
-.boot-art {
+.boot-land { position: absolute; inset: 0; width: 100%; height: 100%; animation: bootPush 22s ease-out forwards; transform-origin: 50% 70%; }
+.boot-land .bs1 { stop-color: var(--b-s1); } .boot-land .bs2 { stop-color: var(--b-s2); }
+.boot-land .bs3 { stop-color: var(--b-s3); } .boot-land .bs4 { stop-color: var(--b-s4); }
+.boot-land .bp1 { stop-color: var(--b-p1); } .boot-land .bp2 { stop-color: var(--b-p2); }
+.boot-land .bh0 { stop-color: var(--b-haze); stop-opacity: 0; } .boot-land .bh1 { stop-color: var(--b-haze); }
+.boot-land .bl-far { fill: var(--b-far); }
+.boot-land .bl-mid { fill: var(--b-mid); }
+.boot-land .bl-near { fill: var(--b-near); }
+.b-stars { fill: #f3ead8; opacity: var(--b-stars); }
+.b-stars .tw { animation: bootTwinkle 5s ease-in-out infinite; }
+.b-farm { fill: var(--b-farm); }
+.b-vent { fill: #ffb347; animation: bootVent 4s ease-in-out infinite; }
+.b-glow { opacity: var(--b-glow); animation: bootGlow 6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.b-fore { fill: var(--b-fore); }
+.b-wire { fill: none; stroke: var(--b-fore); stroke-width: 1.2; opacity: 0.8; }
+/* slow parallax: the near ground slides further than the far ranges */
+.b-far, .b-mid, .b-near, .b-fore { animation: bootSlide 22s ease-out forwards; }
+.b-far { --slide: -6px; } .b-mid { --slide: -14px; } .b-near { --slide: -26px; } .b-fore { --slide: -54px; }
+@keyframes bootSlide { from { transform: translateX(0); } to { transform: translateX(var(--slide)); } }
+@keyframes bootPush { from { transform: scale(1.02); } to { transform: scale(1.07); } }
+@keyframes bootTwinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+@keyframes bootVent { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+@keyframes bootGlow { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08, 1.15); } }
+/* spores rise off the farm, which sits 250 of the picture's 900 units above the bottom edge */
+.boot-spores {
   position: absolute;
-  inset: 0;
-  background: url('art/boot/homestead.jpg') 58% 40% / cover no-repeat;
-  filter: sepia(0.22) saturate(0.85) contrast(0.92) brightness(0.96);
-  animation: bootDrift 14s ease-out forwards;
+  left: 50%;
+  bottom: max(calc(100vw * 250 / 1600), calc(100vh * 250 / 900));
+  width: 0;
+  height: 0;
 }
-.boot-art::after {
-  content: '';
+.boot-spores i {
   position: absolute;
-  inset: 0;
+  bottom: 0;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #d4ff8a;
+  box-shadow: 0 0 6px 1px rgba(182, 255, 106, 0.7);
+  opacity: 0;
+  animation: bootSpore 9s linear infinite;
+}
+@keyframes bootSpore {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.6); }
+  12% { opacity: calc(0.85 * var(--b-glow)); }
+  70% { opacity: calc(0.4 * var(--b-glow)); }
+  100% { opacity: 0; transform: translate(var(--sway), -46vh) scale(1); }
+}
+/* film grain and a dark edge, like the game's own picture */
+.boot-grain {
+  position: absolute;
+  inset: -40px;
   background:
-    linear-gradient(to bottom, rgba(18, 10, 5, 0) 45%, rgba(18, 10, 5, 0.55) 72%, rgba(12, 7, 3, 0.92) 100%),
-    radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.45) 100%);
+    radial-gradient(ellipse at 50% 55%, rgba(0, 0, 0, 0) 45%, rgba(0, 0, 0, 0.55) 100%),
+    var(--grime);
+  opacity: 0.5;
+  animation: bootGrain 0.9s steps(5) infinite;
+  pointer-events: none;
 }
-@keyframes bootDrift { from { transform: scale(1.04); } to { transform: scale(1.14) translateY(-1.5%); } }
-.boot-screen {
-  position: relative;
-  width: min(460px, 100%);
-  padding: 0 22px calc(34px + env(safe-area-inset-bottom));
-  font-size: 13px;
-  line-height: 1.45;
+@keyframes bootGrain { 0% { transform: translate(0, 0); } 20% { transform: translate(-13px, 7px); } 40% { transform: translate(9px, -11px); } 60% { transform: translate(-6px, -4px); } 80% { transform: translate(12px, 10px); } 100% { transform: translate(0, 0); } }
+.boot-head {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(26vh + env(safe-area-inset-top));
   text-align: center;
-  color: #e8d8b8;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8);
+  color: var(--b-text);
 }
-.boot-title { font-family: var(--stencil); font-size: clamp(38px, 4vw, 58px); letter-spacing: 0.16em; color: var(--amber-hot); margin-bottom: 8px; text-shadow: 0 0 18px rgba(255, 170, 60, 0.35), 0 2px 8px rgba(0, 0, 0, 0.9); }
-.boot-line { font-family: var(--mono); font-size: 12px; letter-spacing: 0.08em; opacity: 0.8; margin-bottom: 10px; }
-.boot-msg { font-family: var(--mono); font-size: 12px; opacity: 0.85; }
+.boot-title {
+  font-family: var(--stencil);
+  font-size: clamp(36px, 6.4vw, 92px);
+  letter-spacing: 0.2em;
+  padding-left: 0.2em;
+  color: #f0dcae;
+  text-shadow: 0 0 22px rgba(255, 180, 90, 0.28), 0 2px 14px rgba(0, 0, 0, 0.75);
+  animation: bootIn 1.6s ease-out both;
+}
+.boot-sub {
+  margin-top: 6px;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  opacity: 0.7;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8);
+  animation: bootIn 1.6s 0.4s ease-out both;
+}
+@keyframes bootIn { from { opacity: 0; transform: translateY(8px); letter-spacing: 0.32em; } }
+.boot-screen {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  margin: 0 auto;
+  width: min(440px, 100%);
+  box-sizing: border-box;
+  padding: 30px 24px calc(30px + env(safe-area-inset-bottom));
+  color: var(--b-text);
+  text-align: center;
+  animation: bootIn 1.4s 0.7s ease-out both;
+}
+.boot-meter { display: flex; align-items: center; gap: 10px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em; }
+.boot-meter-name { color: var(--glow); text-shadow: 0 0 8px rgba(182, 255, 106, 0.5); }
+.boot-bar { flex: 1; height: 3px; background: rgba(230, 216, 188, 0.16); overflow: hidden; }
+.boot-bar i { display: block; height: 100%; background: linear-gradient(90deg, #8ccf50, #d4ff8a); box-shadow: 0 0 8px rgba(182, 255, 106, 0.8); transform: scaleX(0.04); transform-origin: left; transition: transform 1.2s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.boot-line { min-width: 9.5em; text-align: left; opacity: 0.8; white-space: nowrap; }
+.boot-msg { margin-top: 14px; font-family: var(--plate); font-size: 14px; line-height: 1.45; opacity: 0.82; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9); }
 .boot-dots::after { content: ''; animation: dots 1.2s steps(4) infinite; }
-.boot-msg b { color: var(--amber-hot); }
+@media (prefers-reduced-motion: reduce) {
+  .boot-land, .b-far, .b-mid, .b-near, .b-fore, .b-stars .tw, .b-vent, .b-glow, .boot-grain, .boot-title, .boot-sub, .boot-screen { animation: none; }
+  .boot-spores { display: none; }
+}
 @keyframes dots { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
 @keyframes flicker { 0%, 100% { opacity: 1; } 47% { opacity: 0.92; } 48% { opacity: 1; } 83% { opacity: 0.96; } }
 @media (max-width: 420px) {
@@ -1234,6 +1333,8 @@ p.po-kick.po-top { padding-top: 12px; }
 .fgrid .tile.sel { outline: 3px solid var(--amber); outline-offset: -3px; box-shadow: 0 0 10px rgba(255, 190, 90, 0.6); }
 .frow { width: 26px; min-height: 44px; border: 0; border-radius: 4px; background: rgba(0, 0, 0, 0.35); color: #e8c88a; font: 700 12px/1 var(--mono); padding: 0; }
 .frow.on { background: var(--amber); color: #1a1206; }
+.frow.none { background: none; }
+.fgrid .tile.lawn { background: none; border: 0; box-shadow: none; }
 .fnav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 2px 0 0; font-family: var(--mono); font-size: 13px; color: #e8c88a; }
 .fnav .btn { min-width: 44px; font-size: 18px; }
 .fpick { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 4px 0 8px; font-size: 13px; color: var(--muted, #b8b0a0); }
@@ -1243,21 +1344,22 @@ p.po-kick.po-top { padding-top: 12px; }
 .fa-row .btn.on { box-shadow: inset 0 0 0 2px var(--amber); }
 .chip small { font-size: 11px; opacity: 0.75; margin-left: 3px; }
 /* The farm map in the office: each field where it lies, with a dot per tile. */
-.farmmap { display: grid; gap: 5px; margin: 12px 0 8px; padding: 8px; border-radius: 8px; touch-action: none; user-select: none; -webkit-user-select: none;
+/* The farm map in the office: the whole farm, each field where it lies (edge to edge), a dot per tile. */
+.farmmap { display: grid; gap: 0; margin: 12px 0 8px; padding: 6px; border-radius: 8px; touch-action: none; user-select: none; -webkit-user-select: none;
   background: url(art/tex/sm/grass-green.png) 0 0/22px, url(art/tex/sm/grass-dry.png) 11px 13px/19px, #56662f;
   box-shadow: inset 0 0 0 1px #000, inset 0 2px 10px rgba(0, 0, 0, 0.55); }
-.mfield { min-width: 0; padding: 3px; border: 2px solid #8a6a48; border-radius: 4px; background: rgba(30, 22, 12, 0.55); color: #f0e2c0;
-  display: flex; flex-direction: column; align-items: stretch; gap: 2px; font: 700 11px/1 var(--mono); }
-.mfield b { text-align: left; }
-.mfield em { font-style: normal; font-weight: normal; font-size: 9px; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mfield { position: relative; min-width: 0; padding: 1px; border: 1px solid rgba(40, 26, 12, 0.55); border-radius: 0; background: transparent; color: #f0e2c0;
+  display: block; font: 700 10px/1 var(--mono); }
+.mfield b { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 2px 3px; border-radius: 3px; background: var(--amber); color: #1a1206; font-size: 10px; pointer-events: none; }
 .mdots { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1px; }
-.mdots i { aspect-ratio: 1; border-radius: 1px; background: #5a4a38; }
-.mdots i[style] { background: var(--c); opacity: 0.75; }
-.mdots i.r { opacity: 1; box-shadow: 0 0 4px var(--c); }
-.mfield.ripe { border-color: #c8ff8a; }
-.mfield.sel { border-color: var(--amber); box-shadow: 0 0 0 2px var(--amber), 0 0 10px rgba(255, 190, 90, 0.6); }
-.mmark { align-self: center; justify-self: center; font: 700 10px/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: #1a1a1a;
-  background: #e8d8b0; padding: 3px 5px; border-radius: 3px; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5); }
+.mdots i { aspect-ratio: 1; border-radius: 1px; background: #6b5638; }
+.mdots i.x { background: transparent; }
+.mdots i[style] { background: var(--c); opacity: 0.8; }
+.mdots i.r { opacity: 1; box-shadow: 0 0 3px var(--c); }
+.mfield.ripe { background: rgba(200, 255, 138, 0.18); }
+.mfield.sel { z-index: 1; border-color: var(--amber); box-shadow: 0 0 0 1px var(--amber), 0 0 8px rgba(255, 190, 90, 0.7); background: rgba(255, 190, 90, 0.2); }
+.mmark { z-index: 2; pointer-events: none; align-self: center; justify-self: center; font: 700 9px/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: #1a1a1a;
+  background: #e8d8b0; padding: 3px 4px; border-radius: 3px; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .chip { padding: 7px 10px; border-radius: 16px; border: 1px solid #000; background: linear-gradient(180deg, #3c382f, #24211b); color: var(--paint);
   font-size: 13px; box-shadow: inset 3px 0 0 var(--c); }

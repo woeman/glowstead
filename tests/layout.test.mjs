@@ -19,11 +19,20 @@ const LAYOUT = new Function('YARD_PATH', 'ROAD', 'roadPoles', 'GUMS', pre + src.
 
 const farm = await import(new URL('farmland.js', G));
 assert.deepEqual({ ...farm.GRID }, { x0: LAYOUT.field.x0, z0: LAYOUT.field.z0, step: LAYOUT.field.step, size: LAYOUT.field.size }, 'farmland.js and scene3d.js use the same grid');
-const open = ground.layoutField(LAYOUT, LAYOUT.field, null);
-const ok = new Set(open.map((p) => `${Math.round((p.x - farm.GRID.x0) / farm.GRID.step)},${Math.round((p.z - farm.GRID.z0) / farm.GRID.step)}`));
-assert.equal(farm.FIELD_POS.length, state.FIELD_COUNT);
-for (const q of farm.FIELD_POS) assert.ok(ok.has(`${q.c},${q.r}`), `field ${q.f + 1} tile at ${q.x.toFixed(2)},${q.z.toFixed(2)} is on open green`);
+for (const q of farm.FIELD_POS) assert.ok(ground.plantable(q.x, q.z, LAYOUT), `field ${q.f + 1} tile at ${q.x.toFixed(2)},${q.z.toFixed(2)} is on open green`);
 for (const q of farm.FIELD_POS) assert.ok(ground.healedAt(q.x, q.z) > 0.95, `tile at ${q.x},${q.z} is on green grass`);
 // No two tiles share a square.
 assert.equal(new Set(farm.FIELD_POS.map((q) => `${q.c},${q.r}`)).size, farm.FIELD_POS.length);
-console.log(`layout ok: ${farm.FIELDS.length} fields, ${farm.FIELD_POS.length} tiles, all on open green`);
+// Chock a block (Will, Dec 17): every plantable square is farmed, except stray islands of a few squares
+// stranded between the yard, the road and the house (tools/fields.mjs leaves those as lawn).
+const F = LAYOUT.field;
+const farmed = new Set(farm.FIELD_POS.map((q) => `${q.c},${q.r}`));
+let lawn = 0;
+for (let c = -50; c <= 50; c++) for (let r = -50; r <= 50; r++) {
+  if (farmed.has(`${c},${r}`) || !ground.plantable(F.x0 + c * F.step, F.z0 + r * F.step, LAYOUT)) continue;
+  lawn++;
+  const touches = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => farmed.has(`${c + a},${r + b}`));
+  assert.ok(!touches, `plantable square ${c},${r} beside a field isn't farmed: run tools/fields.mjs`);
+}
+assert.ok(lawn < 30, `${lawn} plantable squares left as lawn`);
+console.log(`layout ok: ${farm.FIELDS.length} fields, ${farm.FIELD_POS.length} tiles, all on open green, ${lawn} stray squares left as lawn`);
