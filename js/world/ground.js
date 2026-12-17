@@ -5,7 +5,7 @@ import { dress, loadPhoto, cardsFor } from './phototex.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, fbm, contactShadow, canvasTex } from './util.js';
 import { SCENERY } from './quality.js';
-import { trackGap } from './tracks.js';
+import { laneGap } from './lanes.js';
 
 // The garden beds' patch of dug ground, which stays clear of grass and field tiles.
 export const BEDS_BOX = { x0: -1.9, x1: 5.9, z0: -2.1, z1: 2.1 };
@@ -18,12 +18,11 @@ function houseLocal(x, z, house) {
   return [dx * c - dz * s, dx * s + dz * c];
 }
 
-// Areas to keep clear of plants (the garden beds, Mabel, the house itself, the tank, the yard path).
+// Areas to keep clear of plants (Mabel, the house itself, the tank, the yard path).
 // Grass grows right up to the house on every side now, so only its walls and porches are kept clear.
 export function isClear(x, z, layout) {
   const { mabel, house, tank } = layout;
-  const B = BEDS_BOX;
-  if (x > B.x0 && x < B.x1 && z > B.z0 && z < B.z1) return false;
+  // (The garden beds are gone: grass grows where they stood.)
   if (Math.hypot(x - mabel.x, z - mabel.z) < 1.9) return false;
   const [lx, lz] = houseLocal(x, z, house);
   if (lx > -5.6 && lx < 5.6 && lz > -6.1 && lz < 6.2) return false;
@@ -31,11 +30,11 @@ export function isClear(x, z, layout) {
   if (Math.abs(lx) < 0.6 && lz > 5.5 && lz < 8.2) return false;
   if (Math.hypot(x - tank.x, z - tank.z) < 1.6) return false;
   if (pondAt(x, z) < 0.9) return false;
-  // The walking tracks to the roadhouse and the front gate.
-  if (trackGap(x, z) < 0.35) return false;
+  // The farm lanes.
+  if (laneGap(x, z) < 0.3) return false;
   // The farmed tiles grow their own grass or crops, so keep the scattered grass off them.
   if (layout.field && inField(x, z, layout.field, 0.2)) return false;
-  // The back yard: keep the path and its outdoor rooms clear.
+  // The back yard: keep the lane through it and its outdoor rooms clear.
   if (layout.yard) {
     const P = layout.yard.path;
     for (let i = 0; i < P.length - 1; i++) {
@@ -43,15 +42,32 @@ export function isClear(x, z, layout) {
       const bx = P[i + 1][0] - ax;
       const bz = P[i + 1][1] - az;
       const t = Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz)));
-      if (Math.hypot(x - ax - bx * t, z - az - bz * t) < 1.7) return false;
+      if (Math.hypot(x - ax - bx * t, z - az - bz * t) < 0.9) return false;
     }
-    for (const [cx, cz, r] of layout.yard.spots) if (Math.hypot(x - cx, z - cz) < r) return false;
+    const RH = layout.roadhouse;
+    for (const [cx, cz, r] of layout.yard.spots) {
+      // The roadhouse keeps only its own footprint and front apron bare, so lawn grows right round it
+      // (Will, Dec 17: the bare patch beside the Galah).
+      if (RH && cx === RH.x && cz === RH.z) continue;
+      if (Math.hypot(x - cx, z - cz) < r) return false;
+    }
+    if (RH) {
+      const dx = x - RH.x;
+      const dz = z - RH.z;
+      const lx = dx * Math.cos(RH.ry) - dz * Math.sin(RH.ry);
+      const lz = dx * Math.sin(RH.ry) + dz * Math.cos(RH.ry);
+      if (Math.abs(lx) < RH.len / 2 + RH.rad + 0.5 && lz > -RH.rad - 0.6 && lz < RH.rad + 3.4) return false;
+      // The old fuel canopy beside it, now a shady slab with tables (Will, Dec 17).
+      if (lx > RH.len / 2 + 1.2 && lx < RH.len / 2 + 6.4 && lz > RH.rad - 0.4 && lz < RH.rad + 3.2) return false;
+    }
   }
   return true;
 }
 
-// The farm's tiles: one square of ground for each tile on the fields map, laid out on a grid that
-// spreads outwards from the garden beds, so the first tiles you own are the ones by the house and
+// Where the farm's tiles may go: every square of the grid that is on the green and clear of the house,
+// the beds, the yard, the tracks, the road and the ponds. The fields (farmland.js) are laid on these
+// squares (tests/layout.test.mjs checks it). Before Dec 17 the tiles themselves were laid out here,
+// spreading outwards from the garden beds, so the first tiles you own are the ones by the house and
 // the farm grows out across the open ground from there. Nothing fenced: tiles you haven't taken on
 // yet are just grass.
 export function layoutField(layout, F, count) {
@@ -127,13 +143,8 @@ export function layoutField(layout, F, count) {
     } else if (hits(byRoadhouse(x, z) ? wideNoR : wide, x, z)) continue;
     if (pondAt(x, z) < 1.3) continue;
     // Nothing planted on the walking tracks (Will, Dec 12).
-    if (trackGap(x, z, true) < 0.55) continue;
+    if (laneGap(x, z) < 0.55) continue;
     // The front path came later: a tile round the beds that it crosses moves to freed-up ground.
-    if (trackGap(x, z) < 0.55) {
-      if (!near) continue;
-      if (spareSpot) continue;
-      gone = true;
-    }
     if (!near && onRoad(x, z)) continue;
     let onPath = false;
     const P = layout.yard.path;
@@ -173,6 +184,48 @@ export function layoutField(layout, F, count) {
   for (let i = 0; i < n && i < cands.length; i++) out.push({ x: cands[i].x, z: cands[i].z });
   out.near = Math.min(out.length, cands.filter((q) => q.near).length);
   return out;
+}
+
+// Whether a square of the farm's grid (centre x, z, side F.step) can be planted (layout 7, Will,
+// Dec 17: "the entire thing chock a block full of grass and ready to be planted on"). Everything on
+// the green counts except where something stands or people walk: the house and its front garden,
+// the garden beds, Mabel, the tank and the clutter by them, the yard path and its outdoor rooms,
+// the walking tracks, the road, the ponds, the roadhouse's front and whatever stands round the rim.
+// The fields (farmland.js) are packed onto these squares; tests/layout.test.mjs checks them.
+export function plantable(x, z, layout, F = layout.field) {
+  const h = F.step / 2;
+  if (greenAt(x, z) > GREEN_CORE) return false;
+  const B = BEDS_BOX;
+  if (x + h > B.x0 - 0.15 && x - h < B.x1 + 0.15 && z + h > B.z0 - 0.15 && z - h < B.z1 + 0.15) return false;
+  const [lx, lz] = houseLocal(x, z, layout.house);
+  if (lx > -6.4 && lx < 6.4 && lz > -6.8 && lz < 8.6) return false;
+  const keep = [
+    [layout.mabel.x, layout.mabel.z, 2.3], [layout.tank.x, layout.tank.z, 2.0],
+    [layout.farmer.x, layout.farmer.z, 0.9], [layout.dog.x, layout.dog.z, 0.8],
+    [layout.sign.x, layout.sign.z, 0.8], [layout.pole.x, layout.pole.z, 1.2],
+    [layout.clothesline.x, layout.clothesline.z, 2.6],
+    ...layout.tyres.map(([tx, tz]) => [tx, tz, 0.85]), ...layout.drums.map(([tx, tz]) => [tx, tz, 0.75]),
+    ...layout.crates.map(([tx, tz]) => [tx, tz, 0.8]),
+  ];
+  const things = keep.concat(layout.clearings || []);
+  if (things.some(([kx, kz, r]) => Math.hypot(x - kx, z - kz) < r + h * 0.6)) return false;
+  if (pondAt(x, z) < 1.3) return false;
+  // The lanes, and the road out to the Galah.
+  if (laneGap(x, z) < 0.55) return false;
+  const P = layout.road || [];
+  for (let i = 0; i < P.length - 1; i++) {
+    const [ax, az] = P[i];
+    const bx = P[i + 1][0] - ax;
+    const bz = P[i + 1][1] - az;
+    const t = Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz)));
+    if (Math.hypot(x - ax - bx * t, z - az - bz * t) < 3.4) return false;
+  }
+  if (layout.yard.spots.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r + 0.8)) return false;
+  // The homestead's own yard (the house, the beds, Mabel, the pond, the fire pit and the pergola)
+  // is lawn and garden, not paddock.
+  const Y = layout.homeYard;
+  if (Y && x > Y.x0 && x < Y.x1 && z > Y.z0 && z < Y.z1) return false;
+  return true;
 }
 
 // The farm's tiles: the centre of tile i, and whether a point is on a tile.
@@ -247,7 +300,7 @@ export function duneAt(x, z) {
 export const POND = { x: 1.0, z: -8.2, rx: 3.7, rz: 2.6 };
 // The big pond out the back, past the roadhouse and the house, where the old ruin stood
 // (Will, Dec 12: a larger pond at the back, with a dinghy on it).
-export const BACK_POND = { x: 21.5, z: -25.5, rx: 6.4, rz: 4.6 };
+export const BACK_POND = { x: 21.5, z: -29, rx: 5.8, rz: 4.2 };
 export const PONDS = [POND, BACK_POND];
 const pondE = (P, x, z) => Math.hypot((x - P.x) / P.rx, (z - P.z) / P.rz);
 // How far a point is from the nearest pond's middle (1 is the water's edge).
@@ -275,8 +328,7 @@ function rawGround(x, z) {
   const g = Math.min(1, Math.max(0, (greenAt(x, z) - 0.7) / 0.5));
   const flat = Math.min(1, Math.max(0, (d - 0.9) / 1.5)) * (0.35 + 0.65 * g);
   let y = fbm(x * 0.045, z * 0.045, 4) * 1.6 * flat + fbm(x * 0.4, z * 0.4, 2) * 0.05;
-  const creek = Math.abs(z - 10 - Math.sin(x * 0.12) * 2.5);
-  if (creek < 1.8) y -= (1.8 - creek) * 0.32;
+  // (The dry creek across the front is gone: the grass and the fields run straight over, Will, Dec 17.)
   return y + duneAt(x, z);
 }
 let backLevel = null;
@@ -394,14 +446,37 @@ function radialFade() {
 
 export function createGround(scene, T, layout) {
   const R = rng(1234);
-  // A random point on the green: the paddock's patch or the homestead's, in proportion to their size.
+  // A random point anywhere on the green circle (Will, Dec 17: "a full green circle of grass"), a
+  // little past its rim with grow. Before Dec 17 this only picked the two patches round the house and
+  // the beds, so open green ground elsewhere (beside the Galah) had no grass and looked bare.
+  const GX0 = Math.min(GREEN.x - GREEN.rx, GREEN_BACK.x - GREEN_BACK.rx) - 2;
+  const GX1 = Math.max(GREEN.x + GREEN.rx, GREEN_BACK.x + GREEN_BACK.rx) + 2;
+  const GZ0 = Math.min(GREEN.z - GREEN.rz, GREEN_BACK.z - GREEN_BACK.rz) - 2;
+  const GZ1 = Math.max(GREEN.z + GREEN.rz, GREEN_BACK.z + GREEN_BACK.rz) + 2;
   const onGreen = (grow = 0) => {
-    const E = R() < 0.55 ? HEAL : HEAL2;
-    const a = R() * Math.PI * 2;
-    const rr = Math.sqrt(R());
-    return [E.x + Math.cos(a) * (E.rx + grow) * rr, E.z + Math.sin(a) * (E.rz + grow * 0.5) * rr];
+    for (let k = 0; k < 40; k++) {
+      const x = GX0 + R() * (GX1 - GX0);
+      const z = GZ0 + R() * (GZ1 - GZ0);
+      if (greenAt(x, z) <= GREEN_CORE + 0.06 + grow * 0.02) return [x, z];
+    }
+    return [HEAL.x, HEAL.z];
   };
   const windU = { uTime: { value: 0 }, uWind: { value: 1 } };
+  // Points spread evenly over the open green (a jittered grid, not pure chance, which leaves bald
+  // patches and thick clumps), off the tiles, lanes and buildings, in a shuffled order. step is the
+  // gap between points in metres. Will, Dec 17: every patch "very, very grassy".
+  const evenGreen = (step) => {
+    const pts = [];
+    for (let x = GX0; x < GX1; x += step) {
+      for (let z = GZ0; z < GZ1; z += step) {
+        const px = x + (R() - 0.5) * step * 0.95;
+        const pz = z + (R() - 0.5) * step * 0.95;
+        if (greenAt(px, pz) <= GREEN_CORE + 0.08 && isClear(px, pz, layout)) pts.push([px, pz]);
+      }
+    }
+    for (let i = pts.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [pts[i], pts[j]] = [pts[j], pts[i]]; }
+    return pts;
+  };
 
   // ---- The ground itself ----
   const geo = new THREE.PlaneGeometry(320, 320, 170, 170);
@@ -411,10 +486,9 @@ export function createGround(scene, T, layout) {
   const red = new THREE.Color('#c98a62');
   const redDeep = new THREE.Color('#a8603e');
   const ochre = new THREE.Color('#d6a676');
-  const green = new THREE.Color('#7f9a4a');
-  const greenDeep = new THREE.Color('#5e7a36');
+  const green = new THREE.Color('#729c44');
+  const greenDeep = new THREE.Color('#557e32');
   const dryGrass = new THREE.Color('#b09a5e');
-  const sand = new THREE.Color('#e2c9a2');
   const duneCol = new THREE.Color('#e08a4e');
   const c = new THREE.Color();
   const c2 = new THREE.Color();
@@ -427,11 +501,9 @@ export function createGround(scene, T, layout) {
     c.copy(red).lerp(redDeep, n1 * 0.7).lerp(ochre, Math.max(0, n2 - 0.55) * 1.2);
     const heal = healedAt(x, z);
     if (heal > 0) {
-      c2.copy(green).lerp(greenDeep, n2).lerp(dryGrass, Math.max(0, 0.6 - heal) * 0.9);
+      c2.copy(green).lerp(greenDeep, n2 * 0.6).lerp(dryGrass, Math.max(0, 0.6 - heal) * 0.9);
       c.lerp(c2, Math.min(1, heal * 1.3));
     }
-    const creek = Math.abs(z - 10 - Math.sin(x * 0.12) * 2.5);
-    if (creek < 2) c.lerp(sand, ((2 - creek) / 2) * 0.85);
     // Dune crests catch the light: paler, more orange sand.
     const dune = duneAt(x, z);
     if (dune > 0) c.lerp(duneCol, Math.min(0.75, dune / 6));
@@ -473,7 +545,17 @@ export function createGround(scene, T, layout) {
       float far = smoothstep(16.0, 30.0, length(vWXZ - vec2(1.5, -0.5))) * smoothstep(0.35, 0.65, texture2D(tCracks, vWXZ * 0.006 + 0.3).g);
       float clayK = patchy * dry * photoOn;
       diffuseColor.rgb *= mix(1.0, clamp(clay, 0.2, 1.8), clayK * 0.75);
-      diffuseColor.rgb *= mix(1.0, clamp(gib, 0.15, 2.0), far * dry * photoOn * 0.8);`);
+      diffuseColor.rgb *= mix(1.0, clamp(gib, 0.15, 2.0), far * dry * photoOn * 0.8);
+      // On the green, the ground between the blades reads as thick turf, not dirt showing through
+      // (Will, Dec 17: "every single patch of grass really, really full"). Fine, uneven light and
+      // shade at three sizes, like a dense sward seen from above; the vertex colour greens it.
+      float lawn = clamp((vColor.g - vColor.r) * 7.0, 0.0, 1.0);
+      float b1 = texture2D(map, vWXZ * 3.3).g;
+      float b2 = texture2D(map, vec2(vWXZ.y, -vWXZ.x) * 7.9 + 0.37).g;
+      float b3 = texture2D(map, vWXZ * 1.1 + 0.71).g;
+      float turf = b1 * 0.4 + b2 * 0.4 + b3 * 0.2;
+      vec3 lawnCol = vec3(0.84, 1.0, 0.7) * (0.6 + turf * 0.75);
+      diffuseColor.rgb = mix(diffuseColor.rgb, lawnCol, lawn * 0.88);`);
   };
   const ground = new THREE.Mesh(geo, groundMat);
   ground.receiveShadow = true;
@@ -526,20 +608,6 @@ export function createGround(scene, T, layout) {
     rocks.receiveShadow = true;
     scene.add(rocks);
   });
-  // River stones along the dry creek.
-  const stoneMat = new THREE.MeshStandardMaterial({ map: T.concrete.map, color: '#d8ccbc', roughness: 0.7 });
-  const stones = new THREE.InstancedMesh(rockGeos[1], stoneMat, 160);
-  for (let i = 0; i < 160; i++) {
-    const x = -40 + R() * 80;
-    const z = 10 + Math.sin(x * 0.12) * 2.5 + (R() - 0.5) * 2.4;
-    const sc = 0.06 + R() * 0.18;
-    m4.compose(v.set(x, heightAt(x, z) - sc * 0.2, z), q.setFromEuler(e.set(0, R() * 6, 0)), s3.set(sc * 1.3, sc * 0.7, sc));
-    stones.setMatrixAt(i, m4);
-  }
-  stones.castShadow = SCENERY.smallShadows;
-  stones.receiveShadow = true;
-  scene.add(stones);
-
   // ---- Grass on the healed paddock; spinifex hummocks out on the dead plain ----
   const grassGeos = [
     clumpGeometry(R, 10, 0.1, 0.24, '#3e5e22', '#8cb04a', 0.08, 0.018),
@@ -547,19 +615,20 @@ export function createGround(scene, T, layout) {
     clumpGeometry(R, 8, 0.16, 0.32, '#3a5a20', '#a4b458', 0.07, 0.016),
   ];
   const grassMat = windMaterial({}, windU);
-  const GRASS = Math.round((8400 * SCENERY.grass) / 3) * 3;
+  // Spread evenly over all the green between the tiles (the farmed squares grow their own): about
+  // six clumps a square metre (four on a phone), so no bald patches between the paddocks.
+  const lawnPts = evenGreen(0.41 / Math.sqrt(SCENERY.grass));
+  const perGeo = Math.ceil(lawnPts.length / 3);
   grassGeos.forEach((g, gi) => {
-    const mesh = new THREE.InstancedMesh(g, grassMat, GRASS / 3);
+    const mesh = new THREE.InstancedMesh(g, grassMat, perGeo);
     let n = 0;
-    let guard = 0;
-    while (n < GRASS / 3 && guard++ < 60000) {
-      const [x, z] = onGreen(1);
-      const heal = healedAt(x, z);
-      if (R() > heal || !isClear(x, z, layout)) continue;
+    for (let k = gi; k < lawnPts.length; k += 3) {
+      const [x, z] = lawnPts[k];
+      const heal = Math.max(0.55, healedAt(x, z));
       const sc = (0.7 + R() * 0.7) * SCENERY.grassScale;
       m4.compose(v.set(x, heightAt(x, z), z), q.setFromEuler(e.set(0, R() * 6, 0)), s3.set(sc, sc * (0.6 + heal * 0.6), sc));
       mesh.setMatrixAt(n, m4);
-      mesh.setColorAt(n, c.setHSL(0.24 + (R() - 0.5) * 0.05, 0.25 + R() * 0.15, 0.62 + R() * 0.16));
+      mesh.setColorAt(n, c.setHSL(0.25 + (R() - 0.5) * 0.05, 0.34 + R() * 0.16, 0.54 + R() * 0.14));
       n++;
     }
     mesh.count = n;
@@ -654,7 +723,7 @@ export function createGround(scene, T, layout) {
       const d = GREEN_CORE + 0.04 + R() * 0.3;
       [x, z] = greenRim(a, d);
       heal = healedAt(x, z);
-    } while ((!isClear(x, z, layout) || z > 3.5) && ++tries < 40);
+    } while ((!isClear(x, z, layout) || z > 3.5 || Math.hypot(x - layout.mabel.x, z - layout.mabel.z) < 6) && ++tries < 40);
     const sc = 0.7 + R() * 0.9;
     m4.compose(v.set(x, heightAt(x, z) - 0.05, z), q.setFromEuler(e.set(0, R() * 6, 0)), s3.set(sc, sc * (0.7 + R() * 0.3), sc));
     bushes.setMatrixAt(i, m4);
@@ -730,7 +799,11 @@ export function createGround(scene, T, layout) {
     const h = healedAt(x, z);
     return h >= lo && h <= hi && isClear(x, z, layout) ? [x, z] : null;
   };
-  tufts('grass-green', crossGeo(0.34, 0.3), Math.round(1400 * SCENERY.grass), inPaddock(0.55, 1), 1, '#e4ecd8');
+  // Real grass tufts all over the open green too, evenly (four a square metre, about two and a half on
+  // a phone): four triangles each, so they thicken the lawn for next to nothing.
+  const tuftPts = evenGreen(0.5 / Math.sqrt(SCENERY.grass));
+  let tk = 0;
+  tufts('grass-green', crossGeo(0.36, 0.32), tuftPts.length, () => tuftPts[tk++], 1.05, '#e4ecd8');
   // Dry grass where the green fades out into the red plain, round its rim.
   tufts('grass-dry', crossGeo(0.36, 0.32), Math.round(480 * SCENERY.grass), () => {
     const a = R() * Math.PI * 2;
@@ -924,7 +997,8 @@ export function createGround(scene, T, layout) {
   (layout.beds || []).forEach((b, k) => patches.push({ x: b.x, z: b.z, w: 2.5, d: 2.0, at: tileN + k }));
   if (patches.length) {
     const PER = Math.round(30 * Math.max(0.5, SCENERY.grass));
-    const counts = patches.map((p) => Math.max(PER, Math.round((PER * p.w * p.d) / (F.step * F.step))));
+    // The field tiles get a lighter cover than the beds: there are hundreds of them.
+    const counts = patches.map((p) => (p.at < tileN ? Math.round(PER * 0.6) : Math.max(PER, Math.round((PER * p.w * p.d) / (F.step * F.step)))));
     const start = [];
     let total = 0;
     for (const n of counts) { start.push(total); total += n; }

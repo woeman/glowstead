@@ -131,7 +131,7 @@ export function createBuildings(scene, T, L) {
 
   // ---------------- The sign beside Mabel ----------------
   const sg = new THREE.Group();
-  sg.position.set(L.sign.x, 0, L.sign.z);
+  sg.position.set(L.sign.x, heightAt(L.sign.x, L.sign.z), L.sign.z);
   sg.rotation.y = 0.35;
   scene.add(sg);
   mesh(new THREE.BoxGeometry(0.07, 1.15, 0.07), darkTimber, sg, 0, 0.57, 0);

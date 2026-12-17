@@ -6,6 +6,8 @@ import { rng, contactShadow, bakeGroup, canvasTex } from './util.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 import { heightAt, fieldSpot } from './ground.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { FIELDS, FIELD_POS, FIELD_COUNT, PADDOCKS, GRID, fieldOf, sections, tileAtSquare } from '../farmland.js';
 import { PHONE } from './quality.js';
 import { imgSrc } from '../paper-util.js';
 
@@ -181,28 +183,130 @@ export function createBeds(scene, T, positions, field = null) {
     g.computeVertexNormals();
     return g;
   })();
-  // Tiles are only built once something is planted on them, so a farm the size of the whole map
-  // costs nothing for the ground you haven't planted. All tiles share two soil materials (dry, watered).
+  // All the field tiles are drawn together: one instanced mesh for the soil under every planted tile,
+  // and one per part of each crop at each stage of growth, so a farm of hundreds of planted tiles is
+  // a few dozen draws, cheap enough for a phone. Watered tiles show darker (an instance colour).
   const fieldDry = new THREE.MeshStandardMaterial({ map: T.soil.map, bumpMap: T.soil.bump, bumpScale: 3, roughness: 1, color: '#ffffff' });
-  const fieldWet = new THREE.MeshStandardMaterial({ map: T.soil.map, bumpMap: T.soil.bump, bumpScale: 3, roughness: 0.5, color: '#7a7680' });
-  soilMats.push(fieldDry, fieldWet);
-  const tiles = Array.from({ length: FIELD_N }, () => null);
-  function tileAt(i) {
-    if (tiles[i]) return tiles[i];
+  soilMats.push(fieldDry);
+  const fieldGroup = new THREE.Group();
+  fieldGroup.userData.keep = true;
+  scene.add(fieldGroup);
+  const tileM = Array.from({ length: FIELD_N }, (_, i) => {
     const { x, z } = fieldSpot(i, field);
-    const g = new THREE.Group();
-    g.position.set(x, heightAt(x, z), z);
-    g.rotation.y = (((i * 7919) % 100) / 100 - 0.5) * 0.05;
-    g.visible = false;
-    scene.add(g);
-    const soil = new THREE.Mesh(fieldSoilGeo, fieldDry);
-    soil.receiveShadow = true;
-    g.add(soil);
-    const plants = new THREE.Group();
-    plants.position.y = 0.03;
-    g.add(plants);
-    tiles[i] = { g, plants, soil, key: '', sway: [] };
-    return tiles[i];
+    const ry = (((i * 7919) % 100) / 100 - 0.5) * 0.05;
+    return new THREE.Matrix4().compose(new THREE.Vector3(x, heightAt(x, z), z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry), new THREE.Vector3(1, 1, 1));
+  });
+  const fieldSoil = new THREE.InstancedMesh(fieldSoilGeo, fieldDry, Math.max(1, FIELD_N));
+  fieldSoil.receiveShadow = true;
+  fieldSoil.count = 0;
+  fieldSoil.frustumCulled = false;
+  fieldSoil.setColorAt(0, new THREE.Color('#ffffff'));
+  fieldGroup.add(fieldSoil);
+
+  // Each paddock is edged with low timber boards, so the paddocks read as paddocks from any camera,
+  // and a paddock cut into sections has a lower, paler string line along each cut. One board on each
+  // tile edge where the next square isn't in the same field (one between two fields, not two).
+  // Rebuilt whenever a paddock is cut or joined back up.
+  const boardMat = new THREE.MeshStandardMaterial({ map: T.oldWood ? T.oldWood.map : null, color: '#9a8068', roughness: 0.95 });
+  const boardGeo = new THREE.BoxGeometry(GRID.step, 0.09, 0.07);
+  // [c, r, ry, cut] of the middle of each edge of field f's tiles that borders something else; cut is
+  // true where the other side is another section of the same paddock.
+  const outline = (f, shared) => {
+    const out = [];
+    const F = FIELDS[f];
+    if (!F) return out;
+    for (const i of F.tiles) {
+      const q = FIELD_POS[i];
+      for (const [dc, dr] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
+        const j = tileAtSquare(q.c + dc, q.r + dr);
+        if (j >= 0 && fieldOf(j) === f) continue;
+        // Between two fields, the field to the west or north lays the board.
+        if (shared && j >= 0 && (dc < 0 || dr < 0)) continue;
+        out.push([q.c + dc / 2, q.r + dr / 2, dc ? Math.PI / 2 : 0, j >= 0 && FIELD_POS[j].p === q.p]);
+      }
+    }
+    return out;
+  };
+  const boards = new THREE.InstancedMesh(boardGeo, boardMat, FIELD_COUNT * 2 + 64);
+  boards.castShadow = false;
+  boards.receiveShadow = true;
+  boards.frustumCulled = false;
+  fieldGroup.add(boards);
+  let boardsFor = null;
+  function buildBoards() {
+    if (boardsFor === FIELDS) return;
+    boardsFor = FIELDS;
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const v = new THREE.Vector3();
+    const sc = new THREE.Vector3();
+    let k = 0;
+    for (const F of FIELDS) {
+      for (const [c, r, ry, cut] of outline(F.f, true)) {
+        if (k >= boards.instanceMatrix.count) break;
+        const x = GRID.x0 + c * GRID.step;
+        const z = GRID.z0 + r * GRID.step;
+        q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry);
+        m.compose(v.set(x, heightAt(x, z) + (cut ? 0.02 : 0.035), z), q, cut ? sc.set(1, 0.45, 0.5) : sc.set(1, 1, 1));
+        boards.setMatrixAt(k++, m);
+      }
+    }
+    boards.count = k;
+    boards.instanceMatrix.needsUpdate = true;
+  }
+  buildBoards();
+
+  // A soft glowing frame round the field that is open, and a glowing square on each chosen tile.
+  const frameGeo = (w, d, t) => mergeGeometries([
+    new THREE.BoxGeometry(w + t, 0.02, t).translate(0, 0, -d / 2),
+    new THREE.BoxGeometry(w + t, 0.02, t).translate(0, 0, d / 2),
+    new THREE.BoxGeometry(t, 0.02, d + t).translate(-w / 2, 0, 0),
+    new THREE.BoxGeometry(t, 0.02, d + t).translate(w / 2, 0, 0),
+  ]);
+  // The frame follows the open field's own edge, so a paddock cut short by the rim or the yard is
+  // outlined as it is.
+  const frameBar = new THREE.BoxGeometry(GRID.step + 0.06, 0.02, 0.06);
+  const fieldFrame = new THREE.InstancedMesh(frameBar, selectMat, 900);
+  fieldFrame.count = 0;
+  fieldFrame.frustumCulled = false;
+  fieldGroup.add(fieldFrame);
+  const MARKS = 400;
+  const tileMark = new THREE.InstancedMesh(frameGeo(GRID.size - 0.08, GRID.size - 0.08, 0.05), selectMat, MARKS);
+  tileMark.count = 0;
+  tileMark.frustumCulled = false;
+  fieldGroup.add(tileMark);
+  let markKey = '';
+  function markField(sel) {
+    const key = sel ? `${FIELDS.length}:${sel.field}:${[...sel.tiles].join(',')}` : '';
+    if (key === markKey) return;
+    markKey = key;
+    fieldFrame.count = 0;
+    tileMark.count = 0;
+    if (!sel || !FIELDS[sel.field]) return;
+    const m = new THREE.Matrix4();
+    const q4 = new THREE.Quaternion();
+    const up = new THREE.Vector3(0, 1, 0);
+    const v = new THREE.Vector3();
+    const one = new THREE.Vector3(1, 1, 1);
+    let e = 0;
+    for (const [c, r, ry] of outline(sel.field, false)) {
+      if (e >= 900) break;
+      const x = GRID.x0 + c * GRID.step;
+      const z = GRID.z0 + r * GRID.step;
+      m.compose(v.set(x, heightAt(x, z) + 0.1, z), q4.setFromAxisAngle(up, ry), one);
+      fieldFrame.setMatrixAt(e++, m);
+    }
+    fieldFrame.count = e;
+    fieldFrame.instanceMatrix.needsUpdate = true;
+    let n = 0;
+    for (const i of sel.tiles) {
+      const q = FIELD_POS[i];
+      if (!q || n >= MARKS) continue;
+      m.makeTranslation(q.x, heightAt(q.x, q.z) + 0.09, q.z);
+      tileMark.setMatrixAt(n++, m);
+    }
+    tileMark.count = n;
+    tileMark.instanceMatrix.needsUpdate = true;
   }
 
   // ---- Crops ----
@@ -817,7 +921,7 @@ export function createBeds(scene, T, positions, field = null) {
     if (gst) cropMats.lantern.stem = new THREE.MeshStandardMaterial({ map: gst, roughness: 0.85 });
     if (soil) for (const m of soilMats) { m.map = soil; if (soilB) m.bumpMap = soilB; m.needsUpdate = true; }
     for (const bg of beds) bg.key = '';
-    for (const tg of tiles) if (tg) tg.key = '';
+    fieldSig = '';
     photoVer++;
   })();
 
@@ -828,16 +932,11 @@ export function createBeds(scene, T, positions, field = null) {
   let photoVer = 0;
   let show = null;
   const SHOW_CROPS = Object.keys(CROPS);
-  function showcaseCrop(x, z) {
-    // The whole west side is one big wheat field, to show what a player can do with Plant all.
-    if (x < -13) return 'wheat';
-    // And the ground round the Galah Roadhouse, which used to be a bare patch (Will, Dec 12).
-    if (Math.hypot(x + 1.6, z + 26.2) < 11) return 'wheat';
-    // Everywhere else: paddocks about 5 m by 4 m, each one crop, mixed up over the farm.
-    const a = Math.floor((x + 200) / 5);
-    const b = Math.floor((z + 200) / 3.75);
-    const h = (((a * 73856093) ^ (b * 19349663)) >>> 0) % 9973;
-    return SHOW_CROPS[h % SHOW_CROPS.length];
+  // Each paddock cut in three, each third one crop, mixed over the farm, to show what a player can do.
+  const SHOW_PART = new Int32Array(FIELD_COUNT);
+  PADDOCKS.forEach((P) => sections(P.p, 3).forEach((part, k) => { for (const i of part) SHOW_PART[i] = P.p * 3 + k; }));
+  function showcaseCrop(i) {
+    return SHOW_CROPS[(SHOW_PART[i] * 7 + 3) % SHOW_CROPS.length];
   }
   function buildShowcase() {
     if (show) {
@@ -873,7 +972,7 @@ export function createBeds(scene, T, positions, field = null) {
       const ry = (((i * 7919) % 100) / 100 - 0.5) * 0.05;
       tileM.compose(v.set(x, heightAt(x, z), z), q.setFromEuler(e.set(0, ry, 0)), sc.set(1, 1, 1));
       soil.setMatrixAt(i, tileM);
-      const id = showcaseCrop(x, z);
+      const id = showcaseCrop(i);
       tileX[i] = x;
       tileZ[i] = z;
       tileY[i] = heightAt(x, z) + (isTree(id) ? 1.6 : 0.5);
@@ -990,39 +1089,125 @@ export function createBeds(scene, T, positions, field = null) {
     if (showcase && FIELD_N) {
       if (!show || show.ver !== photoVer) buildShowcase();
       show.group.visible = true;
-      for (const tg of tiles) if (tg) tg.g.visible = false;
+      fieldGroup.visible = false;
       return;
     }
     if (show) show.group.visible = false;
-    // The open ground: owned tiles show as tilled earth, planted ones with four plants in two rows.
-    if (!tiles.length || !Array.isArray(state.fields)) return;
-    tiles.forEach((_, i) => {
-      const p = state.fields[i];
-      const on = !!(p && p.owned && p.crop);
-      if (!on && !tiles[i]) return;
-      const tg = tileAt(i);
-      tg.g.visible = on;
-      const f = p && p.owned && p.crop && CROPS[p.crop] ? Math.min(1, p.growth / CROPS[p.crop].growH) : 0;
-      const key = p && p.owned && p.crop && CROPS[p.crop] ? `${p.crop}:${Math.floor(f * 6)}` : '';
-      if (key === tg.key) return;
-      tg.key = key;
-      freePlants(tg.plants);
-      tg.plants.clear();
-      tg.sway = [];
-      if (!key) return;
-      const S = field.size;
-      (isTree(p.crop) ? [[0, 0]] : [[-0.24, -0.25], [0.24, -0.25], [-0.24, 0.25], [0.24, 0.25]]).forEach(([sx, sz], k) => {
-        const pl = buildPlant(p.crop, f, 500 + i * 17 + k * 5);
-        pl.position.set(sx * S + Math.sin(i + k) * 0.03, 0, sz * S + Math.cos(i * 3 + k) * 0.03);
-        pl.rotation.y = (i * 5 + k * 11) % 6;
-        pl.scale.setScalar(isTree(p.crop) ? 0.85 : 0.72);
-        tg.plants.add(pl);
-        tg.sway.push(pl);
-      });
-    });
+    fieldGroup.visible = true;
+    syncFields(state);
   }
 
-  function update(t, { state, now, night, dormant, selected, wind, showcase = false, camera = null }) {
+  // The plants on the field tiles, rebuilt only when a tile's crop or stage of growth changes.
+  const SPOTS4 = [[-0.24, -0.25], [0.24, -0.25], [-0.24, 0.25], [0.24, 0.25]];
+  const SPOTS2 = [[-0.24, -0.25], [0.24, 0.25]];
+  const STAGES = 6;
+  const stageOf = (p) => Math.min(STAGES, Math.floor((Math.min(1, p.growth / CROPS[p.crop].growH)) * STAGES + 1e-9));
+  const buckets = new Map(); // `${crop}:${stage}` -> { plant, meshes: [{ im, rel }], cap, ver }
+  let fieldSig = '';
+  function bucketFor(id, stage, need) {
+    const key = `${id}:${stage}`;
+    let b = buckets.get(key);
+    if (b && (b.cap < need || b.ver !== photoVer)) { dropBucket(key); b = null; }
+    if (b) return b;
+    const cap = Math.max(16, Math.ceil(need / 32) * 32);
+    const f = stage >= STAGES ? 1 : (stage + 0.5) / STAGES;
+    const plant = buildPlant(id, f, 700 + SHOW_CROPS.indexOf(id) * 13 + stage);
+    plant.updateMatrixWorld(true);
+    const inv = new THREE.Matrix4().copy(plant.matrixWorld).invert();
+    const meshes = [];
+    plant.traverse((o) => {
+      if (!o.isMesh || !o.visible) return;
+      const im = new THREE.InstancedMesh(o.geometry, o.material, cap);
+      im.count = 0;
+      im.castShadow = false;
+      im.receiveShadow = true;
+      im.frustumCulled = false;
+      fieldGroup.add(im);
+      meshes.push({ im, rel: new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld) });
+    });
+    b = { plant, meshes, cap, ver: photoVer };
+    buckets.set(key, b);
+    return b;
+  }
+  function dropBucket(key) {
+    const b = buckets.get(key);
+    if (!b) return;
+    for (const { im } of b.meshes) { fieldGroup.remove(im); im.dispose(); }
+    freePlants(b.plant);
+    buckets.delete(key);
+  }
+  const _pm = new THREE.Matrix4();
+  const _m = new THREE.Matrix4();
+  const _q = new THREE.Quaternion();
+  const _v = new THREE.Vector3();
+  const _s = new THREE.Vector3();
+  const _up = new THREE.Vector3(0, 1, 0);
+  function syncFields(state) {
+    if (!FIELD_N || !Array.isArray(state.fields)) return;
+    let sig = `${photoVer}|`;
+    for (let i = 0; i < FIELD_N; i++) {
+      const p = state.fields[i];
+      if (p && p.crop && CROPS[p.crop]) sig += `${i}${p.crop}${stageOf(p)},`;
+    }
+    if (sig === fieldSig) return;
+    fieldSig = sig;
+    const groups = new Map();
+    let n = 0;
+    for (let i = 0; i < FIELD_N; i++) {
+      const p = state.fields[i];
+      if (!p || !p.crop || !CROPS[p.crop]) continue;
+      fieldSoil.setMatrixAt(n, tileM[i]);
+      soilOf[n] = i;
+      n++;
+      const key = `${p.crop}:${stageOf(p)}`;
+      if (!groups.has(key)) groups.set(key, { id: p.crop, stage: stageOf(p), tiles: [] });
+      groups.get(key).tiles.push(i);
+    }
+    fieldSoil.count = n;
+    fieldSoil.instanceMatrix.needsUpdate = true;
+    wetSig = '';
+    for (const [key, b] of buckets) if (!groups.has(key)) for (const { im } of b.meshes) im.count = 0;
+    const S = field.size;
+    for (const [, g] of groups) {
+      const spots = isTree(g.id) ? [[0, 0]] : PHONE ? SPOTS2 : SPOTS4;
+      const b = bucketFor(g.id, g.stage, g.tiles.length * spots.length);
+      let k = 0;
+      const mats = [];
+      for (const i of g.tiles) {
+        spots.forEach(([sx, sz], j) => {
+          const sc = (isTree(g.id) ? 0.85 : PHONE ? 0.82 : 0.72) * (0.92 + (((i * 31 + j * 17) % 16) / 100));
+          _q.setFromAxisAngle(_up, (i * 5 + j * 11) % 6);
+          _pm.compose(_v.set(sx * S + Math.sin(i + j) * 0.03, 0.03, sz * S + Math.cos(i * 3 + j) * 0.03), _q, _s.set(sc, sc, sc));
+          mats.push(_m.multiplyMatrices(tileM[i], _pm).clone());
+          k++;
+        });
+      }
+      for (const { im, rel } of b.meshes) {
+        mats.forEach((M, j) => im.setMatrixAt(j, _pm.multiplyMatrices(M, rel)));
+        im.count = mats.length;
+        im.instanceMatrix.needsUpdate = true;
+      }
+    }
+  }
+  // Which tile each soil instance is, for the watered colour.
+  const soilOf = new Int32Array(Math.max(1, FIELD_N));
+  let wetSig = '';
+  const DRY = new THREE.Color('#ffffff');
+  const WET = new THREE.Color('#7a7680');
+  function wetFields(state, now) {
+    if (!fieldSoil.count) return;
+    let sig = '';
+    for (let n = 0; n < fieldSoil.count; n++) {
+      const p = state.fields[soilOf[n]];
+      sig += p && p.wetUntil > now ? '1' : '0';
+    }
+    if (sig === wetSig) return;
+    wetSig = sig;
+    for (let n = 0; n < fieldSoil.count; n++) fieldSoil.setColorAt(n, sig[n] === '1' ? WET : DRY);
+    fieldSoil.instanceColor.needsUpdate = true;
+  }
+
+  function update(t, { state, now, night, dormant, selected, fieldSel = null, wind, showcase = false, camera = null }) {
     sync(state, showcase);
     if (showcase) cullShowcase(camera);
     state.plots.forEach((p, i) => {
@@ -1042,15 +1227,9 @@ export function createBeds(scene, T, positions, field = null) {
       bg.glow.material.color.set(c.glow);
       bg.glow.material.opacity = (dormant ? 0.25 : 1) * f * (ripe ? 0.6 : 0.3) * (0.03 + 0.35 * night) * (0.9 + 0.1 * Math.sin(t * 2 + i));
     });
-    if (!showcase && Array.isArray(state.fields)) tiles.forEach((tg, i) => {
-      const p = state.fields[i];
-      if (!tg || !tg.g.visible || !p) return;
-      tg.soil.material = p.crop && p.wetUntil > now ? fieldWet : fieldDry;
-      tg.sway.forEach((pl, k) => {
-        pl.rotation.z = Math.sin(t * 1.3 + i * 1.7 + k) * 0.04 * wind;
-        pl.rotation.x = Math.sin(t * 1.1 + i + k) * 0.02 * wind;
-      });
-    });
+    if (!showcase && Array.isArray(state.fields)) wetFields(state, now);
+    buildBoards();
+    markField(showcase ? null : fieldSel);
     for (const [id, M] of Object.entries(cropMats)) {
       // The gourd glows from inside, so it needs less to look lit.
       const sh = shapeOf(id);
@@ -1064,7 +1243,12 @@ export function createBeds(scene, T, positions, field = null) {
     selectMat.opacity = 0.6 + 0.35 * Math.sin(t * 4);
   }
 
-  return { hits: beds.map((b) => b.hit), update, // For each patch of grass: the farm's tiles, then the six beds. 2 where something is planted (the
+  return { hits: beds.map((b) => b.hit), update,
+  // For each patch of grass: the farm's tiles, then the six beds. 2 where something is planted (the
   // crop takes the ground), 0 where it's grass.
-  fieldOwned: (state, showcase = false) => tiles.map((_, i) => { const p = state.fields && state.fields[i]; return showcase || (p && p.owned && p.crop) ? 2 : 0; }).concat(beds.map((_, i) => (showcase || (state.plots && state.plots[i] && state.plots[i].crop) ? 2 : 0))) };
+  fieldOwned: (state, showcase = false) => {
+    const out = [];
+    for (let i = 0; i < FIELD_N; i++) { const p = state.fields && state.fields[i]; out.push(showcase || (p && p.crop) ? 2 : 0); }
+    return out.concat(beds.map((_, i) => (showcase || (state.plots && state.plots[i] && state.plots[i].crop) ? 2 : 0)));
+  } };
 }

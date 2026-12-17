@@ -14,20 +14,124 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Glowstead">
   <link rel="preload" href="vendor/fonts/saira-stencil.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="art/boot/homestead.jpg" as="image">
+  <script>
+    // Pick this visit's start-up painting now, in the head, and fetch it before anything else, so it
+    // is the first thing on screen (never the same one twice running; 10 paintings, see the body).
+    (function () {
+      var N = ['start-1', 'start-2', 'start-3', 'start-6', 'dream-1', 'dream-2', 'dream-3', 'dream-5', 'panorama', 'back-porch'];
+      var last = -1;
+      try { last = +(localStorage.getItem('glowstead-boot-panel') || -1); } catch (e) {}
+      var pick = Math.floor(Math.random() * (N.length - 1));
+      if (pick >= last && last >= 0) pick++;
+      try { localStorage.setItem('glowstead-boot-panel', pick); } catch (e) {}
+      window.glowBootPick = pick;
+      var l = document.createElement('link');
+      l.rel = 'preload'; l.as = 'image'; l.href = 'art/boot/' + N[pick] + '.webp';
+      l.setAttribute('fetchpriority', 'high');
+      document.head.appendChild(l);
+    })();
+  </script>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="ui-polish.css">
   <link rel="stylesheet" href="tutorial.css">
 </head>
 <body>
   <div id="boot" class="boot">
-    <div class="boot-art" aria-hidden="true"></div>
+    <!-- The start-up screen (Will, Dec 17: "kill" the old drawn plain and the stencilled title):
+         only Glowstead's own paintings, a different one each visit (and the next one along while a
+         slow phone is still loading), each with a caption like a panel from a comic. Until the first
+         painting arrives the screen is plain dark, so nothing else ever flashes up first. -->
+    <div class="boot-art" id="bootArt" aria-hidden="true"></div>
+    <div class="boot-grain" aria-hidden="true"></div>
     <div class="boot-screen">
-      <div class="boot-title">GLOWSTEAD</div>
-      <div class="boot-line">WARMING MABEL'S VALVES<span class="boot-dots"></span></div>
+      <p class="boot-cap" id="bootCap" hidden></p>
+      <div class="boot-meter" role="progressbar" aria-label="Loading the farm" aria-valuemin="0" aria-valuemax="100" aria-valuenow="10">
+        <span class="boot-bar"><i id="bootBar"></i></span>
+        <span class="boot-line" id="bootLine">Reading the farm<span class="boot-dots"></span></span>
+      </div>
       <div id="bootMsg" class="boot-msg"></div>
     </div>
   </div>
+  <script>
+    // Fill in the start-up screen straight away, before the farm's code has loaded.
+    (function () {
+      var boot = document.getElementById('boot');
+      // The paintings: one picked at random each visit (never the same one twice running), then the
+      // next along every few seconds while the farm is still loading. [file, caption, focus]
+      var PANELS = [
+        ['start-1', 'Day one. A gate, a track and a great deal of sky.', '38% 60%'],
+        ['start-2', 'The shed came with the place. So did the rust.', '55% 45%'],
+        ['start-3', 'The tractor starts on the third go. Every time. Nobody knows why.', '55% 55%'],
+        ['start-6', 'Mabel warmed up overnight. By morning, things were sprouting.', '55% 55%'],
+        ['dream-1', 'The rows go all the way to the gums now.', '45% 60%'],
+        ['dream-2', 'Somebody built a glasshouse. Nobody owns up to it.', '45% 50%'],
+        ['dream-3', 'The new harvester. Paid off, mostly.', '60% 55%'],
+        ['dream-5', 'By the second week, the pumpkins had started to glow.', '50% 55%'],
+        ['panorama', 'Nothing much happens out here. That is rather the point.', '62% 55%'],
+        ['back-porch', 'Tea on the back verandah, while the paddocks do the work.', '40% 55%'],
+      ];
+      var art = document.getElementById('bootArt'), cap = document.getElementById('bootCap');
+      var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var pick = window.glowBootPick || 0;
+      var shown = 0;
+      function showPanel(k) {
+        var P = PANELS[k], img = new Image();
+        img.alt = '';
+        img.decoding = 'async';
+        if (k === pick) img.fetchPriority = 'high';
+        img.className = 'boot-panel';
+        img.style.objectPosition = P[2];
+        img.onload = function () {
+          art.appendChild(img);
+          // Let the browser draw it once at nothing before fading it up.
+          requestAnimationFrame(function () { requestAnimationFrame(function () {
+            img.classList.add('on');
+            boot.classList.add('has-art');
+            cap.hidden = false;
+            cap.classList.remove('on');
+            cap.textContent = P[1];
+            void cap.offsetWidth;
+            cap.classList.add('on');
+            var old = art.querySelectorAll('.boot-panel.on');
+            for (var i = 0; i < old.length - 1; i++) (function (o) { o.classList.remove('on'); setTimeout(function () { o.remove(); }, 1600); })(old[i]);
+          }); });
+          shown++;
+        };
+        img.src = 'art/boot/' + P[0] + '.webp';
+      }
+      showPanel(pick);
+      if (!still) {
+        var k = pick;
+        window.glowBootTurn = setInterval(function () {
+          if (boot.classList.contains('done') || boot.hidden) { clearInterval(window.glowBootTurn); return; }
+          k = (k + 1) % PANELS.length;
+          showPanel(k);
+        }, 7000);
+      }
+      // A line from town while the farm is put together.
+      var LINES = [
+        'Mabel was built in a shed by three locals and a very patient computer. She has been warm ever since.',
+        'Every right answer is four more hours of Mabel. She is not fussy about the subject.',
+        'The district’s only fusion reactor is insured under “garden equipment”.',
+        'Rain forecast: none. Mabel forecast: warm, with a faint green glow overnight.',
+        'The nearest supermarket is 140 kilometres away. The nearest fusion reactor is behind the clothesline.',
+        'The shed computer has asked for Sundays off. The request has been noted.',
+        'Locals report the paddock glows a little at night. Locals report this is fine.',
+        'A balanced paddock pays best. The market does not need forty tonnes of sparkbeet.',
+        'Pumpkins this year are the size of a wheelbarrow. Wheelbarrows are on back order.',
+        'The show committee has added a category for crops that hum. There is one entrant.',
+      ];
+      document.getElementById('bootMsg').textContent = LINES[Math.floor(Math.random() * LINES.length)];
+      // The farm's code calls this as it goes (js/main.js), so the meter means something.
+      var bar = document.getElementById('bootBar'), line = document.getElementById('bootLine'), meter = boot.querySelector('.boot-meter');
+      window.glowBoot = function (part, text) {
+        bar.style.transform = 'scaleX(' + Math.max(0.04, Math.min(1, part)) + ')';
+        meter.setAttribute('aria-valuenow', Math.round(part * 100));
+        if (text) line.firstChild.nodeValue = text;
+      };
+      window.glowBoot(0.12, 'Reading the farm');
+    })();
+  </script>
   <script>
     // Safety net for the start-up screen. It normally goes once the farm's first picture is drawn
     // (js/main.js). If that hasn't happened after 25 seconds (a very slow phone, software-only 3D,
@@ -35,7 +139,7 @@
     window.glowBootSlow = setTimeout(function () {
       var boot = document.getElementById('boot');
       if (!boot || boot.hidden || boot.classList.contains('done')) return;
-      var line = boot.querySelector('.boot-line');
+      var line = document.getElementById('bootLine');
       if (line) line.textContent = 'Mabel is taking her time. Tap to carry on.';
       boot.addEventListener('pointerdown', function () {
         boot.classList.add('done');
@@ -43,7 +147,7 @@
       }, { once: true });
     }, 25000);
   </script>
-  <canvas id="scene" aria-label="Your farm, through its security cameras. Swipe to change camera, tap a garden bed or the reactor."></canvas>
+  <canvas id="scene" aria-label="Your farm, through its security cameras. Swipe to change camera, tap a paddock or the reactor."></canvas>
 
   <header class="hud-top">
     <button id="fuelBtn" class="fuel" aria-label="Reactor fuel">
@@ -58,9 +162,9 @@
 
   <nav class="hud-bottom panel">
     <button id="actRefuel" class="act act-study"><svg class="ico" viewBox="0 0 24 24"><path d="M3 5.5c3-1.3 6-1.3 9 .8v13c-3-2-6-2-9-.8z"/><path d="M21 5.5c-3-1.3-6-1.3-9 .8v13c3-2 6-2 9-.8z"/><path d="M15 9.5l1.5-.6M15 12.5l2-.7"/></svg><span>Study</span></button>
-    <button id="actWater" class="act"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3c3.5 4.6 6 8 6 11a6 6 0 0 1-12 0c0-3 2.5-6.4 6-11z"/><path d="M9.5 15a2.6 2.6 0 0 0 2.5 2.5"/></svg><span>Water</span></button>
-    <button id="actHarvest" class="act"><svg class="ico" viewBox="0 0 24 24"><path d="M3 11h18l-2 9H5z"/><path d="M7 11l3-6M17 11l-3-6"/><path d="M9 14v3M12 14v3M15 14v3"/></svg><span>Harvest</span><b id="ripeCount" class="badge" hidden>0</b></button>
-    <button id="actPlant" class="act"><svg class="ico" viewBox="0 0 24 24"><path d="M12 21v-9"/><path d="M12 12c0-4 3-6 7-6 0 4-3 6-7 6z"/><path d="M12 14c0-3-2.5-5-6-5 0 3 2.5 5 6 5z"/><path d="M7 21h10"/></svg><span>Plant</span></button>
+    <button id="actWater" class="act"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3c3.5 4.6 6 8 6 11a6 6 0 0 1-12 0c0-3 2.5-6.4 6-11z"/><path d="M9.5 15a2.6 2.6 0 0 0 2.5 2.5"/></svg><span>Water all</span></button>
+    <button id="actHarvest" class="act"><svg class="ico" viewBox="0 0 24 24"><path d="M3 11h18l-2 9H5z"/><path d="M7 11l3-6M17 11l-3-6"/><path d="M9 14v3M12 14v3M15 14v3"/></svg><span>Harvest all</span><b id="ripeCount" class="badge" hidden>0</b></button>
+    <button id="actPlant" class="act"><svg class="ico" viewBox="0 0 24 24"><path d="M12 21v-9"/><path d="M12 12c0-4 3-6 7-6 0 4-3 6-7 6z"/><path d="M12 14c0-3-2.5-5-6-5 0 3 2.5 5 6 5z"/><path d="M7 21h10"/></svg><span>Plant all</span></button>
     <button id="actOffice" class="act act-office" aria-label="Farm office"><svg class="ico" viewBox="0 0 24 24"><path d="M3 11l9-6 9 6"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/><path d="M8 13h0M16 13h0"/></svg><span id="officeCash">$150</span></button>
   </nav>
 

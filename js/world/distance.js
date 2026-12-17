@@ -8,7 +8,7 @@ import { underpaint, weatherOver, dress } from './phototex.js';
 
 // The road's path: from behind the farm, past the billboard, off to the horizon.
 export const ROAD = [
-  [-4.5, -4.5], [-7.5, -10], [-9, -16], [-12, -28], [-18, -45], [-22, -62], [-24, -85], [-30, -110], [-38, -140], [-44, -160],
+  [-11.6, -20.1], [-11.6, -25], [-12.8, -30], [-15.6, -37.5], [-18, -45], [-22, -62], [-24, -85], [-30, -110], [-38, -140], [-44, -160],
 ];
 
 // Where the telegraph poles stand: every 16 m along the road, 5 m off to one side.

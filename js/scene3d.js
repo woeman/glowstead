@@ -23,9 +23,10 @@ import { createDiner } from './world/diner.js';
 import { createYard, YARD_PATH } from './world/yard.js';
 import { createPond } from './world/pond.js';
 import { createTracks } from './world/tracks.js';
+import { createGarden } from './world/garden.js';
 import { swapPair, underpaint, streakUnder } from './world/phototex.js';
-import { heightAt, layoutField, BACK_POND, GUMS } from './world/ground.js';
-import { FIELD_COUNT } from './state.js';
+import { heightAt, BACK_POND, GUMS } from './world/ground.js';
+import { FIELD_POS, fieldBox, fieldOf, tileAtPoint } from './farmland.js';
 
 const BED_X = [-0.5, 2.0, 4.5];
 const BED_Z = [-1.0, 1.0];
@@ -33,13 +34,16 @@ const TARGET = new THREE.Vector3(0.9, 1.9, 0.4);
 
 // Where everything sits. Metres; +z is towards the camera at the start.
 const LAYOUT = {
-  beds: BED_Z.flatMap((z) => BED_X.map((x) => ({ x, z }))),
-  // Mabel stands by the rainwater tank now, tucked in with the house's things (Will, Dec 12),
-  // so the west side of the yard is open ground.
-  mabel: { x: 5.0, z: -4.3, cableTo: [] },
+  // The six little garden beds by the house are gone (Will, Dec 17: "Please lose it"): their ground is lawn.
+  // BED_X and BED_Z only say where they stood, for older code that still reads them.
+  beds: [],
+  // Mabel stands out west by the caravan, the bowser and the solar panels, with the farm's other
+  // machinery, not in front of the house (Will, Dec 17: "somewhere more sensible"). Her old spot by
+  // the tank is lawn in the house garden now.
+  mabel: { x: -31.8, z: -3.2, cableTo: [] },
   house: { x: 12.5, z: -10.5, ry: -0.42 },
   tank: { x: 5.6, z: -6.8 },
-  pole: { x: 18.2, z: 4.4 },
+  pole: { x: 18.4, z: 3.0 },
   // The farm's tiles, spread over the open ground round the garden beds (ground.js lays them out):
   // one square of tilled earth for each tile you own, planted straight into the ground in rows.
   // Tiles you don't own yet stay grass. Nothing is fenced.
@@ -63,15 +67,18 @@ const LAYOUT = {
   diner: { x: -1.6, z: -26.2, ry: -0.08 },
   // Its footprint (diner.js: a 9 m body with 2.2 m round ends), for planting round its back.
   roadhouse: { x: -1.6, z: -26.2, ry: -0.08, len: 9, rad: 2.2 },
-  yard: { path: YARD_PATH, spots: [[-3.0, -12.6, 2.9], [2.85, -16.6, 2.6], [-1.6, -26.2, 7.5]] },
-  sign: { x: 6.4, z: -2.9 },
+  yard: { path: YARD_PATH, spots: [[-0.9, -12.9, 2.9], [2.85, -16.6, 2.6], [-1.6, -26.2, 7.5]] },
+  // The homestead's own yard, kept as lawn and garden between the main lane, the top lane, the cross
+  // lane and the east lane: the house, the beds, Mabel, the tank, the pond, the fire pit, the pergola.
+  homeYard: { x0: -4.0, x1: 19.8, z0: -19.5, z1: 4.3 },
+  sign: { x: -30.6, z: -5.6 }, // beside Mabel, out by the caravan
   // The second ruin, out the back, made way for the big pond (Will, Dec 12).
   ruins: [{ x: -32, z: -36, ry: 0.3 }],
-  // The clutter sits together by Mabel and the tank, out of the way of the planted ground.
-  // No more oil drums (Will, Dec 12).
-  tyres: [[7.6, -4.4, true, true], [8.3, -5.1, true, false], [7.2, -5.3, false, false], [8.6, -3.5, true, true], [3.0, -3.6, true, true], [9.2, -4.2, true, true]],
+  // The clutter (old tyres, crates) sits round Mabel out by the caravan, out of the house garden and
+  // off the planted ground. No more oil drums (Will, Dec 12).
+  tyres: [[-34.4, -3.3, true, true], [-35.1, -4.0, true, false], [-34.0, -4.2, false, false], [-35.4, -2.4, true, true], [-36.2, -1.6, true, true], [-36.0, -3.1, true, true]],
   drums: [],
-  crates: [[7.8, -2.6, 0.3], [6.9, -1.6, 0.8]],
+  crates: [[-34.6, -1.5, 0.3], [-33.7, -0.5, 0.8]],
   // The washing line, in the side yard between the tank and the house.
   clothesline: { x: 6.2, z: -10.7, ry: 1.05 },
   farmer: { x: 6.0, z: 0.9, ry: -Math.PI / 2 - 0.35 },
@@ -87,7 +94,9 @@ const LAYOUT = {
   ],
 };
 
-LAYOUT.field.spots = layoutField(LAYOUT, LAYOUT.field, FIELD_COUNT);
+// The paddocks (farmland.js): the whole green between the farm lanes, every square a tile.
+LAYOUT.field.spots = FIELD_POS.map((q) => ({ x: q.x, z: q.z }));
+LAYOUT.field.spots.near = FIELD_POS.length;
 
 // ---------- light through the day ----------
 const KEYS = [
@@ -151,7 +160,8 @@ export function createScene(canvas) {
   controls.enablePan = true;
   controls.screenSpacePanning = false;
   controls.panSpeed = 1.1;
-  controls.minPolarAngle = 0.7;
+  // Steep enough to look nearly straight down on the fields (the FROM ABOVE camera).
+  controls.minPolarAngle = 0.2;
   controls.maxPolarAngle = 1.42;
   // Free look turns all the way round.
   controls.minAzimuthAngle = -Infinity;
@@ -167,8 +177,8 @@ export function createScene(canvas) {
     controls.mouseButtons = { LEFT: m === 'turn' ? MOUSE.ROTATE : MOUSE.PAN, MIDDLE: MOUSE.DOLLY, RIGHT: m === 'turn' ? MOUSE.PAN : MOUSE.ROTATE };
   }
   setDragMode('move');
-  // Keep the camera over the homestead: the point it looks at can't wander past the fence line.
-  const BOUND = { x0: -18, x1: 20, z0: -24, z1: 12 };
+  // Keep the camera over the farm: the point it looks at can't wander past the fields' outer edge.
+  const BOUND = { x0: -34, x1: 34, z0: -40, z1: 20 }; // west edge reaches Mabel by the caravan
   const clampV = new THREE.Vector3();
   function clampTarget() {
     clampV.copy(controls.target);
@@ -204,6 +214,7 @@ export function createScene(canvas) {
   let forcedWeather = null;
   let lastWeather = weatherAt(Date.now());
   const ground = createGround(scene, T, LAYOUT);
+  LAYOUT.mabel.y = Math.min(...[[-1.5, -1.4], [1.5, -1.4], [-1.5, 1.4], [1.5, 1.4], [0, 0]].map(([dx, dz]) => heightAt(LAYOUT.mabel.x + dx, LAYOUT.mabel.z + dz))) - 0.02;
   const mabel = createMabel(scene, T, LAYOUT.mabel);
   const beds = createBeds(scene, T, LAYOUT.beds, LAYOUT.field);
   const before = new Set(scene.children);
@@ -227,7 +238,24 @@ export function createScene(canvas) {
   const pond = createPond(scene, T);
   // The big pond out the back, with a dinghy tied up on it.
   const backPond = createPond(scene, T, BACK_POND, { seed: 777, dinghy: true });
-  const tracks = createTracks(scene);
+  // The homestead's walled garden (Will, Dec 17), on the lawn round the cottage.
+  createGarden(scene, T, { house: LAYOUT.house });
+  // Festoon lights on every lane; their poles keep clear of the cottage, Mabel, the tank and the Galah.
+  const H0 = LAYOUT.house;
+  const hc = Math.cos(H0.ry);
+  const hs = Math.sin(H0.ry);
+  const D0 = LAYOUT.roadhouse;
+  const tracks = createTracks(scene, T, (x, z) => {
+    const dx = x - H0.x;
+    const dz = z - H0.z;
+    const lx = dx * hc - dz * hs;
+    const lz = dx * hs + dz * hc;
+    if (Math.abs(lx) < 6.1 && lz > -6.2 && lz < 8.3) return true;
+    if (Math.hypot(x - LAYOUT.mabel.x, z - LAYOUT.mabel.z) < 2.6) return true;
+    if (Math.hypot(x - LAYOUT.tank.x, z - LAYOUT.tank.z) < 1.6) return true;
+    if (D0 && Math.abs(x - D0.x) < D0.len / 2 + 4.5 && z < D0.z + D0.rad + 2.6 && z > D0.z - D0.rad - 1) return true;
+    return false;
+  });
   bakeContactShadows(scene);
   bakeStatic(scene);
   fixAllNormals(scene);
@@ -309,7 +337,8 @@ export function createScene(canvas) {
     const dir = new THREE.Vector3(portrait ? -0.05 : LENS.dx, Math.sin(el), Math.cos(el)).normalize();
     home.pos.copy(home.target).addScaledVector(dir, dist);
     home.portrait = portrait;
-    controls.maxDistance = dist * 1.6;
+    // Far enough out to take in the whole farm (the rim cameras sit 30 to 100 m off).
+    controls.maxDistance = Math.max(dist * 1.6, 110);
     homeMinDist = 3.5;
     if (!focused && camMode === 'fixed') {
       // The cameras are bolted in place: refit the current one to the new screen shape.
@@ -410,14 +439,17 @@ export function createScene(canvas) {
   }
   function focusOn(kind, i) {
     let at;
-    if (kind === 'reactor') at = new THREE.Vector3(LAYOUT.mabel.x, 1.2, LAYOUT.mabel.z);
+    if (kind === 'reactor') at = new THREE.Vector3(LAYOUT.mabel.x, LAYOUT.mabel.y + 1.2, LAYOUT.mabel.z);
+    else if (kind === 'field') { const b = fieldBox(i); at = new THREE.Vector3(b.cx, heightAt(b.x, b.z) + 0.3, b.cz); }
     else at = new THREE.Vector3(LAYOUT.beds[i].x, 0.45, LAYOUT.beds[i].z);
     if (!focused) back = { t: controls.target.clone(), p: camera.position.clone() };
     focused = { kind, i };
     controls.minDistance = 2.5;
     // Keep looking from roughly the same side, but come in closer and a little higher.
     const dir = camera.position.clone().sub(controls.target).setY(0).normalize();
-    const close = home.portrait ? (kind === 'reactor' ? 7 : 6.2) : (kind === 'reactor' ? 6 : 5);
+    // A paddock can be 30 m across, so stand back far enough to see all of it (a section, less).
+    let close = home.portrait ? (kind === 'reactor' ? 7 : 6.2) : (kind === 'reactor' ? 6 : 5);
+    if (kind === 'field') { const b = fieldBox(i); close = THREE.MathUtils.clamp(Math.max(b.w, b.d) * (home.portrait ? 1.05 : 0.8), 9, 34); }
     const toP = at.clone().addScaledVector(dir, close * 0.82).add(new THREE.Vector3(0, close * 0.55, 0));
     // On phones the sheet covers the bottom half of the screen, so the bed has to sit in the top
     // half. Aim at a spot on the ground just in front of it, found by trying the finished view (with
@@ -491,27 +523,26 @@ export function createScene(canvas) {
   // Each camera looks at a spot (t) from a spot (p). The first is the usual view of the paddock,
   // worked out to fit the screen. Phones stand upright, so their cameras step back a little (pull).
   const CAMS = [
-    // The whole farm from the south, high enough to see the planted ground spread round the house.
-    { name: 'THE FARM', home: true },
-    // Standing on the front verandah, looking out over the farm between the posts.
-    { name: 'FRONT PORCH', t: [5.5, 0.5, 1.5], p: [12.13, 1.88, -5.74], pull: 1 },
-    // Just past the corner of the picket fence, looking in over the front garden at the verandah,
-    // on clear lawn where no tile is, so no orchard tree can stand in the way (Will, Dec 12).
-    { name: 'VERANDAH', t: [10.08, 1.5, -6.54], p: [14.71, 2.3, -0.75], pull: 1 },
-    // From the end of the back porch, out over the pond, the fire pit and the pergola.
-    { name: 'BACK PORCH', t: [2.6, 0.7, -12.5], p: [10.4, 1.85, -17.0], pull: 1 },
-    // From the west side of the yard, so the rainwater tank stays out of the way.
-    { name: 'BACK YARD', t: [-0.6, 0.6, -15.5], p: [-5.2, 4.4, -6.0], pull: 1.15 },
-    { name: 'MABEL', t: [-8.6, 1.4, -2.2], p: [-5.4, 2.7, 2.4], pull: 1.3 },
-    // Eye height, out on open ground south-east of the roadhouse, clear of the cottage and the pergola
-    // (the old spot sat against the cottage's back wall, and on phones stepped back inside it).
-    { name: 'ROADHOUSE', t: [-1.6, 1.5, -26.0], p: [6.6, 2.2, -18.0], pull: 1.05 },
-    // On the roadhouse's front step, looking back up the yard to the farm and the house.
-    { name: 'ROADHOUSE FRONT', t: [8.0, 0.8, -9.0], p: [-3.43, 1.65, -22.13], pull: 1 },
-    // Side on, from the east, across the planted ground.
-    { name: 'FIELDS', t: [5.0, 0.3, -0.5], p: [21.0, 5.5, 3.0], pull: 1.2 },
-    // High over the back yard, looking south across the whole farm to the creek.
-    { name: 'OVER THE FARM', t: [5.0, 0.0, 1.0], p: [-7.0, 10.5, -11.0], pull: 1.15 },
+    // Will, Dec 17: the cameras should "usefully see large amounts of the farmable land". So they sit
+    // on tall poles round the rim, each looking in over one side of the fields, plus one high over the
+    // whole farm, one straight down for planning, and Mabel and the house up close. On a phone, pt and
+    // pp (if given) are its own aim and spot; otherwise it steps back by pull.
+    // The whole farm from the south, the fields spread right round the house and the yard.
+    { name: 'THE FARM', t: [2, 0, -6], p: [3, 44, 40], pt: [2, 0, -2], pp: [2.5, 66, 36] },
+    // From a pole past the front fields, looking north over them to the house.
+    { name: 'FRONT FIELDS', t: [2, 0, 8], p: [3, 15, 31], pull: 1.45 },
+    // From the west, past the caravan, looking east across the west fields.
+    { name: 'WEST FIELDS', t: [-17, 0, -10], p: [-41, 17, -4], pull: 1.3 },
+    // From out past the roadhouse, looking back south over the back fields to the farm.
+    { name: 'BACK FIELDS', t: [0, 0, -30], p: [6, 17, -54], pull: 1.3 },
+    // From the east, looking west across the east fields and the big pond.
+    { name: 'EAST FIELDS', t: [23, 0, -9], p: [46, 17, -14], pull: 1.3 },
+    // Nearly straight down over the whole farm, like the map in the office.
+    { name: 'FROM ABOVE', t: [2, 0, -10], p: [2, 72, 8], pull: 1.3 },
+    // Mabel out by the caravan, from the edge of the west paddocks.
+    { name: 'MABEL', t: [-32.6, 1.2, -2.2], p: [-26.4, 3.4, 2.4], pull: 1.25 },
+    // The front of the house, from out past the picket fence.
+    { name: 'HOMESTEAD', t: [11.2, 2.0, -8.0], p: [13.6, 3.2, 2.2], pull: 1.15 },
   ];
   let camMode = 'fixed';
   controls.enabled = false;
@@ -522,9 +553,9 @@ export function createScene(canvas) {
   function camPose(i) {
     const c = CAMS[i];
     if (c.home) return { t: home.target.clone(), p: home.pos.clone() };
-    const t = new THREE.Vector3(...c.t);
-    const p = new THREE.Vector3(...c.p);
-    if (home.portrait) p.sub(t).multiplyScalar(c.pull || 1.2).add(t);
+    const t = new THREE.Vector3(...(home.portrait && c.pt ? c.pt : c.t));
+    const p = new THREE.Vector3(...(home.portrait && c.pp ? c.pp : c.p));
+    if (home.portrait && !c.pp) p.sub(t).multiplyScalar(c.pull || 1.2).add(t);
     return { t, p };
   }
   function setCam(i, how = 'cut') {
@@ -565,7 +596,8 @@ export function createScene(canvas) {
   // ---------- screen positions, for the labels that float over each bed ----------
   const projV = new THREE.Vector3();
   function project(kind, i) {
-    if (kind === 'reactor') projV.set(LAYOUT.mabel.x, 3.1, LAYOUT.mabel.z);
+    if (kind === 'reactor') projV.set(LAYOUT.mabel.x, LAYOUT.mabel.y + 3.1, LAYOUT.mabel.z);
+    else if (kind === 'field') { const b = fieldBox(i); projV.set(b.x, heightAt(b.x, b.z) + 1.2, b.z); }
     else projV.set(LAYOUT.beds[i].x, 1.25, LAYOUT.beds[i].z);
     const d = camera.position.distanceTo(projV);
     projV.project(camera);
@@ -579,7 +611,23 @@ export function createScene(canvas) {
     ndc.set((x / vw) * 2 - 1, -(y / vh) * 2 + 1);
     ray.setFromCamera(ndc, camera);
     const hits = ray.intersectObjects(hitTargets, false);
-    return hits.length ? hits[0].object.userData : null;
+    if (hits.length) return hits[0].object.userData;
+    // Otherwise the tile under the finger, if any: where the ray meets the ground (stepped onto the
+    // rise and fall of the land a few times).
+    const o = ray.ray.origin;
+    const d = ray.ray.direction;
+    if (d.y > -1e-4) return null;
+    let gy = 0;
+    let gx = o.x;
+    let gz = o.z;
+    for (let k = 0; k < 4; k++) {
+      const s = (gy - o.y) / d.y;
+      gx = o.x + d.x * s;
+      gz = o.z + d.z * s;
+      gy = heightAt(gx, gz);
+    }
+    const at = tileAtPoint(gx, gz);
+    return at >= 0 ? { kind: 'field', index: fieldOf(at), tile: at } : null;
   }
 
   // ---------- per frame ----------
@@ -628,7 +676,7 @@ export function createScene(canvas) {
 
     const wake = info.wakeAt ? Math.max(0, 1 - (t - info.wakeAt) / 2.5) : 0;
     mabel.update(t, { dormant, fuelFrac, night, wake });
-    beds.update(t, { state, now: info.now, night, dormant, selected: info.selected, wind, showcase: !!info.showcase, camera });
+    beds.update(t, { state, now: info.now, night, dormant, selected: info.selected, fieldSel: info.fieldSel || null, wind, showcase: !!info.showcase, camera });
     ground.setFieldOwned(beds.fieldOwned(state, !!info.showcase));
     buildings.update(t, { night, wind });
     people.update(t, { night });
