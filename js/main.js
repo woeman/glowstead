@@ -1147,7 +1147,9 @@ function farmMapHTML(t) {
       return p.crop ? `<i style="--c:${CROPS[p.crop].glow}" class="${isRipe(p) ? 'r' : ''}"></i>` : '<i></i>';
     }).join('');
     const note = n.ripe.length ? `${n.ripe.length} ripe` : n.growing.length ? `${n.growing.length} growing` : 'empty';
-    return `<button class="mfield${officePick.has(F.f) ? ' sel' : ''}${n.ripe.length ? ' ripe' : ''}" data-mf="${F.f}" style="grid-area:${mapRow(F.r) + 1}/${mapCol(F.c) + 1}" aria-label="${esc(F.name)}, ${note}"><b>${F.f + 1}</b><span class="mdots">${dots}</span><em>${note}</em></button>`;
+    // The label under the dots has little room on a phone: "9/20" rather than "9 growing".
+    const short = n.ripe.length ? `${n.ripe.length} ripe` : n.growing.length ? `${n.growing.length}/${PER_FIELD}` : 'empty';
+    return `<button class="mfield${officePick.has(F.f) ? ' sel' : ''}${n.ripe.length ? ' ripe' : ''}" data-mf="${F.f}" style="grid-area:${mapRow(F.r) + 1}/${mapCol(F.c) + 1}" aria-label="${esc(F.name)}, ${note}"><b>${F.f + 1}</b><span class="mdots">${dots}</span><em>${short}</em></button>`;
   });
   const marks = LANDMARKS.map((L) => `<span class="mmark" style="grid-area:${mapRow(Math.round(L.r)) + 1}/${mapCol(Math.round(L.c)) + 1}">${L.name}</span>`);
   return `<div class="farmmap" style="grid-template-columns:repeat(${MAP_COLS},1fr);grid-template-rows:repeat(${MAP_ROWS},auto)" role="group" aria-label="Your fields">${marks.join('')}${cells.join('')}</div>`;
