@@ -626,89 +626,17 @@ svg { stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round
   .float { animation-duration: 0.01s; }
 }
 
-/* ---------- start-up screen: the plain at the farm's own hour, drawn in code (index.html) ---------- */
+/* ---------- start-up screen: Glowstead's paintings only (index.html) ---------- */
 .boot {
-  /* the light, set from the player's clock by the script in index.html: night, dawn, day or dusk */
-  --b-s1: #060912; --b-s2: #10172b; --b-s3: #262538; --b-s4: #40302a;
-  --b-far: #1d2236; --b-mid: #15171f;
-  --b-p1: #1b0e09; --b-p2: #070403; --b-haze: rgba(70, 60, 70, 0.35);
-  --b-fore: #050303; --b-farm: #0a0807; --b-stars: 1; --b-glow: 1; --b-text: #e6d8bc;
+  --b-text: #e6d8bc;
   position: fixed;
   inset: 0;
-  background: var(--b-p2);
+  background: #160c07;
   overflow: hidden;
   z-index: 40;
   transition: opacity 0.8s ease;
 }
-.boot[data-tod='dawn'] {
-  --b-s1: #101530; --b-s2: #2c2b45; --b-s3: #6e4a4c; --b-s4: #b97a52;
-  --b-far: #46465c; --b-mid: #2e2a36;
-  --b-p1: #351a0e; --b-p2: #0e0704; --b-haze: rgba(190, 130, 100, 0.28);
-  --b-fore: #0a0605; --b-farm: #120c0b; --b-stars: 0.35; --b-glow: 0.75;
-}
-.boot[data-tod='day'] {
-  --b-s1: #4f6a86; --b-s2: #7e93a4; --b-s3: #b3a790; --b-s4: #c7a47c;
-  --b-far: #858a9a; --b-mid: #6c6566;
-  --b-p1: #5f3320; --b-p2: #1c0c06; --b-haze: rgba(220, 190, 150, 0.35);
-  --b-fore: #160a05; --b-farm: #241510; --b-stars: 0; --b-glow: 0.45;
-  /* by day the title is painted dark against the pale sky */
-  --b-title: #2b1b13; --b-title-glow: 0 1px 0 rgba(255, 240, 210, 0.35), 0 0 24px rgba(255, 235, 200, 0.35); --b-head: #2b1b13; --b-sub-shadow: none;
-}
-.boot[data-tod='dusk'] {
-  --b-s1: #0c1029; --b-s2: #2b2240; --b-s3: #6e3a3c; --b-s4: #c56a3c;
-  --b-far: #3a3248; --b-mid: #261e2d;
-  --b-p1: #2b130a; --b-p2: #0b0503; --b-haze: rgba(200, 110, 70, 0.3);
-  --b-fore: #070403; --b-farm: #0c0706; --b-stars: 0.55; --b-glow: 0.9;
-}
 .boot.done { opacity: 0; pointer-events: none; }
-.boot-land { stroke: none; position: absolute; inset: 0; width: 100%; height: 100%; animation: bootPush 22s ease-out forwards; transform-origin: 50% 70%; }
-.boot-land .bs1 { stop-color: var(--b-s1); } .boot-land .bs2 { stop-color: var(--b-s2); }
-.boot-land .bs3 { stop-color: var(--b-s3); } .boot-land .bs4 { stop-color: var(--b-s4); }
-.boot-land .bp1 { stop-color: var(--b-p1); } .boot-land .bp2 { stop-color: var(--b-p2); }
-.boot-land .bh0 { stop-color: var(--b-haze); stop-opacity: 0; } .boot-land .bh1 { stop-color: var(--b-haze); }
-.boot-land .bl-far { fill: var(--b-far); }
-.boot-land .bl-mid { fill: var(--b-mid); }
-.boot-land .bl-near { fill: var(--b-p1); }
-.b-stars { fill: #f3ead8; opacity: var(--b-stars); }
-.b-stars .tw { animation: bootTwinkle 5s ease-in-out infinite; }
-.b-farm { fill: var(--b-farm); }
-.b-vent { fill: #ffb347; animation: bootVent 4s ease-in-out infinite; }
-.b-glow { opacity: var(--b-glow); animation: bootGlow 6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
-.b-fore { fill: var(--b-fore); }
-.b-wire { fill: none; stroke: var(--b-fore); stroke-width: 1.2; opacity: 0.8; }
-/* slow parallax: the near ground slides further than the far ranges */
-.b-far, .b-mid, .b-near, .b-fore { animation: bootSlide 22s ease-out forwards; }
-.b-far { --slide: -6px; } .b-mid { --slide: -14px; } .b-near { --slide: -26px; } .b-fore { --slide: -54px; }
-@keyframes bootSlide { from { transform: translateX(0); } to { transform: translateX(var(--slide)); } }
-@keyframes bootPush { from { transform: scale(1.02); } to { transform: scale(1.07); } }
-@keyframes bootTwinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
-@keyframes bootVent { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
-@keyframes bootGlow { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08, 1.15); } }
-/* spores rise off the farm, which sits 250 of the picture's 900 units above the bottom edge */
-.boot-spores {
-  position: absolute;
-  left: 50%;
-  bottom: max(calc(100vw * 250 / 1600), calc(100vh * 250 / 900));
-  width: 0;
-  height: 0;
-}
-.boot-spores i {
-  position: absolute;
-  bottom: 0;
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: #d4ff8a;
-  box-shadow: 0 0 6px 1px rgba(182, 255, 106, 0.7);
-  opacity: 0;
-  animation: bootSpore 9s linear infinite;
-}
-@keyframes bootSpore {
-  0% { opacity: 0; transform: translate(0, 0) scale(0.6); }
-  12% { opacity: calc(0.85 * var(--b-glow)); }
-  70% { opacity: calc(0.4 * var(--b-glow)); }
-  100% { opacity: 0; transform: translate(var(--sway), -46vh) scale(1); }
-}
 /* film grain and a dark edge, like the game's own picture */
 .boot-grain {
   position: absolute;
@@ -721,33 +649,6 @@ svg { stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round
   pointer-events: none;
 }
 @keyframes bootGrain { 0% { transform: translate(0, 0); } 20% { transform: translate(-13px, 7px); } 40% { transform: translate(9px, -11px); } 60% { transform: translate(-6px, -4px); } 80% { transform: translate(12px, 10px); } 100% { transform: translate(0, 0); } }
-.boot-head {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: calc(26vh + env(safe-area-inset-top));
-  text-align: center;
-  color: var(--b-head, var(--b-text));
-}
-.boot-title {
-  font-family: var(--stencil);
-  font-size: clamp(36px, 6.4vw, 92px);
-  letter-spacing: 0.2em;
-  padding-left: 0.2em;
-  color: var(--b-title, #f0dcae);
-  text-shadow: var(--b-title-glow, 0 0 22px rgba(255, 180, 90, 0.28), 0 2px 14px rgba(0, 0, 0, 0.75));
-  animation: bootIn 1.6s ease-out both;
-}
-.boot-sub {
-  margin-top: 6px;
-  font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 0.34em;
-  text-transform: uppercase;
-  opacity: 0.75;
-  text-shadow: var(--b-sub-shadow, 0 1px 6px rgba(0, 0, 0, 0.8));
-  animation: bootIn 1.6s 0.4s ease-out both;
-}
 @keyframes bootIn { from { opacity: 0; transform: translateY(8px); letter-spacing: 0.32em; } }
 .boot-screen {
   position: absolute;
@@ -763,28 +664,25 @@ svg { stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round
   animation: bootIn 1.4s 0.7s ease-out both;
 }
 .boot-meter { display: flex; align-items: center; gap: 10px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em; }
-.boot-meter-name { color: var(--glow); text-shadow: 0 0 8px rgba(182, 255, 106, 0.5); }
 .boot-bar { flex: 1; height: 3px; background: rgba(230, 216, 188, 0.16); overflow: hidden; }
 .boot-bar i { display: block; height: 100%; background: linear-gradient(90deg, #8ccf50, #d4ff8a); box-shadow: 0 0 8px rgba(182, 255, 106, 0.8); transform: scaleX(0.04); transform-origin: left; transition: transform 1.2s cubic-bezier(0.2, 0.7, 0.2, 1); }
 .boot-line { min-width: 9.5em; text-align: left; opacity: 0.8; white-space: nowrap; }
 .boot-msg { margin-top: 14px; font-family: var(--plate); font-size: 14px; line-height: 1.45; opacity: 0.82; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9); }
 .boot-dots::after { content: ''; animation: dots 1.2s steps(4) infinite; }
 @media (prefers-reduced-motion: reduce) {
-  .boot-land, .b-far, .b-mid, .b-near, .b-fore, .b-stars .tw, .b-vent, .b-glow, .boot-grain, .boot-title, .boot-sub, .boot-screen { animation: none; }
-  .boot-spores { display: none; }
+  .boot-grain, .boot-screen { animation: none; }
 }
 /* The paintings (Will, Dec 17: "much more elegant art... rotate like what happens in Fallout"): one
    full-bleed Glowstead painting per visit, drifting slowly, in the game's faded-print grade, with a
-   caption box like a comic panel's. Dark at the top and bottom so the title and the meter read. */
+   caption box like a comic panel's. Dark at the bottom so the caption and the meter read. */
 .boot-art { position: absolute; inset: 0; overflow: hidden; background: #160c07; opacity: 0; transition: opacity 0.9s ease; }
 .boot.has-art .boot-art { opacity: 1; }
-.boot.has-art .boot-land, .boot.has-art .boot-spores { visibility: hidden; animation: none; }
 .boot-art::after {
   content: '';
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(180deg, rgba(12, 7, 4, 0.72) 0%, rgba(12, 7, 4, 0.18) 26%, rgba(12, 7, 4, 0) 48%, rgba(12, 7, 4, 0.25) 64%, rgba(10, 6, 3, 0.88) 100%),
+    linear-gradient(180deg, rgba(12, 7, 4, 0.3) 0%, rgba(12, 7, 4, 0.06) 22%, rgba(12, 7, 4, 0) 48%, rgba(12, 7, 4, 0.25) 64%, rgba(10, 6, 3, 0.88) 100%),
     linear-gradient(180deg, rgba(196, 120, 70, 0.12), rgba(60, 110, 100, 0.08));
 }
 .boot-panel {
@@ -801,8 +699,6 @@ svg { stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round
 }
 .boot-panel.on { opacity: 1; }
 @keyframes bootDrift { from { transform: scale(1.04) translate(0, 0); } to { transform: scale(1.14) translate(-1.6%, -1.2%); } }
-.boot.has-art { --b-title: #f3e2b8; --b-head: #f3e2b8; --b-title-glow: 0 0 24px rgba(255, 180, 90, 0.35), 0 2px 16px rgba(0, 0, 0, 0.85); --b-sub-shadow: 0 1px 6px rgba(0, 0, 0, 0.9); }
-.boot.has-art .boot-head { top: calc(7vh + env(safe-area-inset-top)); }
 .boot-cap {
   display: inline-block;
   max-width: 30em;

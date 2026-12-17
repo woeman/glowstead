@@ -1606,7 +1606,7 @@ function welcomeBack(awayH, result) {
 // First visit: a short welcome over the farm. The full explanation lives in the Field guide.
 function firstVisit() {
   plantHintDue = true;
-  showModal(`<div class="welcome-title">Glowstead</div>
+  showModal(`<h2 class="welcome-title">Welcome to the farm</h2>
     <p class="welcome-line">A small farm, a fusion reactor and a lot of sky. Three taps plant your first crop.</p>
     <button class="btn big" id="fvGo">Plant my first crop</button>
     <button class="link-btn" id="fvGuide">Field guide</button>

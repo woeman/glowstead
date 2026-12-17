@@ -14,65 +14,38 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Glowstead">
   <link rel="preload" href="vendor/fonts/saira-stencil.woff2" as="font" type="font/woff2" crossorigin>
+  <script>
+    // Pick this visit's start-up painting now, in the head, and fetch it before anything else, so it
+    // is the first thing on screen (never the same one twice running; 10 paintings, see the body).
+    (function () {
+      var N = ['start-1', 'start-2', 'start-3', 'start-6', 'dream-1', 'dream-2', 'dream-3', 'dream-5', 'panorama', 'back-porch'];
+      var last = -1;
+      try { last = +(localStorage.getItem('glowstead-boot-panel') || -1); } catch (e) {}
+      var pick = Math.floor(Math.random() * (N.length - 1));
+      if (pick >= last && last >= 0) pick++;
+      try { localStorage.setItem('glowstead-boot-panel', pick); } catch (e) {}
+      window.glowBootPick = pick;
+      var l = document.createElement('link');
+      l.rel = 'preload'; l.as = 'image'; l.href = 'art/boot/' + N[pick] + '.webp';
+      l.setAttribute('fetchpriority', 'high');
+      document.head.appendChild(l);
+    })();
+  </script>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="ui-polish.css">
   <link rel="stylesheet" href="tutorial.css">
 </head>
 <body>
   <div id="boot" class="boot">
-    <!-- The start-up screen: the plain at the farm's own hour, drawn in code. Ranges far off, red dirt,
-         and one faint green glow where Mabel and the farm are. The ridges, stars and spores are filled
-         in by the little script below so the page needs no picture to show it. -->
-    <svg class="boot-land" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-      <defs>
-        <linearGradient id="bootSky" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" class="bs1"/><stop offset="0.45" class="bs2"/><stop offset="0.6" class="bs3"/><stop offset="0.68" class="bs4"/>
-        </linearGradient>
-        <linearGradient id="bootPlain" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" class="bp1"/><stop offset="1" class="bp2"/>
-        </linearGradient>
-        <linearGradient id="bootHaze" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" class="bh0"/><stop offset="0.55" class="bh1"/><stop offset="1" class="bh0"/>
-        </linearGradient>
-        <radialGradient id="bootGlow" cx="0.5" cy="0.5" r="0.5">
-          <stop offset="0" stop-color="#c8ff7a" stop-opacity="0.55"/><stop offset="0.35" stop-color="#9fe060" stop-opacity="0.2"/><stop offset="1" stop-color="#7fc040" stop-opacity="0"/>
-        </radialGradient>
-      </defs>
-      <rect width="1600" height="900" fill="url(#bootSky)"/>
-      <g id="bootStars" class="b-stars"></g>
-      <g class="b-far"><path id="bootFar" class="bl-far"/></g>
-      <rect class="b-haze" x="0" y="500" width="1600" height="120" fill="url(#bootHaze)"/>
-      <g class="b-mid"><path id="bootMid" class="bl-mid"/></g>
-      <g class="b-near"><path id="bootNear" class="bl-near"/>
-        <rect x="0" y="640" width="1600" height="260" fill="url(#bootPlain)"/>
-        <rect class="b-haze" x="0" y="596" width="1600" height="60" fill="url(#bootHaze)"/>
-        <ellipse class="b-glow" cx="800" cy="640" rx="190" ry="34" fill="url(#bootGlow)"/>
-        <!-- the farm, far off: the cottage roof and chimney, a gum, and Mabel's domed drum with her amber vent -->
-        <g class="b-farm" transform="translate(800 641)">
-          <path d="M-34 0 v-7 l9 -6 h14 l9 6 v7 z M-28 -13 v-5 h3 v4 z"/>
-          <path d="M6 0 v-11 q4 -5 8 0 v11 z"/>
-          <rect class="b-vent" x="8.6" y="-7" width="2.8" height="1.6"/>
-          <path d="M22 0 l1 -10 l-4 -4 l5 2 l2 -6 l1 6 l4 -3 l-3 5 l1 10 z"/>
-          <ellipse cx="25" cy="-17" rx="8" ry="5"/><ellipse cx="19" cy="-13" rx="5" ry="3.5"/><ellipse cx="31" cy="-13" rx="5" ry="3"/>
-          <path d="M-60 0 h130 v1 h-130 z" opacity="0.7"/>
-        </g>
-      </g>
-      <g class="b-fore" id="bootFore"></g>
-    </svg>
-    <div class="boot-spores" id="bootSpores" aria-hidden="true"></div>
-    <!-- Glowstead's own paintings, a different one each visit (and the next one along while a slow
-         phone is still loading), each with a caption like a panel from a comic. The drawn plain
-         above stays underneath in case a painting can't load. -->
+    <!-- The start-up screen (Will, Dec 17: "kill" the old drawn plain and the stencilled title):
+         only Glowstead's own paintings, a different one each visit (and the next one along while a
+         slow phone is still loading), each with a caption like a panel from a comic. Until the first
+         painting arrives the screen is plain dark, so nothing else ever flashes up first. -->
     <div class="boot-art" id="bootArt" aria-hidden="true"></div>
     <div class="boot-grain" aria-hidden="true"></div>
-    <div class="boot-head">
-      <div class="boot-title">GLOWSTEAD</div>
-      <div class="boot-sub" id="bootSub">A small farm with a big reactor</div>
-    </div>
     <div class="boot-screen">
       <p class="boot-cap" id="bootCap" hidden></p>
       <div class="boot-meter" role="progressbar" aria-label="Loading the farm" aria-valuemin="0" aria-valuemax="100" aria-valuenow="10">
-        <span class="boot-meter-name">MABEL</span>
         <span class="boot-bar"><i id="bootBar"></i></span>
         <span class="boot-line" id="bootLine">Reading the farm<span class="boot-dots"></span></span>
       </div>
@@ -82,74 +55,7 @@
   <script>
     // Fill in the start-up screen straight away, before the farm's code has loaded.
     (function () {
-      var NS = 'http://www.w3.org/2000/svg';
       var boot = document.getElementById('boot');
-      // The light follows the player's own clock, as the farm's does.
-      var h = new Date().getHours() + new Date().getMinutes() / 60;
-      boot.dataset.tod = h < 5 || h >= 20 ? 'night' : h < 7.5 ? 'dawn' : h < 17.5 ? 'day' : 'dusk';
-      // For testing: ?boot keeps this screen up until it is tapped, and ?boot=dusk (or night, dawn, day) picks the light.
-      var want = new URLSearchParams(location.search).get('boot');
-      if (want === 'night' || want === 'dawn' || want === 'day' || want === 'dusk') boot.dataset.tod = want;
-      // A small seeded random, so the ranges are the same every visit.
-      var seed = 7;
-      function rnd() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
-      function noise(n) { var v = []; for (var i = 0; i < n; i++) v.push(rnd() * 2 - 1); return v; }
-      function at(v, x, k) { var i = Math.floor(x / k), t = x / k - i; t = (1 - Math.cos(t * Math.PI)) / 2; return v[i % v.length] * (1 - t) + v[(i + 1) % v.length] * t; }
-      // A ridge line: long gentle swells, smaller knobs, a little grit, and flat-topped mesas.
-      function ridge(id, base, amp, mesas) {
-        var a = noise(40), b = noise(80), c = noise(200), d = 'M0 900 ';
-        for (var x = 0; x <= 1600; x += 4) {
-          var y = base - amp * (0.62 * at(a, x, 170) + 0.28 * at(b, x, 55) + 0.1 * at(c, x, 11)) - amp * 0.25;
-          for (var m = 0; m < mesas.length; m++) {
-            var M = mesas[m], e = Math.min(x - M[0], M[1] - x);
-            if (e > 0) { var s = Math.min(1, e / M[3]); s = s * s * (3 - 2 * s); y = Math.min(y, y * (1 - s) + (M[2] + 1.5 * at(c, x, 9)) * s); }
-          }
-          d += 'L' + x + ' ' + y.toFixed(1) + ' ';
-        }
-        document.getElementById(id).setAttribute('d', d + 'L1600 900Z');
-      }
-      ridge('bootFar', 588, 70, [[1160, 1330, 528, 26]]);
-      ridge('bootMid', 612, 34, [[880, 1010, 566, 16], [250, 430, 574, 22]]);
-      ridge('bootNear', 640, 14, []);
-      // Stars, thickest high up; a few of them twinkle.
-      var g = document.getElementById('bootStars');
-      for (var i = 0; i < 170; i++) {
-        var st = document.createElementNS(NS, 'circle'), y = Math.pow(rnd(), 1.6) * 560;
-        st.setAttribute('cx', (rnd() * 1600).toFixed(0)); st.setAttribute('cy', y.toFixed(0));
-        st.setAttribute('r', (0.6 + rnd() * rnd() * 1.6).toFixed(2));
-        st.setAttribute('opacity', (0.35 + 0.65 * rnd() * (1 - y / 700)).toFixed(2));
-        if (rnd() < 0.18) { st.setAttribute('class', 'tw'); st.style.animationDelay = (-rnd() * 6).toFixed(2) + 's'; }
-        g.appendChild(st);
-      }
-      // Foreground: a run of old fence posts with a sagging wire, and a few clumps of spinifex.
-      var f = document.getElementById('bootFore'), fd = '';
-      for (var p = 0; p < 7; p++) {
-        var t = p / 6, px = 560 - 330 * Math.pow(1 - t, 1.8), py = 650 + 260 * Math.pow(1 - t, 2), ph = 5 + 70 * Math.pow(1 - t, 2), pw = 1 + 7 * Math.pow(1 - t, 2);
-        fd += 'M' + (px - pw / 2).toFixed(1) + ' ' + py.toFixed(1) + 'h' + pw.toFixed(1) + 'l-' + (pw * 0.2).toFixed(1) + ' -' + ph.toFixed(1) + 'h-' + (pw * 0.6).toFixed(1) + 'z ';
-      }
-      var post = document.createElementNS(NS, 'path'); post.setAttribute('d', fd); f.appendChild(post);
-      var wire = document.createElementNS(NS, 'path'); wire.setAttribute('class', 'b-wire');
-      wire.setAttribute('d', 'M230 852 Q330 790 390 760 T470 704 T520 677 T545 662 T560 650'); f.appendChild(wire);
-      var clumps = [[1180, 880, 70], [1330, 840, 42], [690, 900, 54], [990, 760, 20], [380, 790, 26], [1470, 800, 24]];
-      for (var q = 0; q < clumps.length; q++) {
-        var C = clumps[q], cd = 'M' + (C[0] - C[2]) + ' ' + C[1] + ' ';
-        for (var k = 0; k <= 14; k++) {
-          var ang = Math.PI * (k / 14), len = C[2] * (0.55 + 0.45 * rnd());
-          cd += 'L' + (C[0] - Math.cos(ang) * len * 1.05).toFixed(1) + ' ' + (C[1] - Math.sin(ang) * len * 0.75).toFixed(1) + ' L' + (C[0] - Math.cos(ang + 0.11) * C[2] * 0.3).toFixed(1) + ' ' + (C[1] - Math.sin(ang + 0.11) * C[2] * 0.2).toFixed(1) + ' ';
-        }
-        var cl = document.createElementNS(NS, 'path'); cl.setAttribute('d', cd + 'L' + (C[0] + C[2]) + ' ' + C[1] + 'Z'); f.appendChild(cl);
-      }
-      // Spores drifting up off the farm.
-      var sp = document.getElementById('bootSpores');
-      var many = window.matchMedia && matchMedia('(max-width: 700px)').matches ? 14 : 24;
-      for (var j = 0; j < many; j++) {
-        var s = document.createElement('i');
-        s.style.left = ((rnd() * 2 - 1) * 70).toFixed(0) + 'px';
-        s.style.animationDelay = (-rnd() * 9).toFixed(2) + 's';
-        s.style.animationDuration = (7 + rnd() * 5).toFixed(2) + 's';
-        s.style.setProperty('--sway', ((rnd() * 2 - 1) * 30).toFixed(0) + 'px');
-        sp.appendChild(s);
-      }
       // The paintings: one picked at random each visit (never the same one twice running), then the
       // next along every few seconds while the farm is still loading. [file, caption, focus]
       var PANELS = [
@@ -166,16 +72,13 @@
       ];
       var art = document.getElementById('bootArt'), cap = document.getElementById('bootCap');
       var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-      var last = -1;
-      try { last = +(localStorage.getItem('glowstead-boot-panel') || -1); } catch (e) {}
-      var pick = Math.floor(Math.random() * (PANELS.length - 1));
-      if (pick >= last && last >= 0) pick++;
-      try { localStorage.setItem('glowstead-boot-panel', pick); } catch (e) {}
+      var pick = window.glowBootPick || 0;
       var shown = 0;
       function showPanel(k) {
         var P = PANELS[k], img = new Image();
         img.alt = '';
         img.decoding = 'async';
+        if (k === pick) img.fetchPriority = 'high';
         img.className = 'boot-panel';
         img.style.objectPosition = P[2];
         img.onload = function () {
