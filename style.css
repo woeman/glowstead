@@ -1350,11 +1350,11 @@ p.po-kick.po-top { padding-top: 12px; }
 .fieldmap { display: block; overflow: hidden; max-height: none; }
 svg.farmmap { display: block; width: 100%; height: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
 .farmmap .lanes polyline { fill: none; stroke: #b07a50; stroke-linecap: square; stroke-linejoin: miter; }
-.farmmap .tiles rect { fill: #6e7f38; stroke: rgba(30, 40, 12, 0.35); stroke-width: 0.08; cursor: pointer; }
+.farmmap .tiles rect { fill: #a39a58; stroke: rgba(50, 34, 12, 0.45); stroke-width: 0.08; cursor: pointer; }
 .farmmap .tiles rect.g { fill: var(--c); fill-opacity: 0.72; }
 .farmmap .tiles rect.r { fill-opacity: 1; stroke: #f8ffd8; stroke-width: 0.14; }
 .farmmap .tiles rect.sel { stroke: var(--amber); stroke-width: 0.22; }
-.farmmap .tiles rect.sel:not(.g) { fill: #9a8a3e; }
+.farmmap .tiles rect.sel:not(.g) { fill: #e0b060; }
 .farmmap .labels text { pointer-events: none; text-anchor: middle; dominant-baseline: middle; font: 700 1.7px/1 var(--mono); letter-spacing: 0.04em; text-transform: uppercase;
   fill: #fff4d8; stroke: rgba(20, 14, 6, 0.85); stroke-width: 0.4px; paint-order: stroke; }
 .farmmap .labels text.sel { fill: var(--amber); }
