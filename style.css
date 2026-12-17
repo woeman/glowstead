@@ -649,8 +649,10 @@ svg { stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round
 .boot[data-tod='day'] {
   --b-s1: #4f6a86; --b-s2: #7e93a4; --b-s3: #b3a790; --b-s4: #c7a47c;
   --b-far: #858a9a; --b-mid: #6c6566;
-  --b-p1: #6e361b; --b-p2: #26100a; --b-haze: rgba(220, 190, 150, 0.35);
-  --b-fore: #1c0d07; --b-farm: #2a1810; --b-stars: 0; --b-glow: 0.45;
+  --b-p1: #5f3320; --b-p2: #1c0c06; --b-haze: rgba(220, 190, 150, 0.35);
+  --b-fore: #160a05; --b-farm: #241510; --b-stars: 0; --b-glow: 0.45;
+  /* by day the title is painted dark against the pale sky */
+  --b-title: #2b1b13; --b-title-glow: 0 1px 0 rgba(255, 240, 210, 0.35), 0 0 24px rgba(255, 235, 200, 0.35); --b-head: #2b1b13; --b-sub-shadow: none;
 }
 .boot[data-tod='dusk'] {
   --b-s1: #0c1029; --b-s2: #2b2240; --b-s3: #6e3a3c; --b-s4: #c56a3c;
@@ -725,15 +727,15 @@ svg { stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round
   right: 0;
   top: calc(26vh + env(safe-area-inset-top));
   text-align: center;
-  color: var(--b-text);
+  color: var(--b-head, var(--b-text));
 }
 .boot-title {
   font-family: var(--stencil);
   font-size: clamp(36px, 6.4vw, 92px);
   letter-spacing: 0.2em;
   padding-left: 0.2em;
-  color: #f0dcae;
-  text-shadow: 0 0 22px rgba(255, 180, 90, 0.28), 0 2px 14px rgba(0, 0, 0, 0.75);
+  color: var(--b-title, #f0dcae);
+  text-shadow: var(--b-title-glow, 0 0 22px rgba(255, 180, 90, 0.28), 0 2px 14px rgba(0, 0, 0, 0.75));
   animation: bootIn 1.6s ease-out both;
 }
 .boot-sub {
@@ -742,8 +744,8 @@ svg { stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round
   font-size: 11px;
   letter-spacing: 0.34em;
   text-transform: uppercase;
-  opacity: 0.7;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8);
+  opacity: 0.75;
+  text-shadow: var(--b-sub-shadow, 0 1px 6px rgba(0, 0, 0, 0.8));
   animation: bootIn 1.6s 0.4s ease-out both;
 }
 @keyframes bootIn { from { opacity: 0; transform: translateY(8px); letter-spacing: 0.32em; } }
