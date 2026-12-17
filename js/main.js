@@ -326,7 +326,7 @@ let sheetFor = null;
 function closeSheet() {
   const was = sheetFor;
   $('sheet').hidden = true;
-  if (coach === 'pick' && !state.fields.some((p) => p.crop)) coachShow('plant');
+  if (coach === 'pick' && state.fields.filter((p) => p.crop).length <= coachFrom) coachShow('plant');
   sheetFor = null;
   selected = -1;
   if (was) scene.unfocus();
@@ -1670,6 +1670,7 @@ function cropCards(fromWelcome) {
 // own sheet), and Skip ends it. Shown once per phone; the Menu has "Show me how to plant" to see it again.
 const PLANT_HINT_KEY = 'glowstead-hint-plant';
 let coach = null; // the step showing: 'plant', 'pick', 'water' or 'done'
+let coachFrom = 0; // tiles already planted when the guide began, so it waits for a new planting
 function plantHint() {
   if (store.getItem(PLANT_HINT_KEY) || !state.fields.some((p) => !p.crop)) {
     if (no3D) flatNote();
@@ -1679,6 +1680,7 @@ function plantHint() {
 }
 function startCoach() {
   if (!state.fields.some((p) => !p.crop)) { toast('Every tile is planted already. Tap Harvest all when the crops are ripe.'); return; }
+  coachFrom = state.fields.filter((p) => p.crop).length;
   coachShow('plant');
 }
 function quickestTwo() {
@@ -1736,7 +1738,7 @@ function coachCheck() {
   if (!coach || coach === 'done') return;
   const t = now(state);
   const planted = state.fields.filter((p) => p.crop);
-  if ((coach === 'plant' || coach === 'pick') && planted.length) coachShow('water');
+  if ((coach === 'plant' || coach === 'pick') && planted.length > coachFrom) coachShow('water');
   else if (coach === 'water' && planted.length && planted.every((p) => p.wetUntil > t)) coachShow('done');
 }
 
