@@ -1843,7 +1843,7 @@ function start() {
   updateHUD();
   if (isNew) firstVisit();
   if (no3D) {
-    hideBoot();
+    if (!new URLSearchParams(location.search).has('boot')) hideBoot();
     if ($('modal').hidden) flatNote();
     else if (!plantHintDue) flatNoteDue = true;
   }

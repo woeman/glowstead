@@ -659,7 +659,7 @@ svg { stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round
   --b-fore: #070403; --b-farm: #0c0706; --b-stars: 0.55; --b-glow: 0.9;
 }
 .boot.done { opacity: 0; pointer-events: none; }
-.boot-land { position: absolute; inset: 0; width: 100%; height: 100%; animation: bootPush 22s ease-out forwards; transform-origin: 50% 70%; }
+.boot-land { stroke: none; position: absolute; inset: 0; width: 100%; height: 100%; animation: bootPush 22s ease-out forwards; transform-origin: 50% 70%; }
 .boot-land .bs1 { stop-color: var(--b-s1); } .boot-land .bs2 { stop-color: var(--b-s2); }
 .boot-land .bs3 { stop-color: var(--b-s3); } .boot-land .bs4 { stop-color: var(--b-s4); }
 .boot-land .bp1 { stop-color: var(--b-p1); } .boot-land .bp2 { stop-color: var(--b-p2); }
