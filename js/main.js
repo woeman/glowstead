@@ -274,6 +274,7 @@ setInterval(() => { if (!document.hidden) save(); }, 30000);
 // ---------- HUD ----------
 function updateHUD() {
   updateTagText();
+  coachCheck();
   const t = now(state);
   const fuelFrac = state.fuel / FUEL_MAX_H;
   $('fuelFill').style.width = `${Math.max(0, fuelFrac * 100)}%`;
@@ -325,6 +326,7 @@ let sheetFor = null;
 function closeSheet() {
   const was = sheetFor;
   $('sheet').hidden = true;
+  if (coach === 'pick' && !state.fields.some((p) => p.crop)) coachShow('plant');
   sheetFor = null;
   selected = -1;
   if (was) scene.unfocus();
@@ -897,6 +899,7 @@ $('actPlant').onclick = () => {
   });
   showSheet(`<h2>Plant everything empty</h2><p class="muted">${emptyTiles} paddock tile${emptyTiles > 1 ? 's' : ''} empty. Pick a crop: each paddock fills in turn while the seed lasts. To plant one paddock, tap it on the farm.</p>${sb.html}`);
   sb.wire();
+  if (coach === 'plant') coachShow('pick');
 };
 
 // Words floating up over fields (by number), for batch actions.
@@ -1604,8 +1607,8 @@ function welcomeBack(awayH, result) {
 function firstVisit() {
   plantHintDue = true;
   showModal(`<div class="welcome-title">Glowstead</div>
-    <p class="welcome-line">Mabel runs the farm. Study, plant, and grow crops that glow.</p>
-    <button class="btn big" id="fvGo">Enter the farm</button>
+    <p class="welcome-line">A small farm, a fusion reactor and a lot of sky. Three taps plant your first crop.</p>
+    <button class="btn big" id="fvGo">Plant my first crop</button>
     <button class="link-btn" id="fvGuide">Field guide</button>
     <p class="quip">Please do not lick the produce.</p>`, 'welcome');
   $('fvGo').onclick = closeModal;
@@ -1620,7 +1623,7 @@ function fieldGuide(fromWelcome) {
     <p>That patch of green round the farm is their work too. They bioengineered the soil, and within reach of the homestead the dust has turned back into ground that grows things again. Every bit of it can be planted.</p>
     <ul>
       <li>Mabel runs on her own, day and night. Study is for you: each right answer earns ${XP_RIGHT} XP and a $${GRANT_RIGHT} study grant.</li>
-      <li>Tap a paddock to plant, water and harvest it, or use Plant all, Water all and Harvest all on the bottom bar. The Farm office has the paddocks, the market and the rest.</li>
+      <li><b>To plant:</b> tap Plant all on the bottom bar and pick a crop. Tap Water all to speed it up, and Harvest all when it’s ripe. To work one paddock, tap it on the farm. The Farm office has the market and the rest.</li>
       <li>Grow a mix. One crop everywhere floods the market and tires the soil.</li>
       <li>Nothing dies, and the farm keeps growing while you're away.</li>
       <li>To start over, tap the menu button (three lines, top of the screen) and choose Reset farm. It's also at the foot of the Farm office. Both ask first.</li>
@@ -1660,15 +1663,81 @@ function cropCards(fromWelcome) {
   $('ccGuide').onclick = () => fieldGuide(fromWelcome);
 }
 
-// After the first welcome: one nudge towards the first thing to do. Shown once per phone.
+// ---------- your first crop: a three-step guide (Will, Dec 17: "really, really clear how to plant") ----------
+// After the first welcome, a small panel above the bottom bar walks a new player through it: tap
+// Plant all, pick a crop, tap Water all, then come back when it's ripe. The button to press glows.
+// It moves on by itself as the player does each thing, any way they do it (bottom bar or a paddock's
+// own sheet), and Skip ends it. Shown once per phone; the Menu has "Show me how to plant" to see it again.
 const PLANT_HINT_KEY = 'glowstead-hint-plant';
+let coach = null; // the step showing: 'plant', 'pick', 'water' or 'done'
 function plantHint() {
   if (store.getItem(PLANT_HINT_KEY) || !state.fields.some((p) => !p.crop)) {
     if (no3D) flatNote();
     return;
   }
+  startCoach();
+}
+function startCoach() {
+  if (!state.fields.some((p) => !p.crop)) { toast('Every tile is planted already. Tap Harvest all when the crops are ripe.'); return; }
+  coachShow('plant');
+}
+function quickestTwo() {
+  return CROP_ORDER.filter((id) => (state.seeds[id] || 0) > 0)
+    .sort((a, b) => CROPS[a].growH - CROPS[b].growH).slice(0, 2)
+    .map((id) => `${CROPS[id].name} is ripe in ${formatDuration(CROPS[id].growH)}`);
+}
+function coachShow(step) {
+  coach = step;
+  let el = $('coach');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'coach';
+    el.className = 'coach';
+    el.setAttribute('role', 'status');
+    el.innerHTML = '<span class="coach-step"></span><p class="coach-text"></p><div class="coach-row"><button class="btn small" id="coachOk" hidden>Got it</button><button class="btn ghost small" id="coachSkip">Skip</button></div>';
+    document.body.appendChild(el);
+    $('coachSkip').onclick = () => coachEnd();
+    $('coachOk').onclick = () => coachEnd();
+  }
+  document.querySelectorAll('.coach-glow').forEach((b) => b.classList.remove('coach-glow'));
+  const quick = quickestTwo();
+  const S = {
+    plant: ['Step 1 of 3', 'Tap Plant all to sow your first crop.', 'actPlant'],
+    pick: ['Step 2 of 3', `Pick a crop.${quick.length ? ` ${quick.join(', ')}.` : ''}`, null],
+    water: ['Step 3 of 3', 'Tap Water all. Watered crops grow half again as fast for a day.', 'actWater'],
+    done: ['That’s the lot', 'Your crop grows while you’re away, even with the app shut. Come back and tap Harvest all when it’s ripe.', 'actHarvest'],
+  }[step];
+  el.querySelector('.coach-step').textContent = S[0];
+  el.querySelector('.coach-text').textContent = S[1];
+  $('coachOk').hidden = step !== 'done';
+  $('coachSkip').hidden = step === 'done';
+  // With the sheet open, the panel sits up top so it doesn't cover the crops.
+  el.classList.toggle('high', step === 'pick');
+  const target = S[2] && $(S[2]);
+  el.classList.toggle('pointing', !!target);
+  el.hidden = false;
+  if (target) {
+    target.classList.add('coach-glow');
+    // Point at the button: its middle, measured from the panel's own left edge, kept inside the panel.
+    const r = target.getBoundingClientRect();
+    const box = el.getBoundingClientRect();
+    el.style.setProperty('--ax', `${Math.round(Math.min(box.width - 16, Math.max(16, r.left + r.width / 2 - box.left)))}px`);
+  }
+}
+function coachEnd() {
+  coach = null;
   try { store.setItem(PLANT_HINT_KEY, '1'); } catch (e) { /* fine */ }
-  toast(no3D ? 'This browser can’t show the farm in 3D, but it all still works. Tap Plant on the bottom bar to sow your first seeds.' : 'Tap a paddock’s Plant tag, or Plant all, to sow your first seeds.', no3D ? 9000 : 7000);
+  document.querySelectorAll('.coach-glow').forEach((b) => b.classList.remove('coach-glow'));
+  if ($('coach')) $('coach').hidden = true;
+  if (no3D) flatNote();
+}
+// Moves the guide on when the player has done the step, however they did it. Called from updateHUD.
+function coachCheck() {
+  if (!coach || coach === 'done') return;
+  const t = now(state);
+  const planted = state.fields.filter((p) => p.crop);
+  if ((coach === 'plant' || coach === 'pick') && planted.length) coachShow('water');
+  else if (coach === 'water' && planted.length && planted.every((p) => p.wetUntil > t)) coachShow('done');
 }
 
 // ---------- lessons ----------
@@ -1713,6 +1782,7 @@ $('menuBtn').onclick = () => {
     <p>Check code for ${esc(pf.date)}: <span class="code">${pf.code}</span></p>
     <p class="muted">If your class runs a competition, show your XP and this code. It stays on this phone; nothing is sent anywhere.</p>
     <div class="list">
+      <button class="btn ghost" id="mHowPlant">Show me how to plant</button>
       <button class="btn ghost" id="mGuide">Field guide</button>
       <button class="btn ghost" id="mLesson">Lesson: paying for a harvester (credit)</button>
       <button class="btn ghost" id="mPaper">Read the paper</button>
@@ -1729,6 +1799,7 @@ $('menuBtn').onclick = () => {
     <p class="muted">Your farm is saved on this device automatically. There are no accounts and nothing is tracked.</p>`);
   $('mClose').onclick = closeModal;
   $('mGuide').onclick = () => fieldGuide(false);
+  $('mHowPlant').onclick = () => { closeModal(); startCoach(); };
   $('mLesson').onclick = () => { closeModal(); creditLesson(); };
   $('mShowcase').onclick = () => { closeModal(); setShowcase(!showcase); };
   $('mVerandah').onclick = () => { closeModal(); startVerandah(); };

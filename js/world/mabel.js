@@ -18,7 +18,8 @@ function onWall(a, y, out = 0) {
 
 export function createMabel(scene, T, at) {
   const g = new THREE.Group();
-  g.position.set(at.x, 0, at.z);
+  const Y = at.y || 0; // she stands on the ground where she is (scene3d gives the height)
+  g.position.set(at.x, Y, at.z);
   scene.add(g);
   const add = (mesh, parent = g, cast = true) => {
     mesh.castShadow = cast;
@@ -307,7 +308,7 @@ export function createMabel(scene, T, at) {
     leg.position.set(chimX + Math.cos(a) * 0.07, roofY + 0.79, chimZ + Math.sin(a) * 0.07);
     g.add(leg);
   }
-  const chimneyTop = new THREE.Vector3(at.x + chimX, roofY + 0.95, at.z + chimZ);
+  const chimneyTop = new THREE.Vector3(at.x + chimX, Y + roofY + 0.95, at.z + chimZ);
 
   // A hatch on the dome, with a handle.
   // A big bolted manway on the dome: a short neck, a flange ring of bolts and a domed lid.
@@ -343,7 +344,7 @@ export function createMabel(scene, T, at) {
   scene.add(light);
 
   const hit = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, 3.2, 12), new THREE.MeshBasicMaterial({ visible: false }));
-  hit.position.set(at.x, 1.5, at.z);
+  hit.position.set(at.x, Y + 1.5, at.z);
   hit.userData = { kind: 'reactor' };
   scene.add(hit);
 

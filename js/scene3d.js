@@ -37,9 +37,10 @@ const LAYOUT = {
   // The six little garden beds by the house are gone (Will, Dec 17: "Please lose it"): their ground is lawn.
   // BED_X and BED_Z only say where they stood, for older code that still reads them.
   beds: [],
-  // Mabel stands by the rainwater tank now, tucked in with the house's things (Will, Dec 12),
-  // so the west side of the yard is open ground.
-  mabel: { x: 5.0, z: -4.3, cableTo: [] },
+  // Mabel stands out west by the caravan, the bowser and the solar panels, with the farm's other
+  // machinery, not in front of the house (Will, Dec 17: "somewhere more sensible"). Her old spot by
+  // the tank is lawn in the house garden now.
+  mabel: { x: -31.8, z: -3.2, cableTo: [] },
   house: { x: 12.5, z: -10.5, ry: -0.42 },
   tank: { x: 5.6, z: -6.8 },
   pole: { x: 18.4, z: 3.0 },
@@ -70,14 +71,14 @@ const LAYOUT = {
   // The homestead's own yard, kept as lawn and garden between the main lane, the top lane, the cross
   // lane and the east lane: the house, the beds, Mabel, the tank, the pond, the fire pit, the pergola.
   homeYard: { x0: -4.0, x1: 19.8, z0: -19.5, z1: 4.3 },
-  sign: { x: 6.4, z: -2.9 },
+  sign: { x: -30.6, z: -5.6 }, // beside Mabel, out by the caravan
   // The second ruin, out the back, made way for the big pond (Will, Dec 12).
   ruins: [{ x: -32, z: -36, ry: 0.3 }],
-  // The clutter sits together by Mabel and the tank, out of the way of the planted ground.
-  // No more oil drums (Will, Dec 12).
-  tyres: [[7.6, -4.4, true, true], [8.3, -5.1, true, false], [7.2, -5.3, false, false], [8.6, -3.5, true, true], [3.0, -3.6, true, true], [9.2, -4.2, true, true]],
+  // The clutter (old tyres, crates) sits round Mabel out by the caravan, out of the house garden and
+  // off the planted ground. No more oil drums (Will, Dec 12).
+  tyres: [[-34.4, -3.3, true, true], [-35.1, -4.0, true, false], [-34.0, -4.2, false, false], [-35.4, -2.4, true, true], [-36.2, -1.6, true, true], [-36.0, -3.1, true, true]],
   drums: [],
-  crates: [[7.8, -2.6, 0.3], [6.9, -1.6, 0.8]],
+  crates: [[-34.6, -1.5, 0.3], [-33.7, -0.5, 0.8]],
   // The washing line, in the side yard between the tank and the house.
   clothesline: { x: 6.2, z: -10.7, ry: 1.05 },
   farmer: { x: 6.0, z: 0.9, ry: -Math.PI / 2 - 0.35 },
@@ -177,7 +178,7 @@ export function createScene(canvas) {
   }
   setDragMode('move');
   // Keep the camera over the farm: the point it looks at can't wander past the fields' outer edge.
-  const BOUND = { x0: -30, x1: 34, z0: -40, z1: 20 };
+  const BOUND = { x0: -34, x1: 34, z0: -40, z1: 20 }; // west edge reaches Mabel by the caravan
   const clampV = new THREE.Vector3();
   function clampTarget() {
     clampV.copy(controls.target);
@@ -213,6 +214,7 @@ export function createScene(canvas) {
   let forcedWeather = null;
   let lastWeather = weatherAt(Date.now());
   const ground = createGround(scene, T, LAYOUT);
+  LAYOUT.mabel.y = Math.min(...[[-1.5, -1.4], [1.5, -1.4], [-1.5, 1.4], [1.5, 1.4], [0, 0]].map(([dx, dz]) => heightAt(LAYOUT.mabel.x + dx, LAYOUT.mabel.z + dz))) - 0.02;
   const mabel = createMabel(scene, T, LAYOUT.mabel);
   const beds = createBeds(scene, T, LAYOUT.beds, LAYOUT.field);
   const before = new Set(scene.children);
@@ -437,7 +439,7 @@ export function createScene(canvas) {
   }
   function focusOn(kind, i) {
     let at;
-    if (kind === 'reactor') at = new THREE.Vector3(LAYOUT.mabel.x, 1.2, LAYOUT.mabel.z);
+    if (kind === 'reactor') at = new THREE.Vector3(LAYOUT.mabel.x, LAYOUT.mabel.y + 1.2, LAYOUT.mabel.z);
     else if (kind === 'field') { const b = fieldBox(i); at = new THREE.Vector3(b.cx, heightAt(b.x, b.z) + 0.3, b.cz); }
     else at = new THREE.Vector3(LAYOUT.beds[i].x, 0.45, LAYOUT.beds[i].z);
     if (!focused) back = { t: controls.target.clone(), p: camera.position.clone() };
@@ -537,8 +539,8 @@ export function createScene(canvas) {
     { name: 'EAST FIELDS', t: [23, 0, -9], p: [46, 17, -14], pull: 1.3 },
     // Nearly straight down over the whole farm, like the map in the office.
     { name: 'FROM ABOVE', t: [2, 0, -10], p: [2, 72, 8], pull: 1.3 },
-    // Mabel by the rainwater tank, from beside the garden beds.
-    { name: 'MABEL', t: [5, 1.3, -4.6], p: [1.2, 2.9, 0.6], pull: 1.25 },
+    // Mabel out by the caravan, from the edge of the west paddocks.
+    { name: 'MABEL', t: [-32.6, 1.2, -2.2], p: [-26.4, 3.4, 2.4], pull: 1.25 },
     // The front of the house, from out past the picket fence.
     { name: 'HOMESTEAD', t: [11.2, 2.0, -8.0], p: [13.6, 3.2, 2.2], pull: 1.15 },
   ];
@@ -594,7 +596,7 @@ export function createScene(canvas) {
   // ---------- screen positions, for the labels that float over each bed ----------
   const projV = new THREE.Vector3();
   function project(kind, i) {
-    if (kind === 'reactor') projV.set(LAYOUT.mabel.x, 3.1, LAYOUT.mabel.z);
+    if (kind === 'reactor') projV.set(LAYOUT.mabel.x, LAYOUT.mabel.y + 3.1, LAYOUT.mabel.z);
     else if (kind === 'field') { const b = fieldBox(i); projV.set(b.x, heightAt(b.x, b.z) + 1.2, b.z); }
     else projV.set(LAYOUT.beds[i].x, 1.25, LAYOUT.beds[i].z);
     const d = camera.position.distanceTo(projV);

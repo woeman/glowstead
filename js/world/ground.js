@@ -462,6 +462,21 @@ export function createGround(scene, T, layout) {
     return [HEAL.x, HEAL.z];
   };
   const windU = { uTime: { value: 0 }, uWind: { value: 1 } };
+  // Points spread evenly over the open green (a jittered grid, not pure chance, which leaves bald
+  // patches and thick clumps), off the tiles, lanes and buildings, in a shuffled order. step is the
+  // gap between points in metres. Will, Dec 17: every patch "very, very grassy".
+  const evenGreen = (step) => {
+    const pts = [];
+    for (let x = GX0; x < GX1; x += step) {
+      for (let z = GZ0; z < GZ1; z += step) {
+        const px = x + (R() - 0.5) * step * 0.95;
+        const pz = z + (R() - 0.5) * step * 0.95;
+        if (greenAt(px, pz) <= GREEN_CORE + 0.08 && isClear(px, pz, layout)) pts.push([px, pz]);
+      }
+    }
+    for (let i = pts.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [pts[i], pts[j]] = [pts[j], pts[i]]; }
+    return pts;
+  };
 
   // ---- The ground itself ----
   const geo = new THREE.PlaneGeometry(320, 320, 170, 170);
@@ -471,8 +486,8 @@ export function createGround(scene, T, layout) {
   const red = new THREE.Color('#c98a62');
   const redDeep = new THREE.Color('#a8603e');
   const ochre = new THREE.Color('#d6a676');
-  const green = new THREE.Color('#7f9a4a');
-  const greenDeep = new THREE.Color('#5e7a36');
+  const green = new THREE.Color('#729c44');
+  const greenDeep = new THREE.Color('#557e32');
   const dryGrass = new THREE.Color('#b09a5e');
   const duneCol = new THREE.Color('#e08a4e');
   const c = new THREE.Color();
@@ -486,7 +501,7 @@ export function createGround(scene, T, layout) {
     c.copy(red).lerp(redDeep, n1 * 0.7).lerp(ochre, Math.max(0, n2 - 0.55) * 1.2);
     const heal = healedAt(x, z);
     if (heal > 0) {
-      c2.copy(green).lerp(greenDeep, n2).lerp(dryGrass, Math.max(0, 0.6 - heal) * 0.9);
+      c2.copy(green).lerp(greenDeep, n2 * 0.6).lerp(dryGrass, Math.max(0, 0.6 - heal) * 0.9);
       c.lerp(c2, Math.min(1, heal * 1.3));
     }
     // Dune crests catch the light: paler, more orange sand.
@@ -530,7 +545,17 @@ export function createGround(scene, T, layout) {
       float far = smoothstep(16.0, 30.0, length(vWXZ - vec2(1.5, -0.5))) * smoothstep(0.35, 0.65, texture2D(tCracks, vWXZ * 0.006 + 0.3).g);
       float clayK = patchy * dry * photoOn;
       diffuseColor.rgb *= mix(1.0, clamp(clay, 0.2, 1.8), clayK * 0.75);
-      diffuseColor.rgb *= mix(1.0, clamp(gib, 0.15, 2.0), far * dry * photoOn * 0.8);`);
+      diffuseColor.rgb *= mix(1.0, clamp(gib, 0.15, 2.0), far * dry * photoOn * 0.8);
+      // On the green, the ground between the blades reads as thick turf, not dirt showing through
+      // (Will, Dec 17: "every single patch of grass really, really full"). Fine, uneven light and
+      // shade at three sizes, like a dense sward seen from above; the vertex colour greens it.
+      float lawn = clamp((vColor.g - vColor.r) * 7.0, 0.0, 1.0);
+      float b1 = texture2D(map, vWXZ * 3.3).g;
+      float b2 = texture2D(map, vec2(vWXZ.y, -vWXZ.x) * 7.9 + 0.37).g;
+      float b3 = texture2D(map, vWXZ * 1.1 + 0.71).g;
+      float turf = b1 * 0.4 + b2 * 0.4 + b3 * 0.2;
+      vec3 lawnCol = vec3(0.84, 1.0, 0.7) * (0.6 + turf * 0.75);
+      diffuseColor.rgb = mix(diffuseColor.rgb, lawnCol, lawn * 0.88);`);
   };
   const ground = new THREE.Mesh(geo, groundMat);
   ground.receiveShadow = true;
@@ -590,20 +615,20 @@ export function createGround(scene, T, layout) {
     clumpGeometry(R, 8, 0.16, 0.32, '#3a5a20', '#a4b458', 0.07, 0.016),
   ];
   const grassMat = windMaterial({}, windU);
-  // Spread over the whole green now (the farmed squares grow their own), so a few more clumps.
-  const GRASS = Math.round((11000 * SCENERY.grass) / 3) * 3;
+  // Spread evenly over all the green between the tiles (the farmed squares grow their own): about
+  // six clumps a square metre (four on a phone), so no bald patches between the paddocks.
+  const lawnPts = evenGreen(0.41 / Math.sqrt(SCENERY.grass));
+  const perGeo = Math.ceil(lawnPts.length / 3);
   grassGeos.forEach((g, gi) => {
-    const mesh = new THREE.InstancedMesh(g, grassMat, GRASS / 3);
+    const mesh = new THREE.InstancedMesh(g, grassMat, perGeo);
     let n = 0;
-    let guard = 0;
-    while (n < GRASS / 3 && guard++ < 60000) {
-      const [x, z] = onGreen(1);
-      const heal = healedAt(x, z);
-      if (R() > heal || !isClear(x, z, layout)) continue;
+    for (let k = gi; k < lawnPts.length; k += 3) {
+      const [x, z] = lawnPts[k];
+      const heal = Math.max(0.55, healedAt(x, z));
       const sc = (0.7 + R() * 0.7) * SCENERY.grassScale;
       m4.compose(v.set(x, heightAt(x, z), z), q.setFromEuler(e.set(0, R() * 6, 0)), s3.set(sc, sc * (0.6 + heal * 0.6), sc));
       mesh.setMatrixAt(n, m4);
-      mesh.setColorAt(n, c.setHSL(0.24 + (R() - 0.5) * 0.05, 0.25 + R() * 0.15, 0.62 + R() * 0.16));
+      mesh.setColorAt(n, c.setHSL(0.25 + (R() - 0.5) * 0.05, 0.34 + R() * 0.16, 0.54 + R() * 0.14));
       n++;
     }
     mesh.count = n;
@@ -698,7 +723,7 @@ export function createGround(scene, T, layout) {
       const d = GREEN_CORE + 0.04 + R() * 0.3;
       [x, z] = greenRim(a, d);
       heal = healedAt(x, z);
-    } while ((!isClear(x, z, layout) || z > 3.5) && ++tries < 40);
+    } while ((!isClear(x, z, layout) || z > 3.5 || Math.hypot(x - layout.mabel.x, z - layout.mabel.z) < 6) && ++tries < 40);
     const sc = 0.7 + R() * 0.9;
     m4.compose(v.set(x, heightAt(x, z) - 0.05, z), q.setFromEuler(e.set(0, R() * 6, 0)), s3.set(sc, sc * (0.7 + R() * 0.3), sc));
     bushes.setMatrixAt(i, m4);
@@ -774,7 +799,11 @@ export function createGround(scene, T, layout) {
     const h = healedAt(x, z);
     return h >= lo && h <= hi && isClear(x, z, layout) ? [x, z] : null;
   };
-  tufts('grass-green', crossGeo(0.34, 0.3), Math.round(1400 * SCENERY.grass), inPaddock(0.55, 1), 1, '#e4ecd8');
+  // Real grass tufts all over the open green too, evenly (four a square metre, about two and a half on
+  // a phone): four triangles each, so they thicken the lawn for next to nothing.
+  const tuftPts = evenGreen(0.5 / Math.sqrt(SCENERY.grass));
+  let tk = 0;
+  tufts('grass-green', crossGeo(0.36, 0.32), tuftPts.length, () => tuftPts[tk++], 1.05, '#e4ecd8');
   // Dry grass where the green fades out into the red plain, round its rim.
   tufts('grass-dry', crossGeo(0.36, 0.32), Math.round(480 * SCENERY.grass), () => {
     const a = R() * Math.PI * 2;
