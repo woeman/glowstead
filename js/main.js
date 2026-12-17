@@ -894,7 +894,7 @@ $('actPlant').onclick = () => {
     save();
     closeSheet();
     const left = state.fields.filter((p) => !p.crop).length;
-    toast(n ? `Planted ${n} ${CROPS[id].name}.${left ? ` ${left} still empty: out of seed.` : ''}` : 'Out of seeds for that one.');
+    toast(n ? `Planted ${n} ${CROPS[id].name}.${left ? ' The rest stays grass until you have more seed.' : ''}` : 'Out of seeds for that one.');
     updateHUD();
   });
   showSheet(`<h2>Plant everything empty</h2><p class="muted">${emptyTiles} paddock tile${emptyTiles > 1 ? 's' : ''} empty. Pick a crop: each paddock fills in turn while the seed lasts. To plant one paddock, tap it on the farm.</p>${sb.html}`);
@@ -1686,7 +1686,7 @@ function startCoach() {
 function quickestTwo() {
   return CROP_ORDER.filter((id) => (state.seeds[id] || 0) > 0)
     .sort((a, b) => CROPS[a].growH - CROPS[b].growH).slice(0, 2)
-    .map((id) => `${CROPS[id].name} is ripe in ${formatDuration(CROPS[id].growH)}`);
+    .map((id) => { const h = CROPS[id].growH; return `${CROPS[id].name} is ripe in ${h < 24 ? `${h} hours` : formatDuration(h)}`; });
 }
 function coachShow(step) {
   coach = step;
