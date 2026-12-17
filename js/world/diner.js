@@ -1,7 +1,8 @@
 // The Galah Roadhouse: an atomic-age chrome diner and servo out on the road, still open, somehow.
 // Streamlined stainless body with rounded ends, a red racing stripe, a ribbon of windows with
 // booths inside, tail fins on the parapet, a tall pylon sign with a neon galah and a starburst,
-// and a fuel canopy with two old bowsers. At night the neon hums pink and teal.
+// and the old fuel canopy, its bowsers long gone, now a shady verandah with tables under it
+// (Will, Dec 17). At night the neon hums pink and teal.
 // The brand is our own; nothing here comes from any existing game.
 import * as THREE from 'three';
 import { canvasTex, contactShadow, bakeGroup } from './util.js';
@@ -516,34 +517,43 @@ export function createDiner(scene, T, at) {
   add(new THREE.BoxGeometry(2.7, 0.9, 0.1), chrome, 0, 5.0, 0.05, pylon);
   add(new THREE.PlaneGeometry(2.6, 0.8), new THREE.MeshStandardMaterial({ map: specials, roughness: 0.7 }), 0, 5.0, 0.11, pylon, false);
 
-  // ---- The fuel canopy and two round-topped bowsers ----
+  // ---- The old fuel canopy, now the outdoor seating (Will, Dec 17) ----
+  // The bowsers are gone. The roof stays, on four proper columns at its corners standing on a
+  // concrete slab, with the tables and stools in its shade.
   const can = new THREE.Group();
   can.position.set(LEN / 2 + 3.8, 0, RAD + 1.4);
   g.add(can);
   add(new THREE.BoxGeometry(4.6, 0.32, 3.0), cream, 0, 3.8, 0, can);
   add(new THREE.BoxGeometry(4.66, 0.12, 3.06), red, 0, 3.6, 0, can);
-  for (const x of [-1.6, 1.6]) add(new THREE.CylinderGeometry(0.1, 0.12, 3.6, 10), chrome, x, 1.8, 0, can);
-  add(new THREE.BoxGeometry(4.0, 0.2, 0.9), concrete, 0, 0.1, 0, can);
-  for (const [x, col] of [[-0.9, red], [0.9, teal]]) {
-    add(new THREE.BoxGeometry(0.6, 1.4, 0.45), col, x, 0.9, 0, can);
-    const top = add(new THREE.SphereGeometry(0.3, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#f2ecd8', emissive: '#ffd890', emissiveIntensity: 0, roughness: 0.3 }), x, 1.6, 0, can);
-    top.scale.set(1, 0.7, 0.75);
-    add(new THREE.BoxGeometry(0.4, 0.3, 0.02), new THREE.MeshStandardMaterial({ color: '#e8e0c8', roughness: 0.4 }), x, 1.15, 0.235, can, false);
-    const hose = new THREE.CatmullRomCurve3([new THREE.Vector3(x + 0.31, 1.1, 0), new THREE.Vector3(x + 0.5, 0.5, 0.1), new THREE.Vector3(x + 0.36, 0.7, 0.25)]);
-    add(new THREE.TubeGeometry(hose, 10, 0.025, 5), new THREE.MeshStandardMaterial({ color: '#1a1a1a', roughness: 0.8 }), 0, 0, 0, can);
+  // A soffit under the roof, and a beam along each long side from column to column.
+  add(new THREE.BoxGeometry(4.5, 0.04, 2.9), cream, 0, 3.52, 0, can, false);
+  for (const z of [-1.15, 1.15]) add(new THREE.BoxGeometry(4.3, 0.18, 0.2), cream, 0, 3.45, z, can);
+  for (const x of [-1.95, 1.95]) {
+    for (const z of [-1.15, 1.15]) {
+      // A square column: cream, a red kick at the foot, chrome bands, a footing under it.
+      add(new THREE.BoxGeometry(0.24, 3.4, 0.24), cream, x, 1.75, z, can);
+      add(new THREE.BoxGeometry(0.27, 0.45, 0.27), red, x, 0.3, z, can);
+      for (const y of [0.55, 3.25]) add(new THREE.BoxGeometry(0.28, 0.05, 0.28), chrome, x, y, z, can, false);
+      add(new THREE.BoxGeometry(0.4, 0.1, 0.4), concrete, x, 0.05, z, can, false);
+    }
   }
-
-  // Outside: a couple of chrome stools and a tin table, an esky, a sun-faded umbrella.
-  const umbMat = new THREE.MeshStandardMaterial({ color: '#d87a5a', roughness: 0.8, side: THREE.DoubleSide });
-  add(new THREE.ConeGeometry(1.3, 0.5, 10, 1, true), umbMat, -2.4, 2.3, RAD + 1.8);
-  add(new THREE.CylinderGeometry(0.03, 0.03, 2.2, 6), chrome, -2.4, 1.1, RAD + 1.8);
-  add(new THREE.CylinderGeometry(0.5, 0.5, 0.05, 14), chrome, -2.4, 0.75, RAD + 1.8);
-  for (const a of [0, 2.1, 4.2]) {
-    add(new THREE.CylinderGeometry(0.2, 0.2, 0.08, 12), red, -2.4 + Math.cos(a) * 0.85, 0.5, RAD + 1.8 + Math.sin(a) * 0.85);
-    add(new THREE.CylinderGeometry(0.03, 0.05, 0.48, 6), chrome, -2.4 + Math.cos(a) * 0.85, 0.24, RAD + 1.8 + Math.sin(a) * 0.85);
+  // The slab, joining the front apron.
+  const slab = add(new THREE.BoxGeometry(4.9, 0.06, 3.3), concrete, 0, 0.02, 0, can, false);
+  slab.receiveShadow = true;
+  // Two tin tables with chrome stools, and the esky by a column.
+  for (const tx of [-0.95, 0.95]) {
+    add(new THREE.CylinderGeometry(0.03, 0.03, 0.75, 6), chrome, tx, 0.38, 0, can);
+    add(new THREE.CylinderGeometry(0.25, 0.3, 0.04, 12), chrome, tx, 0.02, 0, can, false);
+    add(new THREE.CylinderGeometry(0.48, 0.48, 0.04, 16), chrome, tx, 0.76, 0, can);
+    for (const a of [0.5, 2.6, 4.7]) {
+      const sx = tx + Math.cos(a) * 0.78;
+      const sz = Math.sin(a) * 0.78;
+      add(new THREE.CylinderGeometry(0.2, 0.2, 0.08, 12), red, sx, 0.5, sz, can);
+      add(new THREE.CylinderGeometry(0.03, 0.05, 0.48, 6), chrome, sx, 0.24, sz, can);
+    }
   }
-  add(new THREE.BoxGeometry(0.7, 0.4, 0.45), new THREE.MeshStandardMaterial({ color: '#2a6ab0', roughness: 0.6 }), -0.6, 0.5, RAD + 0.7);
-  add(new THREE.BoxGeometry(0.74, 0.08, 0.49), new THREE.MeshStandardMaterial({ color: '#e8e4d8', roughness: 0.7 }), -0.6, 0.74, RAD + 0.7);
+  add(new THREE.BoxGeometry(0.7, 0.4, 0.45), new THREE.MeshStandardMaterial({ color: '#2a6ab0', roughness: 0.6 }), 1.6, 0.25, -0.75, can);
+  add(new THREE.BoxGeometry(0.74, 0.08, 0.49), new THREE.MeshStandardMaterial({ color: '#e8e4d8', roughness: 0.7 }), 1.6, 0.49, -0.75, can);
 
   // On the roof: an evaporative cooler (the outback's answer to everything), a TV aerial
   // that hasn't picked anything up in decades, and a vent pipe.

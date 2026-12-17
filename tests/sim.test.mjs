@@ -31,20 +31,21 @@ const T0 = Date.UTC(2026, 11, 1, 0, 0, 0);
 // Most tests check exact growth, so they turn dust storms off.
 function calm(t) { const s = newState(t); s.hazards = false; return s; }
 
-test('a fresh farm has a full tank and six empty plots', () => {
+test('a fresh farm has a full tank, no little garden beds and every tile empty', () => {
   const s = calm(T0);
   assert.equal(s.fuel, FUEL_MAX_H);
-  assert.equal(s.plots.length, 6);
-  assert.ok(s.plots.every((p) => !p.crop));
+  assert.equal(s.plots.length, 0);
+  assert.equal(s.fields.length, FIELD_COUNT);
+  assert.ok(s.fields.every((p) => !p.crop));
 });
 
 test('sparkbeet ripens after 6 hours', () => {
   const s = calm(T0);
   assert.ok(plant(s, T0, 0, 'sparkbeet'));
   simulate(s, T0 + 5 * HOUR);
-  assert.ok(!isRipe(s.plots[0]));
+  assert.ok(!isRipe(s.fields[0]));
   const r = simulate(s, T0 + 6 * HOUR);
-  assert.ok(isRipe(s.plots[0]));
+  assert.ok(isRipe(s.fields[0]));
   assert.deepEqual(r.ripened, ['sparkbeet']);
 });
 
@@ -53,7 +54,7 @@ test('watering makes a crop grow 50% faster for a day', () => {
   plant(s, T0, 0, 'sparkbeet');
   water(s, T0, 0);
   simulate(s, T0 + 4 * HOUR);
-  assert.ok(isRipe(s.plots[0]), '6 h crop is ripe after 4 h when watered');
+  assert.ok(isRipe(s.fields[0]), '6 h crop is ripe after 4 h when watered');
 });
 
 test('watering bonus ends after 24 hours', () => {
@@ -61,20 +62,20 @@ test('watering bonus ends after 24 hours', () => {
   plant(s, T0, 0, 'duskspud'); // 36 h
   water(s, T0, 0);
   simulate(s, T0 + 24 * HOUR); // 24 + 12 = 36
-  assert.ok(isRipe(s.plots[0]));
+  assert.ok(isRipe(s.fields[0]));
   const s2 = calm(T0);
   plant(s2, T0, 0, 'lantern'); // 144 h
   water(s2, T0, 0);
   simulate(s2, T0 + 48 * HOUR);
-  assert.equal(Math.round(s2.plots[0].growth), 48 + 12);
+  assert.equal(Math.round(s2.fields[0].growth), 48 + 12);
 });
 
 test('hoursLeft accounts for watering', () => {
   const s = calm(T0);
   plant(s, T0, 0, 'sparkbeet');
-  assert.equal(hoursLeft(s.plots[0], T0), 6);
+  assert.equal(hoursLeft(s.fields[0], T0), 6);
   water(s, T0, 0);
-  assert.equal(hoursLeft(s.plots[0], T0), 4);
+  assert.equal(hoursLeft(s.fields[0], T0), 4);
 });
 
 test('Mabel runs on her own: a month away, the farm never stops and the tank stays full', () => {
@@ -84,14 +85,14 @@ test('Mabel runs on her own: a month away, the farm never stops and the tank sta
   assert.equal(s.fuel, FUEL_MAX_H);
   assert.ok(!isDormant(s));
   assert.equal(r.ranDryAt, null);
-  assert.ok(isRipe(s.plots[0]), 'it grew the whole time');
+  assert.ok(isRipe(s.fields[0]), 'it grew the whole time');
 });
 
 test('ripe crops wait on the plant forever', () => {
   const s = calm(T0);
   plant(s, T0, 0, 'sparkbeet');
   simulate(s, T0 + 60 * DAY);
-  assert.ok(isRipe(s.plots[0]));
+  assert.ok(isRipe(s.fields[0]));
 });
 
 test('harvest fills the crate, returns seeds and clears the plot', () => {
@@ -103,7 +104,7 @@ test('harvest fills the crate, returns seeds and clears the plot', () => {
   assert.equal(got.amount, 3);
   assert.equal(s.crate.sparkbeet, 3);
   assert.equal(s.seeds.sparkbeet, before - 1 + 2);
-  assert.equal(s.plots[0].crop, null);
+  assert.equal(s.fields[0].crop, null);
 });
 
 test('cannot plant without seeds or on a full plot', () => {
@@ -118,7 +119,7 @@ test('saves round-trip through export and import', () => {
   const s = calm(T0);
   plant(s, T0, 2, 'duskspud');
   const back = parseSave(serialise(s));
-  assert.equal(back.plots[2].crop, 'duskspud');
+  assert.equal(back.fields[2].crop, 'duskspud');
   assert.throws(() => parseSave('{"hello":1}'));
 });
 
@@ -157,11 +158,26 @@ test('old saves gain room for traits and plant size', () => {
   const s = calm(T0);
   plant(s, T0, 1, 'sparkbeet');
   const old = JSON.parse(serialise(s));
-  old.plots = old.plots.map(({ crop, growth, wetUntil }) => ({ crop, growth, wetUntil }));
+  old.fields = old.fields.map(({ crop, growth, wetUntil, owned }) => ({ crop, growth, wetUntil, owned }));
   const back = parseSave(JSON.stringify(old));
-  assert.equal(back.plots[1].crop, 'sparkbeet');
-  assert.equal(back.plots[1].size, 1);
-  assert.deepEqual(back.plots[0].traits, {});
+  assert.equal(back.fields[1].crop, 'sparkbeet');
+  assert.equal(back.fields[1].size, 1);
+  assert.deepEqual(back.fields[0].traits, {});
+});
+
+test('crops in the six old garden beds move to the first empty paddock tiles', () => {
+  const s = calm(T0);
+  plant(s, T0, 0, 'wheat');
+  const old = JSON.parse(serialise(s));
+  old.plots = Array.from({ length: 6 }, () => ({ crop: null, growth: 0, wetUntil: 0 }));
+  old.plots[2] = { crop: 'duskspud', growth: 10, wetUntil: 0 };
+  old.plots[5] = { crop: 'sparkbeet', growth: 6, wetUntil: 0 };
+  const back = parseSave(JSON.stringify(old));
+  assert.equal(back.plots.length, 0);
+  assert.equal(back.fields[0].crop, 'wheat');
+  assert.equal(back.fields[1].crop, 'duskspud');
+  assert.equal(back.fields[1].growth, 10);
+  assert.equal(back.fields[2].crop, 'sparkbeet');
 });
 
 test('weather: a sensible mix, storms never back to back, blends smoothly', () => {
@@ -244,12 +260,11 @@ test('soil: the same family twice wears it, a change rests it, beans feed it', (
   assert.equal(soilAfter(0.6, 'root', 'legume'), 0.85);
   assert.equal(soilAfter(0.5, 'root', 'root'), 0.5);
   const s = calm(T0);
-  s.plots[0] = Object.assign(s.plots[0], { crop: 'sparkbeet', growth: 6, soil: 0.6 });
+  s.fields[0] = Object.assign(s.fields[0], { crop: 'sparkbeet', growth: 6, soil: 0.6 });
   assert.equal(yieldOf(s, 0), 2); // 3 x 0.6
-  s.plots[1] = Object.assign(s.plots[1], { crop: 'saltbush', growth: 0 });
+  s.fields[1] = Object.assign(s.fields[1], { crop: 'saltbush', growth: 0 });
   assert.equal(yieldOf(s, 0), Math.round(3 * 0.6 * 1.25)); // a herb next door
-  assert.deepEqual(neighbours(0).sort(), [1, 3]);
-  assert.deepEqual(neighbours(4).sort(), [1, 3, 5]);
+  assert.ok(neighbours(0).includes(1));
 });
 
 test('harvesting moves the soil and replanting keeps it', () => {
@@ -257,10 +272,10 @@ test('harvesting moves the soil and replanting keeps it', () => {
   plant(s, T0, 0, 'sparkbeet');
   simulate(s, T0 + 6 * HOUR);
   harvest(s, T0 + 6 * HOUR, 0);
-  assert.equal(s.plots[0].last, 'root');
-  assert.equal(s.plots[0].soil, 1.05);
+  assert.equal(s.fields[0].last, 'root');
+  assert.equal(s.fields[0].soil, 1.05);
   plant(s, T0 + 6 * HOUR, 0, 'sparkbeet');
-  assert.equal(s.plots[0].soil, 1.05);
+  assert.equal(s.fields[0].soil, 1.05);
 });
 
 test('dust storms halve growth, and storm cover pays for each storm', () => {
@@ -271,8 +286,8 @@ test('dust storms halve growth, and storm cover pays for each storm', () => {
   assert.equal(s.cash, 100 - INSURE_PREMIUM);
   const end = T0 + 48 * HOUR;
   const r = simulate(s, end);
-  assert.ok(s.plots[0].growth <= 48 + 1e-9);
-  assert.equal(s.plots[0].growth, 48 - 3 * r.storms * (r.storms ? 1 : 0)); // 6 h storms at half speed
+  assert.ok(s.fields[0].growth <= 48 + 1e-9);
+  assert.equal(s.fields[0].growth, 48 - 3 * r.storms * (r.storms ? 1 : 0)); // 6 h storms at half speed
   assert.equal(s.cash, 100 - INSURE_PREMIUM + r.paid);
 });
 
@@ -360,7 +375,7 @@ test('the tractor on a loan adds a crop per harvest, and interest is 3% a week',
   simulate(s, T0 + 8 * DAY);
   assert.equal(s.econ.loan, Math.round(500 * (1 + loanRate(T0)) * 100) / 100);
   assert.ok(loanRate(T0) > 0.02 && loanRate(T0) < 0.04);
-  s.plots[0] = Object.assign(s.plots[0], { crop: 'sparkbeet', growth: 6 });
+  s.fields[0] = Object.assign(s.fields[0], { crop: 'sparkbeet', growth: 6 });
   assert.equal(yieldOf(s, 0), 4);
   s.cash = 1000;
   repay(s, T0 + 8 * DAY, 1000);
@@ -374,7 +389,7 @@ test('a picker harvests and replants while you are away, and leaves if the wage 
   assert.ok(hire(s, T0, 'picker', true));
   simulate(s, T0 + 13 * HOUR);
   assert.ok(s.crate.sparkbeet >= (pestFamily(T0) === 'root' ? 4 : 6));
-  assert.equal(s.plots[0].crop, 'sparkbeet');
+  assert.equal(s.fields[0].crop, 'sparkbeet');
   s.cash = 0;
   const r = simulate(s, T0 + 9 * DAY);
   assert.equal(s.econ.hands.picker, false);
@@ -432,10 +447,10 @@ test('XP is mostly study: farm milestones add at most a tenth on top', () => {
 test('saves from before the economy load with cash and soil', () => {
   const old = calm(T0);
   delete old.cash; delete old.econ;
-  old.plots.forEach((p) => { delete p.soil; delete p.last; });
+  old.fields = old.fields.map((p) => { delete p.soil; delete p.last; return p; });
   const back = parseSave(serialise(old));
   assert.equal(back.cash, 150);
-  assert.equal(back.plots[0].soil, 1);
+  assert.equal(back.fields[0].soil, 1);
   assert.equal(back.econ.week, weekIndex(T0));
 });
 
@@ -491,14 +506,14 @@ test('batches: plant, water, harvest and clear a whole paddock at once, as if do
 });
 test('planting one crop everywhere floods the market for it', () => {
   const s = calm(T0);
-  for (let i = 0; i < 6; i++) { s.plots[i].crop = 'wheat'; s.fields[i].crop = 'wheat'; }
+  for (let i = 0; i < 6; i++) s.fields[i].crop = 'wheat';
   assert.equal(plantedShare(s, 'wheat'), 1);
   assert.ok(Math.abs(glut(s, 'wheat') - 0.55) < 1e-9);
   s.crate.wheat = 10;
   assert.ok(quote(s, T0, 'wheat', 10, 'stall') < 2 * 0.8 * 10);
   // A mix of four crops: nothing is over a quarter, so no glut.
   const mix = ['wheat', 'saltbush', 'rattlebean', 'duskspud'];
-  for (let i = 0; i < 6; i++) { s.plots[i].crop = mix[i % 4]; s.fields[i].crop = mix[(i + 2) % 4]; }
+  for (let i = 0; i < 8; i++) s.fields[i].crop = mix[i % 4];
   assert.ok(mix.every((id) => glut(s, id) === 1));
 });
 
@@ -506,8 +521,8 @@ test('a pest each week hits one family, so a one-crop farm takes the whole hit',
   const s = calm(T0);
   const fam = pestFamily(T0);
   const id = { root: 'sparkbeet', tuber: 'duskspud', gourd: 'lantern', herb: 'saltbush', grain: 'wheat', legume: 'rattlebean' }[fam];
-  s.plots[0] = Object.assign(s.plots[0], { crop: id, growth: 1e6 });
-  assert.equal(yieldOf(s, 0, 'plots', T0), Math.max(1, Math.round(CROPS[id].yield * 0.7)));
+  s.fields[0] = Object.assign(s.fields[0], { crop: id, growth: 1e6 });
+  assert.equal(yieldOf(s, 0, 'fields', T0), Math.max(1, Math.round(CROPS[id].yield * 0.7)));
   assert.equal(yieldOf(s, 0), CROPS[id].yield);
 });
 

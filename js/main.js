@@ -91,6 +91,7 @@ function hideBoot() {
   if (bootGone) return;
   bootGone = true;
   clearTimeout(window.glowBootSlow);
+  clearInterval(window.glowBootTurn);
   $('boot').classList.add('done');
   setTimeout(() => { $('boot').hidden = true; }, 700);
 }
@@ -290,7 +291,7 @@ function updateHUD() {
     ? time
     : `${d.toLocaleDateString('en-AU', { weekday: 'short', day: '2-digit', month: 'short' })} · ${time} · ${code}`;
   $('clock').title = wx.name;
-  // The bottom bar works on the whole farm: the six beds and every field.
+  // The bottom bar works on the whole farm: every paddock.
   const all = state.plots.concat(state.fields);
   const ripe = all.filter(isRipe).length;
   $('ripeCount').hidden = ripe === 0;
@@ -844,21 +845,13 @@ function doHarvestOne(i) {
 $('actRefuel').onclick = openStudy;
 $('fuelBtn').onclick = openReactor;
 
-// The bottom bar works on the whole farm at once: the six beds, then every field.
+// The bottom bar works on the whole farm at once: every paddock.
 $('actHarvest').onclick = () => {
   const t = now(state);
   const tally = {};
   let seeds = 0;
   let kg = 0;
   const add = (got) => { if (got.kg) kg++; else tally[got.crop] = (tally[got.crop] || 0) + got.amount; seeds += got.seeds; };
-  state.plots.forEach((p, i) => {
-    const got = harvest(state, t, i);
-    if (got) {
-      add(got);
-      scene.burst('harvest', i, CROPS[got.crop].glow);
-      setTimeout(() => floatText('plot', i, `+${got.amount}`, CROPS[got.crop].glow), i * 90);
-    }
-  });
   const fromFields = harvestMany(state, t, state.fields.map((_, i) => i));
   fromFields.forEach(add);
   floatFields(fromFields.length ? FIELDS.map((F) => F.f) : [], '+');
@@ -876,48 +869,33 @@ $('actHarvest').onclick = () => {
 $('actWater').onclick = () => {
   const t = now(state);
   let n = 0;
-  state.plots.forEach((p, i) => {
-    if (!(p.wetUntil > t) && water(state, t, i)) {
-      n++;
-      scene.burst('water', i, '#8ad0ff');
-      setTimeout(() => floatText('plot', i, '+50% growth', '#8ad0ff'), i * 90);
-    }
-  });
   n += waterMany(state, t, state.fields.map((q, i) => (q.wetUntil > t ? -1 : i)).filter((i) => i >= 0));
   if (!n) return;
   haptic(15);
   save();
-  toast(`Watered ${n} bed${n > 1 ? 's and tiles' : ''}. They'll grow faster for a day.`);
+  toast(`Watered ${n} tile${n > 1 ? 's' : ''}. They'll grow faster for a day.`);
   updateHUD();
   if (sheetFor) refreshSheet(true);
 };
 
 $('actPlant').onclick = () => {
-  const emptyBeds = state.plots.filter((p) => !p.crop).length;
   const emptyTiles = state.fields.filter((p) => !p.crop).length;
-  if (!emptyBeds && !emptyTiles) return;
+  if (!emptyTiles) return;
   selected = -1;
   sheetFor = { kind: 'plantAll' };
   const sb = seedButtons((id) => {
     const t = now(state);
     let n = 0;
-    for (const i of state.plots.map((p, k) => (p.crop ? -1 : k)).filter((k) => k >= 0)) {
-      if (plant(state, t, i, id)) {
-        n++;
-        scene.burst('harvest', i, '#d8b070');
-      }
-    }
     n += plantMany(state, t, state.fields.map((p, k) => (p.crop ? -1 : k)).filter((k) => k >= 0), id);
     haptic(10);
     persistOnce();
     save();
     closeSheet();
-    const left = state.plots.concat(state.fields).filter((p) => !p.crop).length;
+    const left = state.fields.filter((p) => !p.crop).length;
     toast(n ? `Planted ${n} ${CROPS[id].name}.${left ? ` ${left} still empty: out of seed.` : ''}` : 'Out of seeds for that one.');
     updateHUD();
   });
-  const what = [emptyBeds ? `${emptyBeds} bed${emptyBeds > 1 ? 's' : ''}` : '', emptyTiles ? `${emptyTiles} paddock tile${emptyTiles > 1 ? 's' : ''}` : ''].filter(Boolean).join(' and ');
-  showSheet(`<h2>Plant everything empty</h2><p class="muted">${what} empty. Pick a crop: the beds fill first, then each paddock in turn, while the seed lasts. To plant one paddock, tap it on the farm.</p>${sb.html}`);
+  showSheet(`<h2>Plant everything empty</h2><p class="muted">${emptyTiles} paddock tile${emptyTiles > 1 ? 's' : ''} empty. Pick a crop: each paddock fills in turn while the seed lasts. To plant one paddock, tap it on the farm.</p>${sb.html}`);
   sb.wire();
 };
 
@@ -1208,8 +1186,8 @@ function trend(d) {
   return d >= 1.15 ? `<i class="up">▲ ${d.toFixed(1)}×</i>` : d <= 0.85 ? `<i class="down">▼ ${d.toFixed(1)}×</i>` : `<i>${d.toFixed(1)}×</i>`;
 }
 
-// The fields: a map of the whole farm, every field where it lies, with a dot per tile, the garden
-// beds and the house to find your way. Tap fields (or drag across them) to pick them; the buttons
+// The fields: a map of the whole farm, every field where it lies, with a dot per tile, the house
+// and the Galah to find your way. Tap fields (or drag across them) to pick them; the buttons
 // work on the picked fields, or on every field when none is picked.
 let officePick = new Set();
 // The map is drawn to scale, one square per tile, with the farm lanes between the paddocks.
@@ -1220,9 +1198,8 @@ const MAP = (() => {
 })();
 const toC = (x) => (x - GRID.x0) / GRID.step;
 const toR = (z) => (z - GRID.z0) / GRID.step;
-// The garden beds, the homestead, Mabel and the Galah, to find your way.
+// The homestead and the Galah, to find your way.
 const LANDMARKS = [
-  { name: 'Beds', x: 2, z: 0 },
   { name: 'House', x: 12.5, z: -10.5 },
   { name: 'Galah', x: -1.6, z: -26.2 },
 ];
@@ -1385,7 +1362,7 @@ function officeShop(t, E) {
       + (cardFor(id) ? ob('card', id, 'Crop card', true, 'ghost') : ''));
   }).join('');
   return {
-    html: `<h3>Seeds</h3>${rows}<p class="muted">Rotate: the same kind of crop twice in a bed tires the soil. Beans feed it, and Saltbush Basil helps the beds beside it.</p>`,
+    html: `<h3>Seeds</h3>${rows}<p class="muted">Rotate: the same kind of crop twice on a tile tires the soil. Beans feed it, and Saltbush Basil helps the tiles beside it.</p>`,
     act: {
       seed: (arg) => { const [id, n] = arg.split(':'); if (buySeeds(state, now(state), id, +n)) officeAct(`Bought ${n} ${CROPS[id].name} seed${n > 1 ? 's' : ''}.`); },
       card: (id) => {
@@ -1606,7 +1583,7 @@ function welcomeBack(awayH, result) {
   const replantable = state.plots.concat(state.fields).filter((p) => !p.crop && p.owned !== false && p.lastCrop && (state.seeds[p.lastCrop] || 0) > 0).length;
   const choices = [];
   if (value > 0) choices.push(`<button class="btn" id="wbSell">Sell the crate at the stall ($${value})</button>`, '<button class="btn ghost" id="wbMarket">Check the market first</button>');
-  if (replantable) choices.push(`<button class="btn ghost" id="wbReplant">Replant ${replantable} empty bed${replantable > 1 ? 's' : ''} and tile${replantable > 1 ? 's' : ''}</button>`);
+  if (replantable) choices.push(`<button class="btn ghost" id="wbReplant">Replant ${replantable} empty tile${replantable > 1 ? 's' : ''}</button>`);
   choices.push('<button class="btn ghost" id="wbOk">Righto</button>');
   const quip = awayH > 72 ? 'The paddock kept busy. It did not write.' : 'The kettle is where you left it.';
   showModal(`<h2>While you were away</h2>
@@ -1620,7 +1597,7 @@ function welcomeBack(awayH, result) {
   on('wbOk', closeModal);
   on('wbSell', () => { const d = sellAllAtStall(state, now(state)); save(); updateHUD(); toast(`Sold the crate at the stall for $${d}.`); hide('wbSell'); hide('wbMarket'); });
   on('wbMarket', () => { closeModal(); openOffice('sell'); });
-  on('wbReplant', () => { const n = replantEmpty('plots') + replantEmpty('fields'); save(); updateHUD(); toast(`Replanted ${n}.`); hide('wbReplant'); });
+  on('wbReplant', () => { const n = replantEmpty('fields'); save(); updateHUD(); toast(`Replanted ${n}.`); hide('wbReplant'); });
 }
 
 // First visit: a short welcome over the farm. The full explanation lives in the Field guide.
@@ -1643,7 +1620,7 @@ function fieldGuide(fromWelcome) {
     <p>That patch of green round the farm is their work too. They bioengineered the soil, and within reach of the homestead the dust has turned back into ground that grows things again. Every bit of it can be planted.</p>
     <ul>
       <li>Mabel runs on her own, day and night. Study is for you: each right answer earns ${XP_RIGHT} XP and a $${GRANT_RIGHT} study grant.</li>
-      <li>Tap a garden bed to plant, water and harvest. The Farm office has the fields, the market and the rest.</li>
+      <li>Tap a paddock to plant, water and harvest it, or use Plant all, Water all and Harvest all on the bottom bar. The Farm office has the paddocks, the market and the rest.</li>
       <li>Grow a mix. One crop everywhere floods the market and tires the soil.</li>
       <li>Nothing dies, and the farm keeps growing while you're away.</li>
       <li>To start over, tap the menu button (three lines, top of the screen) and choose Reset farm. It's also at the foot of the Farm office. Both ask first.</li>
@@ -1686,12 +1663,12 @@ function cropCards(fromWelcome) {
 // After the first welcome: one nudge towards the first thing to do. Shown once per phone.
 const PLANT_HINT_KEY = 'glowstead-hint-plant';
 function plantHint() {
-  if (store.getItem(PLANT_HINT_KEY) || !state.plots.some((p) => !p.crop)) {
+  if (store.getItem(PLANT_HINT_KEY) || !state.fields.some((p) => !p.crop)) {
     if (no3D) flatNote();
     return;
   }
   try { store.setItem(PLANT_HINT_KEY, '1'); } catch (e) { /* fine */ }
-  toast(no3D ? 'This browser can’t show the farm in 3D, but it all still works. Tap Plant on the bottom bar to sow your first seeds.' : 'Tap an empty bed to plant your first seeds.', no3D ? 9000 : 7000);
+  toast(no3D ? 'This browser can’t show the farm in 3D, but it all still works. Tap Plant on the bottom bar to sow your first seeds.' : 'Tap a paddock’s Plant tag, or Plant all, to sow your first seeds.', no3D ? 9000 : 7000);
 }
 
 // ---------- lessons ----------

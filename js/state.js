@@ -12,7 +12,9 @@ export const DAY = 24 * HOUR;
 export const FUEL_MAX_H = 192; // 8 days
 export const WATER_H = 24; // a watering lasts a day
 export const WATER_BONUS = 0.5; // +50% growth while watered
-export const PLOT_COUNT = 6;
+// The six little garden beds by the house are gone (Will, Dec 17): every crop grows in the paddocks.
+// `plots` stays in the save as an empty list so older code paths and saves still read it.
+export const PLOT_COUNT = 0;
 export const SAVE_VERSION = 1;
 // Mabel runs on her own now (Will, Dec 12: study shouldn't be what fuels her), so the tank is always
 // full and the farm never stops. The fuel numbers below stay only so older code and saves still read.
@@ -44,7 +46,7 @@ export const INSURE_PREMIUM = 40; // a week of storm cover
 export const INSURE_PAYOUT = 15; // paid for each 6-hour storm while crops are growing
 export const LOAN_RATE = 0.03; // the tractor loan's usual rate per week (the real one follows the Gazette's cash rate)
 // The fields: the whole green in a few big paddocks between the farm lanes (farmland.js), every tile
-// yours to plant from the start, beside the six garden beds. A paddock can be cut into sections, each
+// yours to plant from the start. A paddock can be cut into sections, each
 // planted and harvested on its own (Will, Dec 17).
 // The farm had 1038 tiles scattered over the green before this (layout 5); OLD_TILES is how many,
 // so saves from then can be moved onto the fields.
@@ -427,7 +429,7 @@ export function refuel(s, t) {
   return { wasDormant };
 }
 
-export function plant(s, t, i, cropId, where = 'plots') {
+export function plant(s, t, i, cropId, where = 'fields') {
   simulate(s, t);
   const arr = list(s, where);
   const p = arr[i];
@@ -437,7 +439,7 @@ export function plant(s, t, i, cropId, where = 'plots') {
   return true;
 }
 
-export function water(s, t, i, where = 'plots') {
+export function water(s, t, i, where = 'fields') {
   simulate(s, t);
   const p = list(s, where)[i];
   if (!p || !p.crop || isRipe(p)) return false;
@@ -445,7 +447,7 @@ export function water(s, t, i, where = 'plots') {
   return true;
 }
 
-export function harvest(s, t, i, where = 'plots') {
+export function harvest(s, t, i, where = 'fields') {
   simulate(s, t);
   const p = list(s, where)[i];
   if (!p || !isRipe(p)) return null;
@@ -453,7 +455,7 @@ export function harvest(s, t, i, where = 'plots') {
 }
 
 // Dig a crop out before it is ripe. Nothing comes of it and the seed is gone; the soil stays as it was.
-export function clearTile(s, t, i, where = 'plots') {
+export function clearTile(s, t, i, where = 'fields') {
   simulate(s, t);
   const arr = list(s, where);
   const p = arr[i];
@@ -503,8 +505,8 @@ export function splitPaddock(s, p, n) {
   return true;
 }
 
-// Beds beside bed i (the six beds are two rows of three; a field tile's neighbours are the tiles touching it in its paddock).
-export function neighbours(i, where = 'plots') {
+// Tiles beside tile i: the tiles touching it in its paddock. (The old beds were two rows of three.)
+export function neighbours(i, where = 'fields') {
   if (where === 'fields') {
     const me = FIELD_POS[i];
     if (!me) return [];
@@ -519,8 +521,8 @@ export function neighbours(i, where = 'plots') {
   return out;
 }
 
-// What a harvest of bed i would bring: soil, rotation, a herb next door and the tractor.
-export function yieldOf(s, i, where = 'plots', t) {
+// What a harvest of tile i would bring: soil, rotation, a herb next door and the tractor.
+export function yieldOf(s, i, where = 'fields', t) {
   const arr = list(s, where);
   const p = arr[i];
   const c = CROPS[p.crop];
@@ -551,7 +553,7 @@ function hashN(n) {
   return (x >>> 0) / 4294967296;
 }
 
-function reap(s, i, t, where = 'plots') {
+function reap(s, i, t, where = 'fields') {
   const arr = list(s, where);
   const p = arr[i];
   const c = CROPS[p.crop];
@@ -604,9 +606,10 @@ export function parseSave(text) {
   for (const k of ['hands', 'animals', 'prog', 'mise', 'sold', 'marks', 'fairs']) merged.econ[k] = Object.assign(e[k], (s.econ || {})[k] || {});
   if (typeof merged.cash !== 'number') merged.cash = START_CASH;
   if (merged.hazards == null) merged.hazards = true;
-  while (merged.plots.length < PLOT_COUNT) merged.plots.push(emptyPlot());
-  // Older saves have no traits or size on their plots.
-  merged.plots = merged.plots.map((p) => Object.assign(emptyPlot(), p));
+  // Older saves have no traits or size on their plots. Crops still in the six old garden beds move
+  // to the paddocks below (the beds are gone).
+  const fromBeds = merged.plots.map((p) => Object.assign(emptyPlot(), p)).filter((p) => p.crop);
+  merged.plots = [];
   // Saves from the 691-tile farm: take out the tiles under the back pond and the roadhouse track.
   let fields = s.fields;
   // (Saves trim untouched tiles off the end, so a save from then is any save longer than the
@@ -688,6 +691,13 @@ export function parseSave(text) {
   merged.fields = Array.isArray(fields) && fields.length <= FIELD_COUNT
     ? newFields().map((fresh, i) => (i < fields.length && fields[i] ? Object.assign(emptyPlot(), fields[i], { owned: true }) : fresh))
     : newFields();
+  // Crops from the old beds go to the first empty paddock tiles, or their seed comes back.
+  let k = 0;
+  for (const p of fromBeds) {
+    while (k < merged.fields.length && merged.fields[k].crop) k++;
+    if (k < merged.fields.length) merged.fields[k] = Object.assign(p, { owned: true });
+    else merged.seeds[p.crop] = (merged.seeds[p.crop] || 0) + 1;
+  }
   for (const id of ['saltbush', 'wheat', 'rattlebean']) if (merged.seeds[id] == null) merged.seeds[id] = newState(0).seeds[id];
   return merged;
 }

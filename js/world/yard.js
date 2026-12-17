@@ -2,7 +2,7 @@
 // The main farm lane runs straight through it from the paddock,
 // under the washing, past a fire pit with a retired couch and a vine-covered pergola with a long
 // table made from an old door, and on to the roadhouse.
-// Festoon lights strung on poles zig-zag over the path and glow warm at night.
+// The lane's festoon lights (tracks.js) zig-zag over it and glow warm at night.
 import * as THREE from 'three';
 import { rng, canvasTex, contactShadow, bakeGroup } from './util.js';
 import { heightAt } from './ground.js';
@@ -68,7 +68,6 @@ export function createYard(scene, T) {
   const RED = 0, YELLOW = 1, PINK = 2, GRAPE = 3, LEAF = 4, LEAF_DARK = 5, ENAMEL = 6, CHAR = 7, VINYL = 8;
   // A mesh in one of the palette colours.
   const dab = (geo, i, x, y, z, parent, cast) => add(paint(geo, i), palMat, x, y, z, parent, cast);
-  const bulbMat = new THREE.MeshStandardMaterial({ color: '#e8d8b0', emissive: '#ffb45a', emissiveIntensity: 0.05, roughness: 0.2, metalness: 0.1 });
   const emberMat = new THREE.MeshStandardMaterial({ color: '#5a4c46', emissive: '#ff5a1a', emissiveIntensity: 0.1, roughness: 1 });
   // Photo materials (each swaps in its picture once it loads; until then they look much the same).
   dress(stone, 'river-rocks', { repeat: [0.6, 0.6], tint: '#e8dccc', bumpScale: 1.5 });
@@ -97,52 +96,9 @@ export function createYard(scene, T) {
   const sc = new THREE.Vector3();
   const col = new THREE.Color();
 
-  // ---- Festoon lights on poles, zig-zagging across the path ----
-  const poles = [];
-  [0.04, 0.24, 0.45, 0.66, 0.86, 0.99].forEach((t, k) => {
-    curve.getPointAt(t, pt);
-    curve.getTangentAt(t, tan);
-    const s = k % 2 ? 1 : -1;
-    const x = pt.x - tan.z * 1.35 * s;
-    const z = pt.z + tan.x * 1.35 * s;
-    const y = heightAt(x, z);
-    const top = new THREE.Vector3(x, y + 2.75, z);
-    stick(new THREE.Vector3(x, y - 0.1, z), top.clone().add(new THREE.Vector3(0, 0.1, 0)), 0.055, greyTimber);
-    // A little crossbar and an insulator at the top.
-    stick(top.clone().add(new THREE.Vector3(-0.12, 0, 0)), top.clone().add(new THREE.Vector3(0.12, 0, 0)), 0.02, wire, g, false);
-    poles.push(top);
-    contactShadow(scene, x, z, 0.25, 0.25, 0.35);
-  });
-  const bulbGeo = new THREE.SphereGeometry(0.032, 6, 4);
-  bulbGeo.scale(1, 1.3, 1);
-  const pools = [];
-  for (let k = 0; k < poles.length - 1; k++) {
-    const a = poles[k];
-    const b = poles[k + 1];
-    const mid = a.clone().lerp(b, 0.5);
-    mid.y -= 0.55;
-    const c = new THREE.QuadraticBezierCurve3(a, mid, b);
-    add(new THREE.TubeGeometry(c, 14, 0.007, 3), wire, 0, 0, 0, g, false);
-    const n = Math.round(a.distanceTo(b) / 0.5);
-    for (let i = 1; i < n; i++) {
-      const p = c.getPoint(i / n);
-      add(bulbGeo, bulbMat, p.x, p.y - 0.07, p.z, g, false);
-    }
-    pools.push(c.getPoint(0.5));
-  }
-  // Warm pools of light on the ground under each string at night (a cheap glow, no extra lights).
-  const poolMat = new THREE.MeshBasicMaterial({ map: T.glow, color: '#ffb060', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
-  const poolGeos = [];
-  for (const p of pools) {
-    const pg = new THREE.PlaneGeometry(3.4, 3.4);
-    pg.rotateX(-Math.PI / 2);
-    pg.translate(p.x, heightAt(p.x, p.z) + 0.06, p.z);
-    poolGeos.push(pg);
-  }
-  const poolMesh = new THREE.Mesh(poolGeos.reduce((acc, x) => (acc ? mergeTwo(acc, x) : x), null), poolMat);
-  poolMesh.renderOrder = 2;
-  poolMesh.userData.keep = true;
-  scene.add(poolMesh);
+  // ---- Festoon lights ----
+  // The strings that zig-zag over the lane here now run along every farm lane (tracks.js), so the
+  // yard's own poles are gone: one lighting style all round the farm (Will, Dec 17).
 
   // ---- The fire pit, with a retired lounge and two stumps ----
   {
@@ -330,8 +286,9 @@ export function createYard(scene, T) {
     curve.getTangentAt(t, tan);
     return [pt.x - tan.z * off, pt.z + tan.x * off];
   };
-  for (const [t, off] of [[0.02, 1.0], [0.03, -1.0], [0.55, 1.05], [0.93, -1.05], [0.95, 1.05]]) geranium(...side(t, off));
-  for (const [t, off, m] of [[0.12, 1.1, YELLOW], [0.18, -1.15, PINK], [0.33, 1.1, YELLOW], [0.4, -1.2, YELLOW], [0.62, -1.15, PINK], [0.75, 1.1, YELLOW], [0.8, -1.15, YELLOW]]) daisies(...side(t, off), m);
+  // Geraniums and daisies along the lane, the garden-side ones between the gravel and the garden wall.
+  for (const [t, off] of [[0.02, 1.0], [0.03, -1.0], [0.55, 0.98], [0.93, -1.05], [0.95, 0.98]]) geranium(...side(t, off));
+  for (const [t, off, m] of [[0.12, 0.95, YELLOW], [0.18, -1.15, PINK], [0.33, 0.95, YELLOW], [0.4, -1.2, YELLOW], [0.62, -1.15, PINK], [0.75, 0.95, YELLOW], [0.8, -1.15, YELLOW]]) daisies(...side(t, off), m);
 
   // ---- A finger post where the path bends, for anyone who's forgotten where everything is ----
   {
@@ -386,8 +343,6 @@ export function createYard(scene, T) {
   let flick = 0;
   function update(t, { night }) {
     const n = Math.max(0, night - 0.15);
-    bulbMat.emissiveIntensity = 0.05 + n * 3.4;
-    poolMat.opacity = n * 0.32;
     flick = 0.75 + Math.sin(t * 7.3) * 0.12 + Math.sin(t * 13.7 + 1) * 0.08 + Math.sin(t * 2.1) * 0.05;
     emberMat.emissiveIntensity = (0.08 + n * 2.2) * flick;
     lanternMat.emissiveIntensity = n * 2.4 * (0.92 + flick * 0.1);

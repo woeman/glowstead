@@ -18,12 +18,11 @@ function houseLocal(x, z, house) {
   return [dx * c - dz * s, dx * s + dz * c];
 }
 
-// Areas to keep clear of plants (the garden beds, Mabel, the house itself, the tank, the yard path).
+// Areas to keep clear of plants (Mabel, the house itself, the tank, the yard path).
 // Grass grows right up to the house on every side now, so only its walls and porches are kept clear.
 export function isClear(x, z, layout) {
   const { mabel, house, tank } = layout;
-  const B = BEDS_BOX;
-  if (x > B.x0 && x < B.x1 && z > B.z0 && z < B.z1) return false;
+  // (The garden beds are gone: grass grows where they stood.)
   if (Math.hypot(x - mabel.x, z - mabel.z) < 1.9) return false;
   const [lx, lz] = houseLocal(x, z, house);
   if (lx > -5.6 && lx < 5.6 && lz > -6.1 && lz < 6.2) return false;
@@ -58,6 +57,8 @@ export function isClear(x, z, layout) {
       const lx = dx * Math.cos(RH.ry) - dz * Math.sin(RH.ry);
       const lz = dx * Math.sin(RH.ry) + dz * Math.cos(RH.ry);
       if (Math.abs(lx) < RH.len / 2 + RH.rad + 0.5 && lz > -RH.rad - 0.6 && lz < RH.rad + 3.4) return false;
+      // The old fuel canopy beside it, now a shady slab with tables (Will, Dec 17).
+      if (lx > RH.len / 2 + 1.2 && lx < RH.len / 2 + 6.4 && lz > RH.rad - 0.4 && lz < RH.rad + 3.2) return false;
     }
   }
   return true;

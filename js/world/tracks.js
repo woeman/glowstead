@@ -1,19 +1,22 @@
 // The farm lanes (world/lanes.js), drawn (Will, Dec 17: one kind of path, one width, going
 // somewhere): packed red gravel, one metre wide, straight and square to the paddocks, with clean
 // edges and nothing growing through. A farm gate stands across each lane where it meets the edge of
-// the green. Little solar lights stand along the lanes where they pass lawn (not crops), and glow
-// warm after dark. A ribbon per lane and a few instanced meshes: light on phones.
+// the green. Festoon lights on timber poles zig-zag along every lane, the same strings that once
+// lit only the yard by the Galah (Will, Dec 17: "a consistent lighting style around the whole thing"),
+// and glow warm after dark. A ribbon per lane, merged poles and wires and one instanced mesh of
+// bulbs: light on phones.
 import * as THREE from 'three';
 import { canvasTex, rng, contactShadow } from './util.js';
 import { heightAt } from './ground.js';
 import { LANES, LANE_W, laneGap } from './lanes.js';
 import { tileAtPoint } from '../farmland.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Kept for ground.js and anything else that asks how far a point is from a path.
 export const TRACKS = LANES;
 export const trackGap = (x, z) => laneGap(x, z);
 
-export function createTracks(scene) {
+export function createTracks(scene, T, avoid = () => false) {
   const R = rng(909);
   // Packed red gravel, the same all the way along: a paler, worn middle, two faint wheel lines,
   // and a narrow soft edge so it sits in the grass without a hard cut.
@@ -50,7 +53,6 @@ export function createTracks(scene) {
   const mat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   const lift = (x, z) => Math.max(heightAt(x, z), heightAt(x + 0.3, z), heightAt(x - 0.3, z), heightAt(x, z + 0.3), heightAt(x, z - 0.3)) + 0.06;
   const ACROSS = [-1, -0.5, 0, 0.5, 1];
-  const lamps = [];
   const gates = [];
   const out = [];
   for (const { pts, ends } of LANES) {
@@ -85,19 +87,6 @@ export function createTracks(scene) {
           const C = ACROSS.length;
           for (let c = 0; c < C - 1; c++) ix.push(k + c, k + c + C, k + c + 1, k + c + 1, k + c + C, k + c + C + 1);
         }
-      }
-      // Solar lights every 6 m or so, swapping sides, only where the side is lawn, not a paddock.
-      let side = 1;
-      for (let d = 2.5; d < len - 1.5; d += 6) {
-        for (const sd of [side, -side]) {
-          const x = ax + dx * d - dz * (LANE_W + 0.3) * sd;
-          const z = az + dz * d + dx * (LANE_W + 0.3) * sd;
-          if (tileAtPoint(x, z) >= 0 || tileAtPoint(x - dz * 0.6 * sd, z + dx * 0.6 * sd) >= 0) continue;
-          if (laneGap(x, z) < 0.2) continue;
-          lamps.push([x, heightAt(x, z), z]);
-          break;
-        }
-        side = -side;
       }
       run += len;
     }
@@ -180,28 +169,125 @@ export function createTracks(scene) {
     contactShadow(g, 0, 0, W * 0.6, 0.35, 0.35);
   }
 
-  // ---- Solar lights ----
-  const m4 = new THREE.Matrix4();
-  const postGeo2 = new THREE.CylinderGeometry(0.022, 0.026, 0.42, 6);
-  postGeo2.translate(0, 0.21, 0);
-  const capGeo = new THREE.CylinderGeometry(0.075, 0.06, 0.07, 10);
-  capGeo.translate(0, 0.45, 0);
-  const posts = new THREE.InstancedMesh(postGeo2, new THREE.MeshStandardMaterial({ color: '#2c2c2a', roughness: 0.6, metalness: 0.5 }), Math.max(1, lamps.length));
-  const capMat = new THREE.MeshStandardMaterial({ color: '#f0e4c8', emissive: '#ffb45a', emissiveIntensity: 0, roughness: 0.4 });
-  const caps = new THREE.InstancedMesh(capGeo, capMat, Math.max(1, lamps.length));
-  lamps.forEach(([x, y, z], i) => {
-    m4.makeTranslation(x, y, z);
-    posts.setMatrixAt(i, m4);
-    caps.setMatrixAt(i, m4);
+  // ---- Festoon lights along every lane ----
+  // Grey timber poles, 2.75 m tall, stand just off the gravel and swap sides every few metres, so
+  // the strings zig-zag over the lane like the ones in the yard by the Galah always did. Poles keep
+  // off other lanes, the house, Mabel and anything else `avoid` names, and off the paddock tiles.
+  const SPACING = 5.4;
+  const OFF = LANE_W + 0.12;
+  const POLE_H = 2.75;
+  const chains = [];
+  for (const { name, pts } of LANES) {
+    if (name === 'galah') continue; // two metres long: the top lane's strings already light the step
+    const chain = [];
+    let side = 1;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [ax, az] = pts[i];
+      const [bx, bz] = pts[i + 1];
+      const len = Math.hypot(bx - ax, bz - az);
+      const dx = (bx - ax) / len;
+      const dz = (bz - az) / len;
+      const n = Math.max(1, Math.round((len - 1.2) / SPACING));
+      for (let k = 0; k <= n; k++) {
+        const d0 = 0.6 + ((len - 1.2) * k) / n;
+        // Nudge along the lane (never more than a couple of metres) until the pole has a clear spot.
+        let spot = null;
+        for (const nudge of [0, 0.7, -0.7, 1.4, -1.4, 2.1, -2.1]) {
+          const d = Math.min(len - 0.3, Math.max(0.3, d0 + nudge));
+          const x = ax + dx * d - dz * OFF * side;
+          const z = az + dz * d + dx * OFF * side;
+          if (laneGap(x, z) < 0.06 || tileAtPoint(x, z) >= 0 || avoid(x, z)) continue;
+          spot = [x, z];
+          break;
+        }
+        if (spot) chain.push(spot);
+        side = -side;
+      }
+    }
+    if (chain.length > 1) chains.push(chain);
+  }
+  const greyTimber = new THREE.MeshStandardMaterial({ map: T && T.oldWood ? T.oldWood.map : null, color: '#9a948a', roughness: 0.95 });
+  const strWire = new THREE.MeshStandardMaterial({ color: '#2a2622', roughness: 0.6, metalness: 0.5 });
+  const bulbMat = new THREE.MeshStandardMaterial({ color: '#e8d8b0', emissive: '#ffb45a', emissiveIntensity: 0.05, roughness: 0.2, metalness: 0.1 });
+  const poolMat = new THREE.MeshBasicMaterial({ map: T ? T.glow : null, color: '#ffb060', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+  const poleGeos = [];
+  const wireGeos = [];
+  const poolGeos = [];
+  const bulbs = [];
+  const up = new THREE.Vector3(0, 1, 0);
+  let nPoles = 0;
+  for (const chain of chains) {
+    const tops = chain.map(([x, z]) => {
+      const y = heightAt(x, z);
+      const pg = new THREE.CylinderGeometry(0.05, 0.058, POLE_H + 0.2, 6);
+      pg.translate(x, y + (POLE_H + 0.2) / 2 - 0.1, z);
+      poleGeos.push(pg);
+      // A little crossbar at the top, with the wire hung off it.
+      const cb = new THREE.CylinderGeometry(0.018, 0.018, 0.26, 4);
+      cb.rotateZ(Math.PI / 2);
+      cb.translate(x, y + POLE_H - 0.02, z);
+      wireGeos.push(cb);
+      contactShadow(scene, x, z, 0.25, 0.25, 0.32);
+      nPoles++;
+      return new THREE.Vector3(x, y + POLE_H, z);
+    });
+    for (let k = 0; k < tops.length - 1; k++) {
+      const a = tops[k];
+      const b = tops[k + 1];
+      const span = a.distanceTo(b);
+      const mid = a.clone().lerp(b, 0.5);
+      // A gap round the house or a lane crossing, or a string that would hang in front of Mabel: no wire.
+      if (span > 12 || avoid(mid.x, mid.z)) continue;
+      mid.y -= 0.35 + span * 0.04;
+      const c = new THREE.QuadraticBezierCurve3(a, mid, b);
+      wireGeos.push(new THREE.TubeGeometry(c, 12, 0.007, 3));
+      const nb = Math.round(span / 0.5);
+      for (let i = 1; i < nb; i++) {
+        const p = c.getPoint(i / nb);
+        bulbs.push([p.x, p.y - 0.07, p.z]);
+      }
+      const pm = c.getPoint(0.5);
+      const pl = new THREE.PlaneGeometry(3.4, 3.4);
+      pl.rotateX(-Math.PI / 2);
+      pl.translate(pm.x, heightAt(pm.x, pm.z) + 0.06, pm.z);
+      poolGeos.push(pl);
+    }
+  }
+  const strip = (geos) => geos.map((g) => {
+    const n = g.index ? g.toNonIndexed() : g;
+    for (const k of Object.keys(n.attributes)) if (!['position', 'normal', 'uv'].includes(k)) n.deleteAttribute(k);
+    return n;
   });
-  posts.count = lamps.length;
-  caps.count = lamps.length;
-  for (const o of [posts, caps]) { o.userData.keep = true; scene.add(o); }
+  const lightMeshes = [];
+  if (poleGeos.length) {
+    const poles = new THREE.Mesh(mergeGeometries(strip(poleGeos)), greyTimber);
+    poles.castShadow = true;
+    poles.receiveShadow = true;
+    lightMeshes.push(poles);
+    lightMeshes.push(new THREE.Mesh(mergeGeometries(strip(wireGeos)), strWire));
+  }
+  const bulbGeo = new THREE.SphereGeometry(0.032, 6, 4);
+  bulbGeo.scale(1, 1.3, 1);
+  const bulbMesh = new THREE.InstancedMesh(bulbGeo, bulbMat, Math.max(1, bulbs.length));
+  const m4 = new THREE.Matrix4();
+  bulbs.forEach(([x, y, z], i) => bulbMesh.setMatrixAt(i, m4.makeTranslation(x, y, z)));
+  bulbMesh.count = bulbs.length;
+  lightMeshes.push(bulbMesh);
+  if (poolGeos.length) {
+    const pools = new THREE.Mesh(mergeGeometries(strip(poolGeos)), poolMat);
+    pools.renderOrder = 2;
+    lightMeshes.push(pools);
+  }
+  for (const o of lightMeshes) { o.userData.keep = true; scene.add(o); }
   return {
     meshes: out,
     gates: gates.length,
+    poles: nPoles,
+    bulbs: bulbs.length,
     update({ night = 0 } = {}) {
-      capMat.emissiveIntensity = night * 3.2;
+      const n = Math.max(0, night - 0.15);
+      bulbMat.emissiveIntensity = 0.05 + n * 3.4;
+      poolMat.opacity = n * 0.32;
     },
   };
 }

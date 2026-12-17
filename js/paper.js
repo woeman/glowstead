@@ -220,7 +220,7 @@ function edition(dayIndex, { latest, weather, farm }) {
     const total = farm.harvested;
     farmItem = total > 0
       ? `<article class="np-small"><h4>LOCAL FARMER HARVESTS AGAIN</h4><p>${esc(`A woman at the homestead has now brought in ${total} crop${total === 1 ? '' : 's'}. Your correspondent watched from a respectful distance and is proud of her. Please keep going.`)}</p></article>`
-      : '<article class="np-small"><h4>NEW GARDEN BEDS NOTICED</h4><p>Six garden beds have been dug near the reactor. They are empty. Your correspondent is waiting, as it does, with interest.</p></article>';
+      : '<article class="np-small"><h4>PADDOCKS NOTICED</h4><p>Seven paddocks lie ready near the reactor, mown and empty. Your correspondent is waiting, as it does, with interest.</p></article>';
   }
   // The market report: the editor's tip, last week's glut, the pest, the cash rate and the budget.
   if (latest && farm && farm.market) {

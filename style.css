@@ -773,6 +773,59 @@ svg { stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round
   .boot-land, .b-far, .b-mid, .b-near, .b-fore, .b-stars .tw, .b-vent, .b-glow, .boot-grain, .boot-title, .boot-sub, .boot-screen { animation: none; }
   .boot-spores { display: none; }
 }
+/* The paintings (Will, Dec 17: "much more elegant art... rotate like what happens in Fallout"): one
+   full-bleed Glowstead painting per visit, drifting slowly, in the game's faded-print grade, with a
+   caption box like a comic panel's. Dark at the top and bottom so the title and the meter read. */
+.boot-art { position: absolute; inset: 0; overflow: hidden; background: #160c07; opacity: 0; transition: opacity 0.9s ease; }
+.boot.has-art .boot-art { opacity: 1; }
+.boot.has-art .boot-land, .boot.has-art .boot-spores { visibility: hidden; animation: none; }
+.boot-art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(12, 7, 4, 0.72) 0%, rgba(12, 7, 4, 0.18) 26%, rgba(12, 7, 4, 0) 48%, rgba(12, 7, 4, 0.25) 64%, rgba(10, 6, 3, 0.88) 100%),
+    linear-gradient(180deg, rgba(196, 120, 70, 0.12), rgba(60, 110, 100, 0.08));
+}
+.boot-panel {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  filter: saturate(0.86) sepia(0.12) contrast(0.95) brightness(0.94);
+  transform: scale(1.06);
+  transition: opacity 1.4s ease;
+  animation: bootDrift 16s ease-out forwards;
+}
+.boot-panel.on { opacity: 1; }
+@keyframes bootDrift { from { transform: scale(1.04) translate(0, 0); } to { transform: scale(1.14) translate(-1.6%, -1.2%); } }
+.boot.has-art { --b-title: #f3e2b8; --b-head: #f3e2b8; --b-title-glow: 0 0 24px rgba(255, 180, 90, 0.35), 0 2px 16px rgba(0, 0, 0, 0.85); --b-sub-shadow: 0 1px 6px rgba(0, 0, 0, 0.9); }
+.boot.has-art .boot-head { top: calc(7vh + env(safe-area-inset-top)); }
+.boot-cap {
+  display: inline-block;
+  max-width: 30em;
+  margin: 0 0 18px;
+  padding: 9px 14px 10px;
+  background: #efe3c4;
+  color: #2a1a10;
+  border: 2px solid #2a1a10;
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.55);
+  font-family: var(--plate);
+  font-size: 15px;
+  line-height: 1.35;
+  text-align: left;
+  transform: rotate(-1.2deg);
+  opacity: 0;
+}
+.boot-cap.on { animation: bootCap 0.7s 0.3s ease-out both; }
+@keyframes bootCap { from { opacity: 0; transform: rotate(-1.2deg) translateY(6px); } to { opacity: 1; transform: rotate(-1.2deg); } }
+.boot.has-art .boot-msg { font-size: 12.5px; opacity: 0.75; }
+@media (prefers-reduced-motion: reduce) {
+  .boot-panel { animation: none; transform: none; transition: none; }
+  .boot-cap.on { animation: none; opacity: 1; }
+}
 @keyframes dots { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
 @keyframes flicker { 0%, 100% { opacity: 1; } 47% { opacity: 0.92; } 48% { opacity: 1; } 83% { opacity: 0.96; } }
 @media (max-width: 420px) {

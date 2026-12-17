@@ -1,5 +1,5 @@
 // Offline support: keep a copy of the game's files so it opens without a connection.
-const CACHE = 'glowstead-v1.7.0';
+const CACHE = 'glowstead-v1.8.0';
 const FILES = [
   './', 'index.html', 'style.css', 'ui-polish.css', 'tutorial.css', 'js/tutorial-credit.js', 'manifest.webmanifest',
   'js/main.js', 'js/music.js', 'js/state.js', 'js/study.js', 'js/economy.js', 'js/gazette-lines.js', 'js/gazette-greening.js', 'js/world/pond.js', 'js/world/tracks.js', 'js/world/dinghy.js', 'js/farmland.js', 'js/farmland-data.js', 'js/farmland-7.js', 'js/world/lanes.js', 'js/crops.js', 'js/crop-cards.js', 'js/scene3d.js',
@@ -10,7 +10,7 @@ const FILES = [
   'vendor/addons/objects/Sky.js', 'vendor/addons/utils/BufferGeometryUtils.js',
   'vendor/addons/postprocessing/EffectComposer.js', 'vendor/addons/postprocessing/RenderPass.js', 'vendor/addons/postprocessing/UnrealBloomPass.js',
   'vendor/addons/postprocessing/OutputPass.js', 'vendor/addons/postprocessing/ShaderPass.js', 'vendor/addons/postprocessing/MaskPass.js', 'vendor/addons/postprocessing/Pass.js',
-  'vendor/addons/shaders/CopyShader.js', 'vendor/addons/shaders/LuminosityHighPassShader.js', 'vendor/addons/shaders/OutputShader.js', 'js/world/post.js', 'js/world/junk.js', 'js/world/posters.js', 'js/gags.js', 'js/paper.js', 'js/paper-util.js', 'js/paper-shout.js', 'js/paper-hours.js', 'js/paper-post.js', 'js/world/diner.js', 'js/world/quality.js', 'js/world/yard.js', 'js/world/phototex.js', 'js/world/sculpt.js', 'js/world/meshy.js', 'art/models/farmer.bin', 'art/models/models.json', 'vendor/addons/loaders/GLTFLoader.js',
+  'vendor/addons/shaders/CopyShader.js', 'vendor/addons/shaders/LuminosityHighPassShader.js', 'vendor/addons/shaders/OutputShader.js', 'js/world/post.js', 'js/world/junk.js', 'js/world/posters.js', 'js/gags.js', 'js/paper.js', 'js/paper-util.js', 'js/paper-shout.js', 'js/paper-hours.js', 'js/paper-post.js', 'js/world/diner.js', 'js/world/quality.js', 'js/world/yard.js', 'js/world/garden.js', 'js/world/phototex.js', 'js/world/sculpt.js', 'js/world/meshy.js', 'art/models/farmer.bin', 'art/models/models.json', 'vendor/addons/loaders/GLTFLoader.js',
   'vendor/fonts/saira-stencil.woff2', 'vendor/fonts/share-tech-mono.woff2', 'vendor/fonts/barlow-cond-500.woff2', 'vendor/fonts/barlow-cond-700.woff2', 'vendor/fonts/oldstandard.woff2', 'vendor/fonts/oldstandard-bold.woff2', 'vendor/fonts/oldstandard-italic.woff2', 'vendor/fonts/unifraktur.woff2', 'vendor/fonts/special-elite.woff2', 'vendor/fonts/limelight.woff2', 'vendor/fonts/poiret-one.woff2',
   'art/ads/southern-shade.jpg', 'art/ads/cockys-pies.jpg', 'art/ads/harbour-glimpses.jpg', 'art/ads/mallee-flywire.jpg', 'art/ads/sunland-plaza.jpg', 'art/ads/long-paddock-mobile.jpg', 'art/ads/magpie-mutual.jpg', 'art/ads/border-fry.jpg', 'art/ads/nullarbor-bullet.jpg', 'art/ads/barra-box.jpg',
   'art/crops/sparkbeet.jpg', 'art/crops/duskspud.jpg', 'art/crops/lantern.jpg', 'art/crops/wheat.jpg', 'art/crops/sherbetpea.jpg', 'art/crops/prize.jpg', 'art/crops/miragemelon.jpg', 'art/crops/embercorn.jpg', 'art/crops/frostradish.jpg',

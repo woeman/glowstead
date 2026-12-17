@@ -23,6 +23,7 @@ import { createDiner } from './world/diner.js';
 import { createYard, YARD_PATH } from './world/yard.js';
 import { createPond } from './world/pond.js';
 import { createTracks } from './world/tracks.js';
+import { createGarden } from './world/garden.js';
 import { swapPair, underpaint, streakUnder } from './world/phototex.js';
 import { heightAt, BACK_POND, GUMS } from './world/ground.js';
 import { FIELD_POS, fieldBox, fieldOf, tileAtPoint } from './farmland.js';
@@ -33,7 +34,9 @@ const TARGET = new THREE.Vector3(0.9, 1.9, 0.4);
 
 // Where everything sits. Metres; +z is towards the camera at the start.
 const LAYOUT = {
-  beds: BED_Z.flatMap((z) => BED_X.map((x) => ({ x, z }))),
+  // The six little garden beds by the house are gone (Will, Dec 17: "Please lose it"): their ground is lawn.
+  // BED_X and BED_Z only say where they stood, for older code that still reads them.
+  beds: [],
   // Mabel stands by the rainwater tank now, tucked in with the house's things (Will, Dec 12),
   // so the west side of the yard is open ground.
   mabel: { x: 5.0, z: -4.3, cableTo: [] },
@@ -233,7 +236,24 @@ export function createScene(canvas) {
   const pond = createPond(scene, T);
   // The big pond out the back, with a dinghy tied up on it.
   const backPond = createPond(scene, T, BACK_POND, { seed: 777, dinghy: true });
-  const tracks = createTracks(scene);
+  // The homestead's walled garden (Will, Dec 17), on the lawn round the cottage.
+  createGarden(scene, T, { house: LAYOUT.house });
+  // Festoon lights on every lane; their poles keep clear of the cottage, Mabel, the tank and the Galah.
+  const H0 = LAYOUT.house;
+  const hc = Math.cos(H0.ry);
+  const hs = Math.sin(H0.ry);
+  const D0 = LAYOUT.roadhouse;
+  const tracks = createTracks(scene, T, (x, z) => {
+    const dx = x - H0.x;
+    const dz = z - H0.z;
+    const lx = dx * hc - dz * hs;
+    const lz = dx * hs + dz * hc;
+    if (Math.abs(lx) < 6.1 && lz > -6.2 && lz < 8.3) return true;
+    if (Math.hypot(x - LAYOUT.mabel.x, z - LAYOUT.mabel.z) < 2.6) return true;
+    if (Math.hypot(x - LAYOUT.tank.x, z - LAYOUT.tank.z) < 1.6) return true;
+    if (D0 && Math.abs(x - D0.x) < D0.len / 2 + 4.5 && z < D0.z + D0.rad + 2.6 && z > D0.z - D0.rad - 1) return true;
+    return false;
+  });
   bakeContactShadows(scene);
   bakeStatic(scene);
   fixAllNormals(scene);
