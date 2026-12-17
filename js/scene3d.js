@@ -24,8 +24,8 @@ import { createYard, YARD_PATH } from './world/yard.js';
 import { createPond } from './world/pond.js';
 import { createTracks } from './world/tracks.js';
 import { swapPair, underpaint, streakUnder } from './world/phototex.js';
-import { heightAt, layoutField, BACK_POND, GUMS } from './world/ground.js';
-import { FIELD_COUNT } from './state.js';
+import { heightAt, BACK_POND, GUMS } from './world/ground.js';
+import { FIELD_POS, fieldBox, tileAtPoint } from './farmland.js';
 
 const BED_X = [-0.5, 2.0, 4.5];
 const BED_Z = [-1.0, 1.0];
@@ -87,7 +87,9 @@ const LAYOUT = {
   ],
 };
 
-LAYOUT.field.spots = layoutField(LAYOUT, LAYOUT.field, FIELD_COUNT);
+// The fields (farmland.js): seventeen even paddocks of 5 x 4 tiles, all on one grid.
+LAYOUT.field.spots = FIELD_POS.map((q) => ({ x: q.x, z: q.z }));
+LAYOUT.field.spots.near = FIELD_POS.length;
 
 // ---------- light through the day ----------
 const KEYS = [
@@ -411,13 +413,15 @@ export function createScene(canvas) {
   function focusOn(kind, i) {
     let at;
     if (kind === 'reactor') at = new THREE.Vector3(LAYOUT.mabel.x, 1.2, LAYOUT.mabel.z);
+    else if (kind === 'field') { const b = fieldBox(i); at = new THREE.Vector3(b.x, heightAt(b.x, b.z) + 0.3, b.z); }
     else at = new THREE.Vector3(LAYOUT.beds[i].x, 0.45, LAYOUT.beds[i].z);
     if (!focused) back = { t: controls.target.clone(), p: camera.position.clone() };
     focused = { kind, i };
     controls.minDistance = 2.5;
     // Keep looking from roughly the same side, but come in closer and a little higher.
     const dir = camera.position.clone().sub(controls.target).setY(0).normalize();
-    const close = home.portrait ? (kind === 'reactor' ? 7 : 6.2) : (kind === 'reactor' ? 6 : 5);
+    // A whole field is about 6 m by 5 m, so stand further back for one.
+    const close = kind === 'field' ? (home.portrait ? 11.5 : 9) : home.portrait ? (kind === 'reactor' ? 7 : 6.2) : (kind === 'reactor' ? 6 : 5);
     const toP = at.clone().addScaledVector(dir, close * 0.82).add(new THREE.Vector3(0, close * 0.55, 0));
     // On phones the sheet covers the bottom half of the screen, so the bed has to sit in the top
     // half. Aim at a spot on the ground just in front of it, found by trying the finished view (with
@@ -566,6 +570,7 @@ export function createScene(canvas) {
   const projV = new THREE.Vector3();
   function project(kind, i) {
     if (kind === 'reactor') projV.set(LAYOUT.mabel.x, 3.1, LAYOUT.mabel.z);
+    else if (kind === 'field') { const b = fieldBox(i); projV.set(b.x, heightAt(b.x, b.z) + 0.9, b.z - b.d / 2); }
     else projV.set(LAYOUT.beds[i].x, 1.25, LAYOUT.beds[i].z);
     const d = camera.position.distanceTo(projV);
     projV.project(camera);
@@ -579,7 +584,21 @@ export function createScene(canvas) {
     ndc.set((x / vw) * 2 - 1, -(y / vh) * 2 + 1);
     ray.setFromCamera(ndc, camera);
     const hits = ray.intersectObjects(hitTargets, false);
-    return hits.length ? hits[0].object.userData : null;
+    if (!hits.length) return null;
+    const u = hits[0].object.userData;
+    if (u.kind !== 'field') return u;
+    // Which tile of the field is under the finger: where the ray meets the ground there.
+    const b = fieldBox(u.index);
+    const y0 = heightAt(b.x, b.z);
+    const o = ray.ray.origin;
+    const d = ray.ray.direction;
+    let tile = -1;
+    if (Math.abs(d.y) > 1e-4) {
+      const k = (y0 - o.y) / d.y;
+      const at = tileAtPoint(o.x + d.x * k, o.z + d.z * k);
+      if (at >= 0 && FIELD_POS[at].f === u.index) tile = at;
+    }
+    return { kind: 'field', index: u.index, tile };
   }
 
   // ---------- per frame ----------
@@ -628,7 +647,7 @@ export function createScene(canvas) {
 
     const wake = info.wakeAt ? Math.max(0, 1 - (t - info.wakeAt) / 2.5) : 0;
     mabel.update(t, { dormant, fuelFrac, night, wake });
-    beds.update(t, { state, now: info.now, night, dormant, selected: info.selected, wind, showcase: !!info.showcase, camera });
+    beds.update(t, { state, now: info.now, night, dormant, selected: info.selected, fieldSel: info.fieldSel || null, wind, showcase: !!info.showcase, camera });
     ground.setFieldOwned(beds.fieldOwned(state, !!info.showcase));
     buildings.update(t, { night, wind });
     people.update(t, { night });

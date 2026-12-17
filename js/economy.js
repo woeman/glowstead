@@ -457,8 +457,7 @@ export function balance(s) {
     const c = CROPS[p.crop];
     growing += c.price * c.yield * Math.min(1, p.growth / c.growH);
   }
-  const owned = (s.fields || []).filter((f) => f.owned).length;
-  const kit = (E.tractor ? 300 : 0) + E.animals.chooks * 25 + E.animals.goats * 60 + E.animals.trees.length * 45 + Math.max(0, owned - 6) * 25;
+  const kit = (E.tractor ? 300 : 0) + E.animals.chooks * 25 + E.animals.goats * 60 + E.animals.trees.length * 45;
   const assets = s.cash + stock + growing + kit;
   return { cash: s.cash, stock: Math.round(stock), growing: Math.round(growing), kit, assets: Math.round(assets), loan: E.loan, equity: Math.round(assets - E.loan) };
 }

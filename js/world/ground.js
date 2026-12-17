@@ -50,8 +50,10 @@ export function isClear(x, z, layout) {
   return true;
 }
 
-// The farm's tiles: one square of ground for each tile on the fields map, laid out on a grid that
-// spreads outwards from the garden beds, so the first tiles you own are the ones by the house and
+// Where the farm's tiles may go: every square of the grid that is on the green and clear of the house,
+// the beds, the yard, the tracks, the road and the ponds. The fields (farmland.js) are laid on these
+// squares (tests/layout.test.mjs checks it). Before Dec 17 the tiles themselves were laid out here,
+// spreading outwards from the garden beds, so the first tiles you own are the ones by the house and
 // the farm grows out across the open ground from there. Nothing fenced: tiles you haven't taken on
 // yet are just grass.
 export function layoutField(layout, F, count) {
@@ -924,7 +926,8 @@ export function createGround(scene, T, layout) {
   (layout.beds || []).forEach((b, k) => patches.push({ x: b.x, z: b.z, w: 2.5, d: 2.0, at: tileN + k }));
   if (patches.length) {
     const PER = Math.round(30 * Math.max(0.5, SCENERY.grass));
-    const counts = patches.map((p) => Math.max(PER, Math.round((PER * p.w * p.d) / (F.step * F.step))));
+    // The field tiles get a lighter cover than the beds: there are hundreds of them.
+    const counts = patches.map((p) => (p.at < tileN ? Math.round(PER * 0.6) : Math.max(PER, Math.round((PER * p.w * p.d) / (F.step * F.step)))));
     const start = [];
     let total = 0;
     for (const n of counts) { start.push(total); total += n; }

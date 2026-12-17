@@ -9,8 +9,9 @@ import {
   newState, simulate, plant, water, harvest, refuel, isRipe, isDormant,
   hoursLeft, parseSave, serialise, HOUR, DAY, FUEL_MAX_H,
   START_FUEL_H, FUEL_RIGHT_H, FUEL_TRY_H, XP_RIGHT, XP_TRY, answer, startFocus, finishFocus, focusLeftMin, studyDays, dayKey,
-  FIELD_POS, FIELD_MAP, WIDE_TILES, MOVED_FROM_642, MOVED_FROM_760, MOVED_FROM_1014, TILE_LAYOUT, PADDOCKS, FIELD_COUNT, weekIndex, seasonOf, fairOpen, nextFair, soilAfter, yieldOf, neighbours, WEEK, LOAN_RATE, loanRate, cashRate, pestFamily, buyTile, tilePrice, START_TILES, INSURE_PREMIUM, INSURE_PAYOUT, HANDS,
+  FIELD_POS, FIELDS, PER_FIELD, FIELD_W, FIELD_H, tilesOf, rowOf, MOVED_FROM_642, MOVED_FROM_760, MOVED_FROM_1014, TILE_LAYOUT, FIELD_COUNT, weekIndex, seasonOf, fairOpen, nextFair, soilAfter, yieldOf, neighbours, WEEK, LOAN_RATE, loanRate, cashRate, pestFamily, clearTile, plantMany, harvestMany, waterMany, clearMany, INSURE_PREMIUM, INSURE_PAYOUT, HANDS,
 } from '../js/state.js';
+import { FROM_LAYOUT_5, tileAtPoint } from '../js/farmland.js';
 import {
   sell, quote, demand, marketPrice, sellAllAtStall, buySeeds, inShop, cook, buyAnimal, offers, acceptContract, deliver,
   insure, buyTractor, repay, hire, enterFair, rivals, supplyMise, miseWants, netWorth, totalXP, profile, good, glut, plantedShare, tipFor, gazette, outlook, budgetFor, BUDGETS, books, balance, cashDays, addRule, runRules, checkRule, ruleCode, challengeFor, tryChallenge, runQuery, challengeDone,
@@ -118,24 +119,21 @@ test('saves round-trip through export and import', () => {
   assert.throws(() => parseSave('{"hello":1}'));
 });
 
-test('the whole map fits in a small save: untouched tiles are left off and come back on loading', () => {
+test('the whole farm fits in a small save: bare tiles are left off and come back on loading', () => {
   const s = calm(T0);
-  s.cash = 1000;
   const far = FIELD_COUNT - 3;
-  assert.ok(buyTile(s, T0, far));
+  assert.ok(plant(s, T0, far, 'wheat', 'fields'));
   const text = serialise(s);
-  assert.ok(text.length < 20000 + 140 * far, 'the untouched tiles after it are left off');
+  assert.ok(text.length < 20000 + 140 * far, 'the bare tiles after it are left off');
   const back = parseSave(text);
   assert.equal(back.fields.length, FIELD_COUNT);
-  assert.ok(back.fields[far].owned);
-  assert.ok(!back.fields[far + 1].owned && !back.fields[100].owned);
-  assert.ok(back.fields.slice(0, START_TILES).every((f) => f.owned));
-  // A fresh farm's save leaves off everything past the six starting tiles.
+  assert.equal(back.fields[far].crop, 'wheat');
+  assert.ok(back.fields.every((f) => f.owned));
+  // A fresh farm's save leaves off every tile.
   const fresh = JSON.parse(serialise(calm(T0)));
-  assert.equal(fresh.fields.length, START_TILES);
+  assert.equal(fresh.fields.length, 0);
   assert.equal(parseSave(JSON.stringify(fresh)).fields.length, FIELD_COUNT);
 });
-
 test('a weekly player never stalls: visit, refuel, harvest, replant for 8 weeks', () => {
   const s = calm(T0);
   refuel(s, T0); // a first study session fills the tank
@@ -439,22 +437,50 @@ test('saves from before the economy load with cash and soil', () => {
 });
 
 
-test('field tiles: six to start, more to buy, and they grow like the beds', () => {
+test('field tiles: every one is yours from the start, and they grow like the beds', () => {
   const s = calm(T0);
   refuel(s, T0);
   assert.equal(s.fields.length, FIELD_COUNT);
-  assert.equal(s.fields.filter((f) => f.owned).length, START_TILES);
-  assert.equal(plant(s, T0, 10, 'wheat', 'fields'), false); // not yours yet
-  assert.ok(buyTile(s, T0, 10));
-  assert.equal(s.cash, 150 - tilePrice(START_TILES));
+  assert.ok(s.fields.every((f) => f.owned && !f.crop));
+  const cash = s.cash;
   assert.ok(plant(s, T0, 10, 'wheat', 'fields'));
+  assert.equal(s.cash, cash);
   simulate(s, T0 + 24 * HOUR);
   const got = harvest(s, T0 + 24 * HOUR, 10, 'fields');
   assert.ok(got.amount >= 4);
   assert.equal(s.fields[10].last, 'grain');
-  assert.deepEqual(neighbours(0, 'fields').sort((a, b) => a - b), [1, 3]);
+  // Tile 0 is a field's north-west corner: its neighbours are the tile east and the tile south.
+  assert.deepEqual(neighbours(0, 'fields').sort((a, b) => a - b), [1, FIELD_W]);
 });
-
+test('batches: plant, water, harvest and clear a whole field at once, as if done tile by tile', () => {
+  const s = calm(T0);
+  refuel(s, T0);
+  s.seeds.wheat = 25;
+  const field = tilesOf(2);
+  assert.equal(field.length, PER_FIELD);
+  // Seed runs out part way: the rest stay empty.
+  assert.equal(plantMany(s, T0, field, 'wheat'), 20);
+  assert.equal(s.seeds.wheat, 5);
+  assert.equal(plantMany(s, T0, field, 'wheat'), 0, 'nothing to plant twice');
+  assert.equal(waterMany(s, T0, rowOf(2, 0)), FIELD_W);
+  assert.ok(s.fields[rowOf(2, 0)[0]].wetUntil > T0 && !s.fields[rowOf(2, 1)[0]].wetUntil);
+  // Not ripe yet: nothing to harvest.
+  assert.equal(harvestMany(s, T0, field).length, 0);
+  const t = T0 + 30 * HOUR;
+  const crate = s.crate.wheat || 0;
+  const got = harvestMany(s, t, field);
+  assert.equal(got.length, 20);
+  assert.equal(s.crate.wheat - crate, got.reduce((n, g) => n + g.amount, 0));
+  assert.equal(s.harvests, 20);
+  assert.ok(field.every((i) => !s.fields[i].crop && s.fields[i].last === 'grain'));
+  // Clearing digs out growing crops without a harvest, and keeps the soil.
+  plantMany(s, t, rowOf(2, 3), 'wheat');
+  const soil = s.fields[rowOf(2, 3)[0]].soil;
+  assert.equal(clearMany(s, t, field), FIELD_W);
+  assert.equal(clearTile(s, t, field[0], 'fields'), false);
+  assert.equal(s.fields[rowOf(2, 3)[0]].soil, soil);
+  assert.equal(s.harvests, 20);
+});
 test('planting one crop everywhere floods the market for it', () => {
   const s = calm(T0);
   for (let i = 0; i < 6; i++) { s.plots[i].crop = 'wheat'; s.fields[i].crop = 'wheat'; }
@@ -524,13 +550,15 @@ test('the shed computer: rules are checked like code, then run over the fields',
   assert.ok(addRule(s, { when: 'empty', then: 'plant', crop: 'saltbush' }));
   assert.ok(addRule(s, { when: 'ripe', then: 'harvest' }));
   assert.equal(addRule(s, { when: 'ripe', then: 'water' }), false);
-  s.seeds.saltbush = 20;
+  s.seeds.saltbush = 6; // every tile is the farm's now: six seeds plant six tiles
   const d = runRules(s, T0);
   assert.equal(d.plant, 6);
   const d2 = runRules(s, T0 + 4 * HOUR);
   assert.equal(d2.harvest, 6);
   assert.equal(d2.plant, 0); // the harvest rule runs after the plant rule
-  assert.equal(runRules(s, T0 + 4 * HOUR).plant, 6);
+  const back = s.seeds.saltbush; // the harvest gave seed back
+  assert.ok(back >= 6);
+  assert.equal(runRules(s, T0 + 4 * HOUR).plant, back);
 });
 
 test('the weekly challenge changes each Monday and pays once', () => {
@@ -553,123 +581,105 @@ test('the weekly challenge changes each Monday and pays once', () => {
 });
 
 
-test('paddock map: every square that is not a tree, creek, track, shed or dam can be farmed, house beds first', () => {
-  const ground = FIELD_MAP.join('').replace(/[T~=SD]/g, '').length;
-  assert.equal(FIELD_POS.length, ground);
-  assert.ok(FIELD_POS.length > 70);
-  // The old fenced paddocks keep their tile numbers; the open ground comes after them.
-  assert.ok(FIELD_POS.slice(0, 36).every((q) => q.pad !== 'o'));
-  assert.ok(FIELD_POS.slice(36, 136).every((q) => q.pad === 'o'));
-  // The wider farm (the whole green out to the dunes) comes after everything else.
-  assert.ok(FIELD_POS.slice(136).every((q) => q.pad === 'w'));
-  assert.equal(FIELD_POS.length - 136, WIDE_TILES);
-  assert.ok(FIELD_POS.slice(0, START_TILES).every((q) => q.pad === 'h'));
-  for (const q of FIELD_POS) assert.ok(PADDOCKS[FIELD_MAP[q.r][q.c]]);
-  // every tile touches at least one other, and neighbours are symmetric
+test('the fields: even 5 by 4 paddocks, every tile on its own square, neighbours only inside a field', () => {
+  assert.equal(FIELD_COUNT, FIELDS.length * PER_FIELD);
+  assert.equal(PER_FIELD, FIELD_W * FIELD_H);
+  const squares = new Set(FIELD_POS.map((q) => `${q.c},${q.r}`));
+  assert.equal(squares.size, FIELD_COUNT);
   FIELD_POS.forEach((q, i) => {
+    assert.equal(q.f, Math.floor(i / PER_FIELD));
+    assert.equal(tileAtPoint(q.x, q.z), i);
     const n = neighbours(i, 'fields');
-    assert.ok(n.length > 0, `tile ${i} is alone`);
-    for (const j of n) assert.ok(neighbours(j, 'fields').includes(i));
+    assert.ok(n.length >= 2 && n.length <= 4, `tile ${i}`);
+    for (const j of n) {
+      assert.equal(FIELD_POS[j].f, q.f, 'neighbours stay in the field');
+      assert.ok(neighbours(j, 'fields').includes(i));
+    }
   });
-  const s = calm(T0);
-  assert.equal(s.fields.length, FIELD_COUNT);
+  // Fields never touch: there is a path between any two.
+  for (const a of FIELDS) for (const b of FIELDS) {
+    if (a === b) continue;
+    const apart = b.c >= a.c + FIELD_W + 1 || a.c >= b.c + FIELD_W + 1 || b.r >= a.r + FIELD_H + 1 || a.r >= b.r + FIELD_H + 1;
+    assert.ok(apart, `${a.name} and ${b.name} touch`);
+  }
 });
-test('saves from before the open ground keep their tiles and get the new ground unbought', () => {
+// Where a tile of the old scattered farm (layout 5) ends up on the fields, if a field covers it.
+const to6 = (j) => FROM_LAYOUT_5.indexOf(j);
+test('saves from the scattered farm move onto the fields and keep every crop', () => {
   const old = calm(T0);
-  old.fields = old.fields.slice(0, 36);
-  old.fields[10].owned = true;
+  old.tileLayout = 5;
+  old.fields = Array.from({ length: 1038 }, (_, i) => Object.assign({}, old.fields[0], { owned: i < 6, crop: null }));
+  const covered = FROM_LAYOUT_5[7];
+  const left = [0, 3, 1037].filter((j) => to6(j) < 0);
+  assert.equal(left.length, 3);
+  for (const j of [covered, ...left]) Object.assign(old.fields[j], { owned: true, crop: 'wheat', growth: 5 });
+  old.fields[covered].soil = 1.2;
+  const cash = old.cash;
+  const seeds = old.seeds.wheat;
+  const back = parseSave(serialise(old));
+  assert.equal(back.tileLayout, TILE_LAYOUT);
+  assert.equal(back.fields.length, FIELD_COUNT);
+  assert.ok(back.fields.every((f) => f.owned));
+  assert.equal(back.fields[7].crop, 'wheat');
+  assert.equal(back.fields[7].soil, 1.2);
+  assert.equal(back.fields.filter((f) => f.crop === 'wheat').length, 4);
+  assert.equal(back.cash, cash);
+  assert.equal(back.seeds.wheat, seeds);
+  // Loading again changes nothing.
+  assert.deepEqual(parseSave(serialise(back)).fields, back.fields);
+  assert.equal(new Set(FROM_LAYOUT_5).size, FIELD_COUNT);
+  assert.ok(FROM_LAYOUT_5.every((j) => j >= 0 && j < 1038));
+});
+test('crops that no longer fit on the fields come back as seed', () => {
+  const old = calm(T0);
+  old.tileLayout = 5;
+  old.fields = Array.from({ length: 1038 }, () => Object.assign({}, old.fields[0], { owned: true, crop: 'wheat' }));
+  const seeds = old.seeds.wheat;
+  const back = parseSave(serialise(old));
+  assert.equal(back.fields.filter((f) => f.crop).length, FIELD_COUNT);
+  assert.equal(back.seeds.wheat, seeds + 1038 - FIELD_COUNT);
+});
+test('a short save from before the open ground still loads onto the fields', () => {
+  const old = calm(T0);
+  delete old.tileLayout;
+  old.fields = Array.from({ length: 36 }, (_, i) => Object.assign({}, old.fields[0], { owned: i < 6 }));
   old.fields[10].crop = 'wheat';
   const back = parseSave(serialise(old));
   assert.equal(back.fields.length, FIELD_COUNT);
-  assert.equal(back.fields[10].crop, 'wheat');
-  assert.ok(back.fields[10].owned);
-  assert.ok(back.fields.slice(36).every((f) => !f.owned && !f.crop));
-  assert.equal(back.fields.filter((f) => f.owned).length, START_TILES + 1);
+  assert.equal(back.fields.filter((f) => f.crop === 'wheat').length, 1);
+  assert.ok(back.fields.every((f) => f.owned));
 });
-// Where a tile of the 642-tile farm ends up today (layout 2, then 3, then 4).
-const from642 = (i) => MOVED_FROM_1014[MOVED_FROM_760[MOVED_FROM_642[i]]];
 test('saves from the 691-tile farm lose only the tiles under the back pond and the roadhouse track', () => {
   const old = calm(T0);
   delete old.tileLayout;
-  // A 691-tile save: a wheat tile before the gone ones, one under the pond, one after it.
-  old.fields = Array.from({ length: 691 }, (_, i) => Object.assign({}, old.fields[0], { owned: i < START_TILES, crop: null }));
+  old.fields = Array.from({ length: 691 }, (_, i) => Object.assign({}, old.fields[0], { owned: i < 6, crop: null }));
   for (const i of [300, 570, 690]) Object.assign(old.fields[i], { owned: true, crop: 'wheat' });
   const cash = old.cash;
   const seeds = old.seeds.wheat || 0;
   const back = parseSave(serialise(old));
   assert.equal(back.fields.length, FIELD_COUNT);
-  assert.equal(back.fields[from642(300)].crop, 'wheat');
-  // 690 had 49 gone tiles before it, all of them; then layout 3 moved it.
-  assert.equal(back.fields[from642(690 - 49)].crop, 'wheat');
   assert.equal(back.fields.filter((f) => f.crop).length, 2);
   assert.equal(back.cash, cash + 30);
   assert.equal(back.seeds.wheat, seeds + 1);
-  // Loading again changes nothing.
   assert.deepEqual(parseSave(serialise(back)).fields, back.fields);
 });
-test('saves from the 642-tile farm keep every tile at the same spot on the ground', () => {
-  const old = calm(T0);
-  old.tileLayout = 2;
-  old.fields = Array.from({ length: 642 }, (_, i) => Object.assign({}, old.fields[0], { owned: i < START_TILES, crop: null }));
-  for (const i of [5, 200, 500, 641]) Object.assign(old.fields[i], { owned: true, crop: 'wheat' });
-  const cash = old.cash;
-  const back = parseSave(serialise(old));
-  assert.equal(back.fields.length, FIELD_COUNT);
-  assert.equal(back.tileLayout, TILE_LAYOUT);
-  for (const i of [5, 200, 500, 641]) {
-    assert.equal(back.fields[from642(i)].crop, 'wheat');
-    assert.ok(back.fields[from642(i)].owned);
+test('saves from the 642, 760 and 1014-tile farms keep every crop', () => {
+  for (const [layout, n] of [[2, 642], [3, 760], [4, 1014]]) {
+    const old = calm(T0);
+    old.tileLayout = layout;
+    old.fields = Array.from({ length: n }, (_, i) => Object.assign({}, old.fields[0], { owned: i < 6, crop: null }));
+    for (const i of [5, 200, n - 1]) Object.assign(old.fields[i], { owned: true, crop: 'wheat' });
+    const cash = old.cash;
+    const back = parseSave(serialise(old));
+    assert.equal(back.fields.length, FIELD_COUNT);
+    assert.equal(back.tileLayout, TILE_LAYOUT);
+    assert.equal(back.fields.filter((f) => f.crop).length, 3, `layout ${layout}`);
+    assert.equal(back.cash, cash);
+    assert.deepEqual(parseSave(serialise(back)).fields, back.fields);
   }
-  assert.equal(back.fields.filter((f) => f.crop).length, 4);
-  assert.equal(back.fields.filter((f) => f.owned).length, START_TILES + 4 - (5 < START_TILES ? 1 : 0));
-  assert.equal(back.cash, cash);
   assert.equal(new Set(MOVED_FROM_642).size, 642);
-  for (let i = 0; i < 136; i++) assert.equal(MOVED_FROM_642[i], i);
-  // Loading again changes nothing.
-  assert.deepEqual(parseSave(serialise(back)).fields, back.fields);
-});
-test('saves from the 760-tile farm keep every tile at the same spot on the ground', () => {
-  const old = calm(T0);
-  old.tileLayout = 3;
-  old.fields = Array.from({ length: 760 }, (_, i) => Object.assign({}, old.fields[0], { owned: i < START_TILES, crop: null }));
-  for (const i of [28, 103, 300, 759]) Object.assign(old.fields[i], { owned: true, crop: 'wheat' });
-  const cash = old.cash;
-  const back = parseSave(serialise(old));
-  assert.equal(back.fields.length, FIELD_COUNT);
-  assert.equal(back.tileLayout, TILE_LAYOUT);
-  for (const i of [28, 103, 300, 759]) {
-    assert.equal(back.fields[MOVED_FROM_1014[MOVED_FROM_760[i]]].crop, 'wheat');
-    assert.ok(back.fields[MOVED_FROM_1014[MOVED_FROM_760[i]]].owned);
-  }
-  assert.equal(back.fields.filter((f) => f.crop).length, 4);
-  assert.equal(back.cash, cash);
-  assert.equal(MOVED_FROM_760.length, 760);
   assert.equal(new Set(MOVED_FROM_760).size, 760);
-  assert.ok(MOVED_FROM_760.every((j) => j >= 0 && j < FIELD_COUNT));
-  for (let i = 0; i < 136; i++) assert.equal(MOVED_FROM_760[i], i);
-  assert.deepEqual(parseSave(serialise(back)).fields, back.fields);
-});
-test('saves from the 1014-tile farm keep every tile at the same spot on the ground', () => {
-  const old = calm(T0);
-  old.tileLayout = 4;
-  old.fields = Array.from({ length: 1014 }, (_, i) => Object.assign({}, old.fields[0], { owned: i < START_TILES, crop: null }));
-  for (const i of [8, 98, 140, 500, 1013]) Object.assign(old.fields[i], { owned: true, crop: 'wheat' });
-  const cash = old.cash;
-  const back = parseSave(serialise(old));
-  assert.equal(back.fields.length, FIELD_COUNT);
-  assert.equal(back.tileLayout, TILE_LAYOUT);
-  for (const i of [8, 98, 140, 500, 1013]) {
-    assert.equal(back.fields[MOVED_FROM_1014[i]].crop, 'wheat');
-    assert.ok(back.fields[MOVED_FROM_1014[i]].owned);
-  }
-  assert.equal(back.fields.filter((f) => f.crop).length, 5);
-  assert.equal(back.fields.filter((f) => f.owned).length, START_TILES + 5);
-  assert.equal(back.cash, cash);
-  assert.equal(MOVED_FROM_1014.length, 1014);
   assert.equal(new Set(MOVED_FROM_1014).size, 1014);
-  assert.ok(MOVED_FROM_1014.every((j) => j >= 0 && j < FIELD_COUNT));
-  for (let i = 0; i < 136; i++) assert.equal(MOVED_FROM_1014[i], i);
-  assert.deepEqual(parseSave(serialise(back)).fields, back.fields);
 });
 test('the week ahead: the Gazette outlook comes true next week', () => {
   for (let k = 0; k < 40; k++) {

@@ -1,5 +1,5 @@
-// The farm's tiles in 3D (ground.js) and on the Fields map (state.js) must agree, and the first tiles
-// must stay where older saves expect them. Run: node --import ./tests/three-hook.mjs tests/layout.test.mjs
+// The fields (farmland.js) must sit on ground that can be farmed: every tile on a square that
+// ground.js counts as open green, clear of the house, the beds, the yard, the tracks, the road and the ponds. Run: node --import ./tests/three-hook.mjs tests/layout.test.mjs
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -17,11 +17,13 @@ const b = src.indexOf('\n};', a);
 const pre = src.slice(src.indexOf('const BED_X'), src.indexOf('const TARGET'));
 const LAYOUT = new Function('YARD_PATH', 'ROAD', 'roadPoles', 'GUMS', pre + src.slice(a, b + 3).replace('const LAYOUT =', 'return'))(YARD_PATH, D.ROAD, D.roadPoles, ground.GUMS);
 
-const all = ground.layoutField(LAYOUT, LAYOUT.field, null);
-assert.equal(all.length, state.FIELD_COUNT, `ground.js lays out ${all.length} tiles, the Fields map has ${state.FIELD_COUNT}: set WIDE_TILES to ${all.length - (state.FIELD_COUNT - state.WIDE_TILES)}`);
-assert.equal(all.near, state.FIELD_COUNT - state.WIDE_TILES, 'the patch round the beds keeps its tile count');
-// Every tile sits on the green.
-for (const p of all) assert.ok(ground.healedAt(p.x, p.z) > 0.95, `tile at ${p.x},${p.z} is on green grass`);
+const farm = await import(new URL('farmland.js', G));
+assert.deepEqual({ ...farm.GRID }, { x0: LAYOUT.field.x0, z0: LAYOUT.field.z0, step: LAYOUT.field.step, size: LAYOUT.field.size }, 'farmland.js and scene3d.js use the same grid');
+const open = ground.layoutField(LAYOUT, LAYOUT.field, null);
+const ok = new Set(open.map((p) => `${Math.round((p.x - farm.GRID.x0) / farm.GRID.step)},${Math.round((p.z - farm.GRID.z0) / farm.GRID.step)}`));
+assert.equal(farm.FIELD_POS.length, state.FIELD_COUNT);
+for (const q of farm.FIELD_POS) assert.ok(ok.has(`${q.c},${q.r}`), `field ${q.f + 1} tile at ${q.x.toFixed(2)},${q.z.toFixed(2)} is on open green`);
+for (const q of farm.FIELD_POS) assert.ok(ground.healedAt(q.x, q.z) > 0.95, `tile at ${q.x},${q.z} is on green grass`);
 // No two tiles share a square.
-assert.equal(new Set(all.map((p) => `${p.x},${p.z}`)).size, all.length);
-console.log(`layout ok: ${all.length} plantable tiles, ${all.near} round the beds`);
+assert.equal(new Set(farm.FIELD_POS.map((q) => `${q.c},${q.r}`)).size, farm.FIELD_POS.length);
+console.log(`layout ok: ${farm.FIELDS.length} fields, ${farm.FIELD_POS.length} tiles, all on open green`);

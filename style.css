@@ -1224,6 +1224,39 @@ p.po-kick.po-top { padding-top: 12px; }
 .tile.sel { outline: 2px solid var(--amber); outline-offset: -2px; z-index: 1; }
 .padname { margin: 0 0 4px; font: 700 12px/1.2 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: #e8c88a; }
 @keyframes tilepulse { 50% { filter: brightness(1.35); } }
+/* A field (Dec 17): its 5 x 4 tiles, a number to pick each row, and the batch buttons. */
+.fgrid { display: grid; gap: 4px; margin: 10px 0 6px; padding: 8px; border-radius: 8px; touch-action: none; user-select: none; -webkit-user-select: none;
+  background: url(art/tex/sm/grass-green.png) 0 0/22px, #56662f; box-shadow: inset 0 0 0 2px #8a6a48, inset 0 2px 10px rgba(0, 0, 0, 0.5); }
+.fgrid .tile { min-height: 44px; font-size: 12px; border-radius: 4px; position: relative; }
+.tile.empty { background: url(art/tex/sm/bed-soil.jpg) center/56px; background-clip: padding-box; filter: saturate(0.7) brightness(0.85); }
+.tile.dry::after { content: ''; position: absolute; right: 3px; top: 3px; width: 6px; height: 6px; border-radius: 50%; background: #e8c070; box-shadow: 0 0 0 1px #000; }
+.fgrid .tile.sel { outline: 3px solid var(--amber); outline-offset: -3px; box-shadow: 0 0 10px rgba(255, 190, 90, 0.6); }
+.frow { width: 26px; min-height: 44px; border: 0; border-radius: 4px; background: rgba(0, 0, 0, 0.35); color: #e8c88a; font: 700 12px/1 var(--mono); padding: 0; }
+.frow.on { background: var(--amber); color: #1a1206; }
+.fnav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 2px 0 0; font-family: var(--mono); font-size: 13px; color: #e8c88a; }
+.fnav .btn { min-width: 44px; font-size: 18px; }
+.fpick { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 4px 0 8px; font-size: 13px; color: var(--muted, #b8b0a0); }
+.fpick span { flex: 1 1 160px; }
+.fa-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 4px 0; }
+.fa-row .btn { min-height: 44px; white-space: normal; }
+.fa-row .btn.on { box-shadow: inset 0 0 0 2px var(--amber); }
+.chip small { font-size: 11px; opacity: 0.75; margin-left: 3px; }
+/* The farm map in the office: each field where it lies, with a dot per tile. */
+.farmmap { display: grid; gap: 5px; margin: 12px 0 8px; padding: 8px; border-radius: 8px; touch-action: none; user-select: none; -webkit-user-select: none;
+  background: url(art/tex/sm/grass-green.png) 0 0/22px, url(art/tex/sm/grass-dry.png) 11px 13px/19px, #56662f;
+  box-shadow: inset 0 0 0 1px #000, inset 0 2px 10px rgba(0, 0, 0, 0.55); }
+.mfield { min-width: 0; padding: 3px; border: 2px solid #8a6a48; border-radius: 4px; background: rgba(30, 22, 12, 0.55); color: #f0e2c0;
+  display: flex; flex-direction: column; align-items: stretch; gap: 2px; font: 700 11px/1 var(--mono); }
+.mfield b { text-align: left; }
+.mfield em { font-style: normal; font-weight: normal; font-size: 9px; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mdots { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1px; }
+.mdots i { aspect-ratio: 1; border-radius: 1px; background: #5a4a38; }
+.mdots i[style] { background: var(--c); opacity: 0.75; }
+.mdots i.r { opacity: 1; box-shadow: 0 0 4px var(--c); }
+.mfield.ripe { border-color: #c8ff8a; }
+.mfield.sel { border-color: var(--amber); box-shadow: 0 0 0 2px var(--amber), 0 0 10px rgba(255, 190, 90, 0.6); }
+.mmark { align-self: center; justify-self: center; font: 700 10px/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: #1a1a1a;
+  background: #e8d8b0; padding: 3px 5px; border-radius: 3px; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .chip { padding: 7px 10px; border-radius: 16px; border: 1px solid #000; background: linear-gradient(180deg, #3c382f, #24211b); color: var(--paint);
   font-size: 13px; box-shadow: inset 3px 0 0 var(--c); }
