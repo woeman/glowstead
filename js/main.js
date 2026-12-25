@@ -40,6 +40,7 @@ import {
 } from './town.js';
 import { weatherAt } from './weather.js';
 import { renderPaper, editionDay, PAPERS, wirePost } from './paper.js';
+import { farmNews } from './paper-farm.js';
 import { PHONE } from './world/quality.js';
 
 const $ = (id) => document.getElementById(id);
@@ -2482,8 +2483,7 @@ if (!PAPERS.some((p) => p.id === whichPaper)) whichPaper = 'courier';
 function showPaper(which) {
   whichPaper = which;
   try { store.setItem(WHICH_KEY, which); } catch (e) { /* no storage */ }
-  const harvested = Object.values(state.crate || {}).reduce((a, n) => a + n, 0);
-  $('paperScroll').innerHTML = renderPaper({ which, weather: scene.weather().kind, farm: { harvested, fuelH: state.fuel, market: (() => { const g = gazette(now(state)); const o = outlook(now(state)); return Object.assign(g, { tip: good(g.tip).name, glut: good(g.glut).name, ahead: Object.assign(o, { tip: good(o.tip).name, glutNext: good(o.glutNext).name, blake: o.blake.map((id) => good(id).name) }) }); })() } });
+  $('paperScroll').innerHTML = renderPaper({ which, now: now(state), weather: scene.weather().kind, farm: { news: farmNews(state, now(state)), fuelH: state.fuel, market: (() => { const g = gazette(now(state)); const o = outlook(now(state)); return Object.assign(g, { tip: good(g.tip).name, glut: good(g.glut).name, ahead: Object.assign(o, { tip: good(o.tip).name, glutNext: good(o.glutNext).name, blake: o.blake.map((id) => good(id).name) }) }); })() } });
   if (which === 'post') wirePost($('paperScroll'));
   $('paperScroll').scrollTop = 0;
   $('paper').dataset.paper = which;

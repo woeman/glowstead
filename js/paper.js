@@ -10,7 +10,9 @@
 // "Commonwealth Funnies" comics in Glowstead's own world (Bellwether Holdings and friends).
 // The original pictures carry another game's marks, so they are not shipped; only the jokes are.
 import { ADS } from './world/posters.js';
-import { DAY, seeded, pickN, rotate, esc, imgSrc } from './paper-util.js';
+import { DAY, seeded, deal, esc, imgSrc } from './paper-util.js';
+import { farmStories } from './paper-farm.js';
+import { MORE_LEADS, MORE_SMALLS, MORE_NOTICES, MORE_STRIPS, MORE_SIGNALS, MORE_ONTHISDAY, ADVICE, LETTERS } from './more-courier.js';
 import { renderShout } from './paper-shout.js';
 import { renderHours } from './paper-hours.js';
 import { renderPost } from './paper-post.js';
@@ -218,20 +220,15 @@ function edition(dayIndex, { latest, weather, farm }) {
   const date = new Date(dayIndex * DAY + 12 * 3600000);
   const dateStr = date.toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long' });
   const issue = dayIndex - 20000;
-  const lead = rotate(LEADS, dayIndex, 3, 5); // in turn, so no lead runs two days in a row
-  const smalls = pickN(R, SMALLS, 5);
-  const notices = pickN(R, NOTICES, 3);
-  const st = STRIPS[(dayIndex * 5 + 3) % STRIPS.length];
+  const lead = deal([...LEADS, ...MORE_LEADS], dayIndex, 1, 1)[0];
+  const smalls = deal([...SMALLS, ...MORE_SMALLS], dayIndex, 5, 2);
+  const notices = deal([...NOTICES, ...MORE_NOTICES], dayIndex, 3, 3);
+  const st = deal([...STRIPS, ...MORE_STRIPS], dayIndex, 1, 4)[0];
   const ad = ADS[(dayIndex + 2) % ADS.length];
   const src = imgSrc(ad.file);
-  // One item each day is about the reader's own farm.
-  let farmItem = '';
-  if (latest && farm) {
-    const total = farm.harvested;
-    farmItem = total > 0
-      ? `<article class="np-small"><h4>LOCAL FARMER HARVESTS AGAIN</h4><p>${esc(`The farm beside Mabel has now brought in ${total} crop${total === 1 ? '' : 's'}. Your correspondent watched from a respectful distance and was offered a beetroot. The town is well fed and says thank you.`)}</p></article>`
-      : '<article class="np-small"><h4>PADDOCKS NOTICED</h4><p>Seven paddocks lie ready near the reactor, mown and empty. Several people have found a reason to walk past. No pressure is intended.</p></article>';
-  }
+  // The reader's own farm: what happened that day, and in today's edition a couple of stories about it as it stands.
+  let farmItem = farmStories(farm && farm.news, 'courier', dayIndex, latest)
+    .map(([h, b]) => `<article class="np-small np-farm"><h4>${esc(h)}</h4><p>${esc(b)}</p></article>`).join('');
   // The market report: the editor's tip, last week's glut, the pest, the cash rate and the budget.
   if (latest && farm && farm.market) {
     const m = farm.market;
@@ -245,8 +242,10 @@ function edition(dayIndex, { latest, weather, farm }) {
   const green = GREEN_PATCH[(dayIndex * 7 + 5) % GREEN_PATCH.length];
   farmItem += `<article class="np-small np-green"><h4>${esc(green.head)}</h4><p class="np-kicker">FROM THE GREEN PATCH</p><p>${esc(green.body)}</p></article>`;
   const temp = 27 + Math.floor(R() * 16);
-  const signals = pickN(R, SIGNALS, 2);
-  const otd = ONTHISDAY[Math.floor(R() * ONTHISDAY.length)];
+  const signals = deal([...SIGNALS, ...MORE_SIGNALS], dayIndex, 2, 5);
+  const otd = deal([...ONTHISDAY, ...MORE_ONTHISDAY], dayIndex, 1, 6)[0];
+  const [ask, answer] = deal(ADVICE, dayIndex, 1, 7)[0];
+  const [about, letter, from] = deal(LETTERS, dayIndex, 1, 8)[0];
   const moon = moonPhase(date);
   const fuelLine = latest && farm && typeof farm.fuelH === 'number'
     ? 'Mabel: humming'
@@ -268,6 +267,8 @@ function edition(dayIndex, { latest, weather, farm }) {
       <aside class="np-signals"><h4>SIGNALS RECEIVED</h4>${signals.map(([t, f, b]) => `<p><span class="np-sig">${esc(t)}h · ${esc(f)}</span> ${esc(b)}</p>`).join('')}<p class="np-sigfoot">The Courier listens every night. If this is you, please say more.</p></aside>
       <figure class="np-ad"><img src="${src}" alt="${esc(ad.name)} advertisement" loading="lazy"><figcaption>${esc(ad.line)}</figcaption></figure>
       ${notices.map(([h, b]) => `<article class="np-notice"><h5>${esc(h)}</h5><p>${esc(b)}</p></article>`).join('')}
+      <article class="np-notice"><h5>LETTERS: ${esc(about)}</h5><p>“${esc(letter)}”</p><p><i>${esc(from)}</i></p></article>
+      <article class="np-small np-ask"><h4>ASK DISPATCH</h4><p><i>“${esc(ask)}”</i></p><p>${esc(answer)}</p></article>
       <aside class="np-almanac"><h4>ALMANAC</h4><p>Moon: ${esc(moon)}<br>${esc(fuelLine)}<br>Kettle: on</p><h5>ON THIS DAY</h5><p>${esc(otd)}</p></aside>
     </div>
     ${strip(st, 'Drawn from the Courier’s archive. Artist unknown, presumed at lunch.')}
