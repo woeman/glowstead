@@ -12,6 +12,7 @@ import { good, earn, seedPrice, inShop, buySeeds, RECIPES, canCook } from './eco
 import { HAND_EVERY, townStudyLeft } from './town-state.js';
 import { glow, bounty, dollars, orderBonus, windfallBonus } from './works.js';
 import { orderLine } from './order-lines.js';
+import { areaAdvice, areaFolk, orderableThere, ORDER_UNIT, AREA_CROPS, FURTHER_FOLK } from './areas.js';
 import { storyAdvice, specialNeeds, nameOf } from './story.js';
 import {
   simulate, dayKey, plant, plantMany, isRipe, hoursLeft, growRate, favoured, book, seasonOf, SEASONS, SEASON_FAVOURS, HOUR, DAY,
@@ -38,6 +39,7 @@ export const FOLK = {
   bruno: { name: 'Bruno', role: 'lifeguard, optimist', colour: '#58c0c0' },
   viv: { name: 'Viv', role: 'projectionist', colour: '#a080d8' },
   stan: { name: 'Stan', role: 'stationmaster', colour: '#8a94a8' },
+  ...FURTHER_FOLK, // six who live further out (areas-data.js)
 };
 
 // ---------------------------------------------------------------- the town plan
@@ -109,7 +111,7 @@ export function orderable(s, t) {
   const d = s.town.delivered;
   // With dozens of odd crops about, most of the board still asks for everyday ones: only one order at a
   // time (two on a four-order board) wants something this farm bred or found.
-  const odd = s.town.orders.filter((o) => CROPS[o.good] && mustFind(o.good)).length;
+  const odd = s.town.orders.filter((o) => AREA_CROPS[o.good] || (CROPS[o.good] && mustFind(o.good))).length;
   const oddRoom = odd < (orderSlots(s) > 3 ? 2 : 1);
   const out = CROP_ORDER.filter((id) => {
     const c = CROPS[id];
@@ -119,6 +121,7 @@ export function orderable(s, t) {
     if (c.season != null) return d >= 4 && c.season === seasonOf(t);
     return c.growH <= 3 || (c.growH <= 24 ? d >= 1 : c.growH <= 48 ? d >= 4 : d >= 7);
   });
+  if (oddRoom) out.push(...orderableThere(s));
   if (d >= 3 && s.econ.animals.chooks) out.push('egg');
   if (d >= 3 && s.econ.animals.goats) out.push('milk');
   if (d >= 6 && s.econ.animals.chooks) out.push('bread');
@@ -144,13 +147,13 @@ export function writeOrder(s, t) {
     // Bigger asks as the town gets to know you, up to about a section of a paddock.
     const level = Math.sqrt(T.delivered);
     tiles = Math.max(2, Math.min(45, Math.round((2 + level * 1.7) * (0.7 + 0.8 * h(2)))));
-    const folk = ['merv', 'dot'].concat(PROJECTS.filter((p) => p.who && has(s, p.id)).map((p) => p.who));
+    const folk = ['merv', 'dot'].concat(PROJECTS.filter((p) => p.who && has(s, p.id)).map((p) => p.who), areaFolk(s));
     who = folk[Math.floor(h(3) * folk.length)];
     T.story.said[who] = (T.story.said[who] || 0) + 1;
     why = orderLine(who, T.story.said[who], seedOf(s));
   }
   const c = CROPS[id];
-  const qty = c ? tiles * c.yield : Math.max(2, Math.round(tiles / 2));
+  const qty = c ? tiles * c.yield : AREA_CROPS[id] ? tiles * ORDER_UNIT : Math.max(2, Math.round(tiles / 2));
   // Orders pay well over the odds: half as much again, plus a bit for the trouble.
   // Every chapter of a local's story you've seen through makes them pay 1% more.
   const pay = Math.round((good(id).price * qty * (1.5 + 0.3 * h(5)) + 5) * (1 + 0.01 * (T.story.done[who] || 0)));
@@ -302,7 +305,7 @@ export function potNeeds(pot) {
   return need;
 }
 export function canPot(s, pot) {
-  return has(s, 'kitchen') && pot.length === 3 && s.town.menu.length < menuSlots(s) && pot.every((id) => CROPS[id] && !CROPS[id].prize)
+  return has(s, 'kitchen') && pot.length === 3 && s.town.menu.length < menuSlots(s) && pot.every((id) => AREA_CROPS[id] || (CROPS[id] && !CROPS[id].prize))
     && Object.entries(potNeeds(pot)).every(([id, n]) => (s.crate[id] || 0) >= n);
 }
 export function cookPot(s, t, pot) {
@@ -500,6 +503,8 @@ export function advice(s, t) {
   const build = P && !shortOf(s, P) ? [`build-${P.id}`, `We’ve got everything for the ${P.name.replace(/^The /, '')}. Shall we?`, 'Build it', 'build', { project: P.id }] : null;
   if (build && (!ready || T.built.stall)) add(...build);
   if (crew.line) out.push(crew.line);
+  const further = areaAdvice(s, t, P && T.goodwill >= P.need ? P.cash : 0);
+  out.push(...further.first);
   const post = storyAdvice(s);
   out.push(...post.first); // letters come a few a day, so they can't crowd out the orders
   if (ready) add('deliver', `${FOLK[ready.who].name}’s order is sitting in the crate. ${ready.qty} ${good(ready.good).name}, ${dollars(orderPay(s, ready))}.`, 'Deliver it', 'deliver', { order: ready.id });
@@ -542,7 +547,7 @@ export function advice(s, t) {
     if (m) add('cook', `The Galah’s menu is empty and we can do a ${m.name}.`, 'Cook it', 'cook', { pot: m.pot });
     else if (CROP_ORDER.filter((id) => !CROPS[id].prize && (s.crate[id] || 0) >= PER_POT).length >= 2) add('pot', 'Dot’s grill is cold. Chuck three things in a pot and see what happens.', 'To the kitchen', 'tab', { tab: 'kitchen' });
   }
-  out.push(...post.later);
+  out.push(...post.later, ...further.later);
   const seeds = CROP_ORDER.reduce((a, id) => a + (s.seeds[id] || 0), 0);
   if (empties >= 6 && empties > (crew.picks || 0) && seeds >= 4) add('fill', `${empties} tiles are still grass and there’s ${plural(seeds, 'seed')} in the tin.`, 'Plant more', 'plant');
   if (has(s, 'bench') && T.sparks >= 2) {

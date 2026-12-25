@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CROPS, CROP_ORDER } from '../js/crops.js';
+import { AREAS, AREA_IDS, AREA_CROPS, AREA_CROP_IDS, buildOf, canGrow, FURTHER_FOLK } from '../js/areas.js';
 import { newState, simulate, harvestMany, water, plant, serialise, parseSave, HOUR, DAY } from '../js/state.js';
 import * as T from '../js/town.js';
 import * as Y from '../js/story.js';
@@ -10,34 +11,37 @@ import { ORDER_LINES, orderLine } from '../js/order-lines.js';
 let n = 0;
 const test = (name, fn) => { fn(); n++; console.log('ok -', name); };
 const T0 = Date.UTC(2026, 11, 1);
+// Every place further out, open and finished.
+const further = (s) => { for (const a of AREA_IDS) { s.areas.open[a] = T0; s.areas.built[a] = Object.fromEntries(AREAS[a].builds.map((b) => [b.id, T0])); s.areas.found[a] = {}; s.areas.beds[a] = []; } return s; };
 const farm = (...built) => { const s = newState(T0); s.hazards = false; T.fillBoard(s, T0); for (const b of built) s.town.built[b] = T0; return s; };
-const stock = (s) => { for (const id of CROP_ORDER) s.crate[id] = 1e5; };
+const stock = (s) => { for (const id of CROP_ORDER.concat(AREA_CROP_IDS)) s.crate[id] = 1e5; };
 const ALL = T.PROJECTS.map((p) => p.id);
 const settle = (s, t, l) => { Y.readLetter(s, l.who); return l.goods ? Y.sendSpecial(s, t, l.who) : Y.answerLetter(s, t, l.who, l.n % 2); };
 
 test('every local has a story of ten chapters or so, Nell has twenty, and each one can be finished', () => {
   assert.deepEqual(Object.keys(Y.STORIES).sort(), ['nell', ...Object.keys(T.FOLK)].sort());
   for (const [who, S] of Object.entries(Y.STORIES)) {
-    assert.equal(S.chapters.length, who === 'nell' ? 20 : 10, who);
-    assert.ok(S.title && T.projectById(S.needs), who);
-    if (who !== 'nell' && who !== 'dot') assert.equal(T.projectById(S.needs).who, who, `${who} writes once they are in town`);
+    assert.equal(S.chapters.length, who === 'nell' ? 20 : S.area ? 6 : 10, who);
+    assert.ok(S.title && (S.area ? FURTHER_FOLK[who].area === S.area && AREAS[S.area].people.includes(who) : T.projectById(S.needs)), who);
+    if (who !== 'nell' && who !== 'dot' && !S.area) assert.equal(T.projectById(S.needs).who, who, `${who} writes once they are in town`);
     for (const k of Object.keys(S.keeps)) assert.ok(S.chapters[k - 1] && S.keeps[k].length === 2);
     S.chapters.forEach((c, i) => {
       const at = `${who} ${i + 1}`;
       assert.ok(c.t && c.text.length > 200, at);
       assert.ok(!!c.want !== !!c.say, `${at}: an order or an answer, not both`);
-      if (c.want) { assert.ok(c.size > 0 && c.ask && c.thanks, at); assert.ok(c.want.some((id) => !CROPS[id].parents), `${at} can be grown without splicing`); }
-      if (c.want) for (const id of c.want) assert.ok(CROPS[id] && CROPS[id].season == null && !CROPS[id].prize, `${at}: ${id}`);
+      if (c.want) { assert.ok(c.size > 0 && c.ask && c.thanks, at); assert.ok(c.want.some((id) => (AREA_CROPS[id] ? id === AREAS[S.area].crops[0] : !CROPS[id].parents)), `${at} can be grown without splicing or building`); }
+      if (c.want) for (const id of c.want) assert.ok(AREA_CROPS[id] ? AREA_CROPS[id].area === S.area && !AREA_CROPS[id].secret : CROPS[id] && CROPS[id].season == null && !CROPS[id].prize, `${at}: ${id}`);
       if (c.say) { assert.equal(c.say.length, 2, at); for (const x of c.say) assert.ok(x.length === 2 && x[0] && x[1], at); }
       if (c.after) assert.ok(Y.STORIES[c.after[0]].chapters[c.after[1] - 1], at);
       if (c.built) assert.ok(T.projectById(c.built), at);
+      if (c.there) assert.ok(buildOf(S.area, c.there), at);
     });
   }
 });
 
 test('the words: no old story, no dashes, no straight quotes, nothing about studying', () => {
   const OLD = /apocalyp|wasteland|fallout|end of the world|bunker|survivors?|radiation|irradiat|mutant|nobody left/i;
-  const files = ['stories/nell', 'stories/first', 'stories/later'];
+  const files = ['stories/nell', 'stories/first', 'stories/later', 'stories/further', 'areas-data', 'areas', 'areas-ui'];
   for (const f of files) {
     const code = readFileSync(new URL(`../js/${f}.js`, import.meta.url), 'utf8').split('\n').filter((l) => !l.startsWith('//')).join('\n');
     assert.doesNotMatch(code, OLD, f);
@@ -51,11 +55,11 @@ test('the words: no old story, no dashes, no straight quotes, nothing about stud
   }
 });
 
-test('order lines: forty each, all different, and nobody repeats one until they have said the lot', () => {
+test('order lines: forty each (twenty further out), all different, and nobody repeats one until they have said the lot', () => {
   const every = Object.values(ORDER_LINES).flat();
   assert.equal(new Set(every).size, every.length);
   for (const who of Object.keys(T.FOLK)) {
-    assert.ok(ORDER_LINES[who].length >= 40, who);
+    assert.ok(ORDER_LINES[who].length >= (FURTHER_FOLK[who] ? 20 : 40), who);
     for (const seed of [0, 1, 7, 123456, -99]) {
       const L = ORDER_LINES[who].length;
       assert.equal(new Set(Array.from({ length: L }, (_, k) => orderLine(who, k + 5, seed))).size, L, `${who} ${seed}`);
@@ -123,7 +127,7 @@ test('planting for a special order works like planting for one on the board', ()
 });
 
 test('every story can be read to the end, in an order that makes sense', () => {
-  const s = farm(...ALL);
+  const s = further(farm(...ALL));
   let t = T0;
   const when = {};
   const total = Object.values(Y.STORIES).reduce((a, S) => a + S.chapters.length, 0);
@@ -151,7 +155,7 @@ test('following the letters from a brand-new farm: they last well past the town 
   let town = 0;
   let day = 0;
   let quiet = 0;
-  const total = Object.values(Y.STORIES).reduce((a, S) => a + S.chapters.length, 0);
+  const total = Object.values(Y.STORIES).filter((S) => !S.area).reduce((a, S) => a + S.chapters.length, 0);
   const done = () => Object.values(s.town.story.done).reduce((a, k) => a + k, 0);
   for (; day < 150 && done() < total; day++) {
     const t = T0 + day * DAY;

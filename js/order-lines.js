@@ -110,6 +110,49 @@ export const ORDER_LINES = {
     'The timetable has a footnote now. The footnote says “bring an appetite”. I’ll need to back that up.', 'Student group. They’ve missed breakfast, and I suspect several of them have missed Tuesday.', 'I’m obliged to report that the biscuits have run out. The report’s in triplicate.', 'Platform sale! For charity. The charity’s the platform.',
     'They want samples. I’ve told them they’ll want more than samples.', 'A small box, for the lady who reinstates things. No note. She’ll know.', 'Loaded by four, whistle at nine past, away at ten. I do love a day with a shape to it.', 'Yours is the best-kept freight on the line. I tell every train. I tell some of them twice.',
   ],
+  // ---- the six who live further out (v1.5): twenty each, as they don't write as often
+  tilly: [
+    'The biscuit tin’s light, and so’s the punt. I can’t have both.', 'There’s a queue. It’s two people, but they’re standing in a line.', 'I’ve promised a hot lunch at the halfway mark.', 'A family of five’s coming. That’s forty-five minutes, if I do them one at a time, and I will.',
+    'It’s for ballast, and then it’s for tea.', 'Somebody stepped over yesterday. I want to show them what they missed.', 'I’m doing a dinner cruise. It’s twenty-seven minutes. We go round again.', 'The kelpie’s got a season ticket and she expects catering.',
+    'It’s my anniversary. Eleven years, and nobody’s fallen in who didn’t want to.', 'I’d like the punt to smell like something other than punt.', 'A gentleman asked if there’s a buffet. There’s going to be.', 'I’ve a honeymoon couple on the 2.10. Well, they’re both seventy. That’s the best sort.',
+    'The other side’s run out. I’ll take it across myself.', 'For the lost property box. If I put something nice in it, people come back.', 'I’ve told everybody there’s a surprise at the landing. I need a surprise.', 'It’s the slow season. I mean that in a good way.',
+    'Reg’s frogs were in fine voice, and I promised them an audience, and audiences eat.', 'I’m raising the fare. It’s going from one biscuit to two.', 'Somebody’s birthday. I didn’t catch whose. We sang to all of them.', 'If you bring it to the landing I’ll take you over and back. No charge. Nine minutes each way.',
+  ],
+  reg: [
+    'For field rations. The field is nineteen steps from my door, but I follow the manual.', 'Kindly deliver on the left.', 'I counted what was in the cupboard. None. I counted again, to be sure.', 'Dr Shah is sending a colleague. I should like to look like a department.',
+    'Requested in triplicate. The other two are for my files.', 'For the winter count. It’s the same as the summer count, with a scarf.', 'I missed dinner on Wednesday owing to an interesting splash.', 'I’ve used my lunch as a paperweight and it’s blown away.',
+    'Form 11B, Provisions, Miscellaneous. I drew the form myself.', 'There’s a new tadpole, and I believe refreshments are customary.', 'For morale. There’s one of me, but it does vary.', 'The thermos is full. It’s the rest of the picnic that’s wanting.',
+    'I’ll be out till late. I’m always out till late. I’ve only just thought to bring something.', 'Tilly says I’m looking thin. I’ve no baseline to compare it with.', 'A small quantity, please. I say small. I’ve put the figure in the figure column.', 'I promised a school group they could help. They’re very loud and they’ll be hungry.',
+    'For the 38-year review. It’s me, at a table, being fair.', 'If you could bring them after dusk, quietly, and not in yellow.', 'I’ve been asked to give a talk at the Galah. I’m hoping people will have their mouths full.', 'To mark a round number. I shan’t say which until I’ve checked it.',
+  ],
+  nance: [
+    'Leave it at the top, love. I’ll come up for it when it’s decent.', 'I’m doing a window. It’s a ledge, but I’m doing it like a window.', 'We’re up to the wedding in the book, and you can’t do a wedding on toast.', 'Albie’s had my lunch again. He said he found it.',
+    'I want something with a bit of colour. I’ll look at it in low light and be happy for days.', 'For supper. Ten o’clock. It’s always about ten o’clock down here.', 'I’ve got visitors, and they’ll be nervous till about minute ten, and then they’ll be starving.', 'The possum knocked. I haven’t an apple in the place.',
+    'I’d like to try something new with the candles.', 'Viv’s coming down with a reel. We’ll want something quiet to chew.', 'I don’t need much. I need it arranged, though, so send a few extra.', 'It’s for the ladies from the coast. I used to do their windows. They want to see what I left for.',
+    'The little ones have come up lovely and I want to give them something to look up to.', 'I had some. I read them a sad chapter and it went to pieces.', 'Bring it down slowly. Everything’s nicer if it comes down slowly.', 'I’m trimming the big chamber. It’s only for us, but we’re worth it.',
+    'I’ve had a letter from the store. They want to know how I got the mushrooms to look so pleased.', 'I’d go up for it myself, but it’s noon and I’m not a lizard.', 'For the middle of the table. I’ll do the rest with a doily and a stern look.', 'Somebody’s been feeding Harold’s tin. I’d like to do it properly.',
+  ],
+  albie: [
+    'I’m that close, mate. I need a feed and one more week.', 'Dug all day. Found a fork. That got me thinking about dinner.', 'I’ll swap you for a hinge. It’s a good hinge.', 'I hit something soft. It was my lunch from Thursday.',
+    'I’ve got a hot tip on the eastern wall. The tip was from me.', 'Nance says I’m not to touch hers, so I’m ordering my own like a grown-up.', 'Going down for a long one. Three days, or till I get bored.', 'I could eat a horse. I found a horseshoe. That’s as far as I’ve got.',
+    'Struck gold! It was a biscuit tin! There weren’t any biscuits!', 'I owe Stan a dinner. I found his other whistle.', 'The barrow’s empty, and it’s a long walk with an empty barrow.', 'I reckon it’s luck. If I’m carrying something good, I might find something good.',
+    'Lost me lunch down a shaft. Heard it land. Took a while.', 'A bloke’s coming to look at my collection. It’s mainly lids.', 'I’m having people round. I’ve found enough chairs.', 'I’ve run out, and don’t say “have you looked for it”. That’s what they all say.',
+    'It’s me birthday. I’m wrapping meself a rock.', 'I’m into a new drive. It’s got a real “snacks” feeling.', 'I found an old menu. 1903. I want to order the lot.', 'Bring it to the lift and give the rope two tugs. Three tugs means there’s a snake.',
+  ],
+  flo: [
+    'Provisions for the voyage. Departure: pending.', 'Ahoy. Lower it over the port side. That’s the side with the door.', 'The galley reports a shortage. The galley is me. I report it to myself, and then I salute.', 'We’re expecting weather. I’ve been expecting it since 1994.',
+    'All hands have been very good, and I’d like to put on a proper mess dinner for the both of us.', 'Bosun’s eaten the reserves. He’s confined to the mast, which he likes.', 'I’m victualling for six weeks. One never knows. One hopes.', 'Inspection on Friday. I want the lockers looking full.',
+    'An old hand’s coming out from the coast to look her over. I shan’t have him leave hungry.', 'Come alongside whenever suits. There’s plenty of room to come alongside.', 'Stan and I are splicing the mainbrace. It’s tea.', 'The log says “stores: adequate”. The log was being brave.',
+    'A sail’s been sighted. It was a sheet. It put me in the mood, though.', 'It’s for the captain’s table. It folds out of the wall.', 'I’ve read that sailors get a craving. I’ve got it, so that’s encouraging.', 'High tide tea, at the jetty. It’s symbolic. The sandwiches aren’t.',
+    'The new crew are nine years old and there’s four of them. Mina’s the bosun’s mate.', 'I should like something fresh. The salt’s very good for keeping things and I’m tired of things that have been kept.', 'Night watch is a long one. Something to hold in the hand, please.', 'By order of the Captain, and with the Captain’s compliments, and please.',
+  ],
+  ned: [
+    'Race day! It’s only a practice! I still want snacks!', 'I’ve raked eleven hours and I could eat the rake.', 'It’s for the pit crew. The pit crew’s a pelican. Don’t ask how he got here.', 'I’m testing her with a full load. Then I’m eating the load.',
+    'Seventy-four on the straight! It’s all straight! Send food!', 'Peg says I can’t race on an empty stomach. She’s stopped me at the start line.', 'The last lot flew off at the four-kilometre mark. There’s a very happy emu out there.', 'I need something to put in the cup holder. Yes, there’s a cup holder. It’s a sofa.',
+    'I’ve invited the whole town and I’ve got one plate.', 'Sponsorship! You give me those, and I’ll paint your name on the ottoman!', 'I do a line, I look back at it, I get hungry. It’s a big lake.', 'Flo’s timing me. She only does it for sandwiches.',
+    'I’m carbo-loading. I don’t know what it is, but I’m very good at it.', 'I’d come and get them, but she only goes in a straight line and you’re not in it.', 'It’s the off-season. I’m bulking up. So’s the sofa.', 'A bloke with a recliner reckons he can take me. I want to feed him first. It slows them down.',
+    'Pink salt, white salt, and nothing to put it on!', 'The dust’s up, the flag’s out, and my tummy’s making more noise than the motor.', 'I’ll pay double if you throw them from the jetty as I go past.', 'Second helpings. I know a lot about second.',
+  ],
 };
 
 // Deals a local's lines out in a shuffled order that's different on every farm. nth is how many of

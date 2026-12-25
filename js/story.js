@@ -6,6 +6,7 @@
 // neither needs the other while it's loading, so the circle is harmless.)
 import { STORIES } from './stories/index.js';
 import { CROPS } from './crops.js';
+import { isOpen, hasBuilt, canGrow, AREA_CROPS, ORDER_UNIT } from './areas.js';
 import { good, earn } from './economy.js';
 import { simulate, HOUR } from './state.js';
 import { orderPay, FOLK } from './town.js';
@@ -30,8 +31,9 @@ function canWrite(s, t, who, hurry) {
   const S = STORIES[who];
   const Y = s.town.story;
   const c = S.chapters[doneOf(s, who)];
-  if (!c || openLetter(s, who) || !s.town.built[S.needs]) return false;
+  if (!c || openLetter(s, who) || !(S.area ? isOpen(s, S.area) : s.town.built[S.needs])) return false;
   if (c.built && !s.town.built[c.built]) return false;
+  if (c.there && !hasBuilt(s, S.area, c.there)) return false;
   if (c.after && doneOf(s, c.after[0]) < c.after[1]) return false;
   if (who !== 'nell' && Y.open.filter((l) => l.who !== 'nell').length >= OPEN_MAX) return false;
   return hurry || !Y.at[who] || t >= Y.at[who] + (who === 'nell' ? NELL_REST_H : REST_H) * HOUR;
@@ -47,9 +49,9 @@ function nextWriter(s, t, hurry) {
 // What a special order asks for: every everyday crop the chapter lists, and any spliced one the player
 // has already bred, shared out over about as much ground as a big order on the board.
 export function specialGoods(s, c) {
-  const ids = c.want.filter((id) => !CROPS[id].parents || s.town.found[id]);
+  const ids = c.want.filter((id) => (AREA_CROPS[id] ? canGrow(s, id) : !CROPS[id].parents || s.town.found[id]));
   const tiles = Math.max(2, Math.min(42, (3 + Math.sqrt(s.town.delivered) * 1.6) * c.size));
-  return Object.fromEntries(ids.map((id) => [id, Math.max(1, Math.round(tiles / ids.length)) * CROPS[id].yield]));
+  return Object.fromEntries(ids.map((id) => [id, Math.max(1, Math.round(tiles / ids.length)) * (AREA_CROPS[id] ? ORDER_UNIT : CROPS[id].yield)]));
 }
 function write(s, t, who) {
   const n = doneOf(s, who) + 1;
