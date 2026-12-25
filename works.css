@@ -54,3 +54,8 @@
 
 .tw-off { display: block; min-height: 32px; margin: 2px 0 0; padding: 0; border: 0; background: none; color: var(--sun); font: 600 13px/1 var(--plate); text-decoration: underline; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .wk-rail li.next > i, .wk-lamp i { animation: none; } }
+.sheet .of-sum { gap: 4px 12px; font-size: 13px; }
+/* On a phone the gauge gives its room to what the farm is earning, so the clock still fits. */
+@media (max-width: 420px) { .fuel .fuel-bar { display: none; } }
+/* The first-crop guide steps aside while somebody reads the Works. */
+body:has(#sheet:not([hidden]) .wks) .coach { visibility: hidden; }

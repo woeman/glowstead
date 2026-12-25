@@ -110,7 +110,7 @@ export function createWorksUI(ctx) {
           <span class="tw-need${left ? '' : ' ok'}" style="--p:${Math.min(100, (N.earned / N.need) * 100)}%"><span>Earned this run</span><b>${left ? '' : '✓ '}${dollars(Math.min(N.earned, N.need))} / ${dollars(N.need)}</b></span>
           ${left ? `<p class="muted">${eta && eta < 24 * 200 ? `About ${formatDuration(Math.max(1, eta))} at the rate the machines are going. Orders and picking make it sooner.` : 'Get the machines going and it adds up by itself.'}</p>` : s.econ.loan > 0 ? '<p class="muted">Stan won’t take a farm that owes on its tractor. Pay the loan off first, in the Farm office under Deals.</p>' : ''}
           <div class="row"><button class="btn small" data-wk="light" ${N.ready ? '' : 'disabled'}>${N.ready ? 'Light it up' : 'Not yet'}</button></div></article>
-          <p class="muted"><b>Goes on the train:</b> your cash and the machines. <b>Stays put:</b> the paddocks, the crate, the town, the forest, the animals, the tractor and everything you’ve bred or cooked. There’s no rush. The town will wait.</p>`;
+          <p class="muted"><b>Goes on the train:</b> your cash, the machines and Mabel’s tuning. <b>Stays put:</b> the paddocks, the crate, the town, the forest, the animals, the tractor and everything you’ve bred or cooked. There’s no rush. The town will wait.</p>`;
       }
       const done = s.works.line;
       const show = Math.max(LINE.length, done + 1);
@@ -165,9 +165,9 @@ export function createWorksUI(ctx) {
   function light() {
     const N = nextStop(st());
     if (!N.ready) { sfx('no'); return; }
-    ctx.modal(`<h2>Send it down the line?</h2><p>The machines and ${dollars(st().cash)} go on the train to <b>${esc(N.stop.name)}</b>, and the lights come on.</p>
-      <p class="tw-perk">Everything you sell is worth ×${LINE_GLOW} more, for good. ${esc(N.stop.perk)}</p>
-      <p class="muted">You’ll buy the machines again from the start, and it goes quicker each time. Your paddocks, crate, town and forest don’t change.</p>
+    ctx.modal(`<h2>Send it down the line?</h2><p>The machines, Mabel’s tuning and ${dollars(st().cash)} go on the train to <b>${esc(N.stop.name)}</b>, and the lights come on.</p>
+      <p class="tw-perk">Everything sells for ×${LINE_GLOW} on top, for good. ${esc(N.stop.perk)}</p>
+      <p class="muted">Prices dip until you’ve bought the machines and the tuning again, and then they go higher than before. Your paddocks, crate, town and forest don’t change.</p>
       <div class="row"><button class="btn" id="wkYes">Light it up</button><button class="btn ghost" id="wkNo">Not today</button></div>`);
     $('wkNo').onclick = ctx.closeModal;
     $('wkYes').onclick = () => {
@@ -180,7 +180,7 @@ export function createWorksUI(ctx) {
       setTimeout(() => sfx('splice'), 700);
       haptic([20, 60, 20, 60, 20, 60, 60]);
       ctx.modal(`<div class="wk-lamp" aria-hidden="true"><i></i></div><p class="tw-new">Lights on</p><h2>${esc(r.stop.name)}</h2><p>${esc(r.stop.done)}</p>
-        <p class="tw-perk">Everything now sells for ×${r.glow < 100 ? r.glow.toFixed(2) : short(r.glow)}. ${esc(r.stop.perk)}</p>
+        <p class="tw-perk">The towns you’ve lit now lift every price by ×${(() => { const v = LINE_GLOW ** st().works.line; return v < 100 ? v.toFixed(2) : short(v); })()}, for good. ${esc(r.stop.perk)}</p>
         <p class="muted">That run took ${formatDuration(Math.max(1, r.days * 24))}. ${dollars(st().cash)} from the co-op to start again with.</p>
         <div class="row"><button class="btn" id="wkOk">Start again</button></div>`, 'built');
       $('wkOk').onclick = () => { ctx.closeModal(); open('works'); };

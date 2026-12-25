@@ -70,7 +70,7 @@ export const speed = (s) => (1 + DRIP_EACH * level(s, 'drip')) * (perk(s, 'twodo
 export const bounty = (s) => 1 + HEAP_EACH * level(s, 'heap');
 export const plateRate = (s) => 1 + GRILL_EACH * level(s, 'grill');
 export const plateBonus = (s) => (perk(s, 'biscuit') ? 2 : 1);
-export const orderBonus = (s) => (perk(s, 'junction') ? 1.25 : 1);
+export const orderBonus = (s) => (perk(s, 'copper') ? 1.25 : 1);
 export const windfallBonus = (s) => (perk(s, 'echo') ? 2 : 1);
 // What everything sells for, times this: Mabel's tuning, the towns down the line and a good name.
 export const glow = (s) => TUNE_EACH ** level(s, 'tune') * LINE_GLOW ** (s.works ? s.works.line : 0)
@@ -94,14 +94,14 @@ export const LINE_GLOW = 1.5;
 export const LINE = [
   { id: 'kettle', name: 'Kettle Siding', starts: { rover: 5 }, perk: 'The Rustler starts each run at level 5.',
     text: 'Eleven houses and a kettle the size of a car. Nobody knows who boils it.', done: 'The kettle is lit from inside now. It looks like a moon with a handle.' },
-  { id: 'paddock', name: 'Long Paddock Halt', starts: { van: 5 }, perk: 'The van starts each run at level 5.',
-    text: 'The paddock is so long that the two ends have different weather and separate cricket teams.', done: 'Both ends came on at once. They are claiming it as a draw.' },
+  { id: 'ninety', name: 'Ninety Mile', starts: { van: 5 }, perk: 'The van starts each run at level 5.',
+    text: 'A wireless mast and nobody living there. The train stops anyway, out of manners.', done: 'The mast is lit to the tip. Somebody has asked what the rent is.' },
   { id: 'twodog', name: 'Two Dog Flat', perk: 'Everything grows 10% faster, for good.',
     text: 'Population: two dogs, and a woman who works for them.', done: 'The dogs stayed up all night looking at it. So did she.' },
   { id: 'biscuit', name: 'Lower Biscuit', perk: 'Plates at the Galah sell for double.',
     text: 'There is no Upper Biscuit. It was finished in 1974.', done: 'The bakery glows. The scones were always like that.' },
-  { id: 'junction', name: 'Nowhere Junction', perk: 'Orders pay 25% more.',
-    text: 'Where three lines meet and nobody has ever changed trains.', done: 'Somebody changed trains, just to see what it felt like.' },
+  { id: 'copper', name: 'Copper Bend', perk: 'Orders pay 25% more.',
+    text: 'It has its own stationmaster. Stan respects her enormously and would like that kept quiet.', done: 'She has written the time it came on in the book, to the second, and underlined it.' },
   { id: 'mirage', name: 'Mirage', starts: { drip: 5, heap: 5 }, perk: 'Drip lines and the Big Heap start each run at level 5.',
     text: 'People drive towards it for hours. It is real, but it understands the confusion.', done: 'You can see it from a long way off now, and it is still there when you arrive.' },
   { id: 'sundown', name: 'Sundown Crossing', perk: 'The Rustler works twice as fast.',
