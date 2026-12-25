@@ -1,7 +1,7 @@
 // Save data, the real-time simulation and player actions.
 // Pure logic: no DOM here, so it can be tested in Node.
 import { CROPS } from './crops.js';
-import { emptyTown, cleanTown } from './town-state.js';
+import { emptyTown, cleanTown, studyForTown, FOCUS_PER_ANSWER } from './town-state.js';
 import { spellKind } from './weather.js';
 import { FIELD_COUNT, FIELD_POS, FROM_LAYOUT_5, layout6Square, layout7Square, LAYOUT_7_COUNT, tileAtSquare, cleanSplits, setSplits, PADDOCKS, SPLITS } from './farmland.js';
 
@@ -405,7 +405,8 @@ export function answer(s, t, topic, right) {
   const tp = st.topics[topic] || (st.topics[topic] = { right: 0, tries: 0 });
   tp.tries += 1;
   if (right) tp.right += 1;
-  return { xp, cash, fuelH: 0, wasDormant: false };
+  const town = studyForTown(s.town, dayKey(t), right ? 1 : 0);
+  return { xp, cash, town, fuelH: 0, wasDormant: false };
 }
 
 // The strain of a crop the farm has bred at the splicing bench: { quick, big, bright }, each 0 to 5.
@@ -447,7 +448,7 @@ export function finishFocus(s, t) {
   const spent = Math.floor(Math.max(0, Math.min(f.minutes, (t - f.start) / 60000)));
   const d = studyDay(s, t);
   const mins = Math.min(spent, Math.max(0, FOCUS_DAY_MAX_MIN - d.focusMin));
-  if (mins < 1) return { minutes: spent, counted: 0, xp: 0, cash: 0, fuelH: 0, wasDormant: false };
+  if (mins < 1) return { minutes: spent, counted: 0, xp: 0, cash: 0, town: { goodwill: 0, hands: 0 }, fuelH: 0, wasDormant: false };
   simulate(s, t);
   const cash = grant(s, t, Math.round(mins * GRANT_FOCUS_PER_MIN * 100) / 100);
   const xp = mins * XP_FOCUS_PER_MIN;
@@ -455,7 +456,8 @@ export function finishFocus(s, t) {
   st.focusMin += mins;
   d.xp += xp;
   d.focusMin += mins;
-  return { minutes: spent, counted: mins, xp, cash, fuelH: 0, wasDormant: false };
+  const town = studyForTown(s.town, dayKey(t), Math.floor(mins / FOCUS_PER_ANSWER));
+  return { minutes: spent, counted: mins, xp, cash, town, fuelH: 0, wasDormant: false };
 }
 
 // Days with any study on them. Not a streak: a missed day never takes anything away.

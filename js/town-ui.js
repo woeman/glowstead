@@ -79,6 +79,8 @@ export function createTownUI(ctx) {
     else if (a.act === 'study') ctx.study();
     else if (a.act === 'tab') open(a.tab);
     else if (a.act === 'decor') decorate(a.spot, a.item);
+    else if (a.act === 'handorder') helpOrder(a.order);
+    else if (a.act === 'handplace') helpPlace();
     else if (a.act === 'cook') cook(a.pot);
     else if (a.act === 'windfall') gather();
     else if (a.act === 'plantfor') {
@@ -109,6 +111,24 @@ export function createTownUI(ctx) {
     haptic([14, 40, 20]);
     ctx.coins(r.pay);
     toast(`${T.FOLK[r.order.who].name} paid ${money(r.pay)}. Goodwill +${r.goodwill}.${r.spark ? ' And a spark, for the fifth one.' : ''}`);
+    changed();
+  }
+  // A helping hand, earned by studying: a neighbour covers half an order, or some of the next place.
+  function helpOrder(id) {
+    const r = T.helpOrder(st(), id);
+    if (!r) { sfx('no'); return; }
+    sfx('deliver');
+    haptic([14, 40, 20]);
+    const o = r.order;
+    toast(`A neighbour brought ${r.n} ${good(o.good).name}. ${T.canDeliver(st(), o) ? 'That’s the lot, ready to deliver.' : `${o.qty} left for you, same pay.`}`);
+    changed();
+  }
+  function helpPlace() {
+    const r = T.helpPlace(st());
+    if (!r) { sfx('no'); return; }
+    sfx('deliver');
+    haptic([14, 40, 20]);
+    toast(`The neighbours brought ${Object.entries(r.got).map(([id, n]) => `${n} ${good(id).name}`).join(' and ')} for the ${r.place.name.replace(/^The /, '')}.`);
     changed();
   }
   function build(id) {
@@ -201,6 +221,12 @@ export function createTownUI(ctx) {
     const p = T.projectById(id);
     return `<div class="tw-lock"><p>${line}</p><p class="muted">Build the <b>${esc(p.name)}</b> on the town plan first${T.nextProject(st()).id === id ? '. It’s next' : ''}.</p>${btn('tab', 'town', 'See the town plan')}</div>`;
   };
+  // How studying helps, with a way there, wherever hands can be used.
+  const handsNote = (s) => {
+    const n = s.town.hands;
+    const left = T.HAND_EVERY - s.town.learn;
+    return `<div class="tw-hand tw-study"><span><b>${n ? `${n} helping hand${n === 1 ? '' : 's'} waiting.` : 'Studying helps the town.'}</b> Each right answer is a point of goodwill, and every fifth brings a helping hand. ${left === 1 ? 'One more' : `${left} more`} to the next.</span>${btn('study', '', 'Study', true, 'ghost')}</div>`;
+  };
   const DRAW = {
     orders(s, t) {
       T.fillBoard(s, t);
@@ -213,11 +239,12 @@ export function createTownUI(ctx) {
           <header>${face(o.who)}<div><b>${T.FOLK[o.who].name}</b><span>${T.FOLK[o.who].role}</span></div><strong>${money(T.orderPay(s, o))}</strong></header>
           <p class="tw-why">“${esc(o.why)}”</p>
           ${need(`${dot(o.good)}${nm(o.good)}`, have, o.qty)}
-          <footer><span class="muted">Goodwill +${o.goodwill}${inGround ? ' · enough in the ground' : ''}</span>${ok ? btn('deliver', o.id, 'Deliver') : short ? btn('plantfor', o.id, `Plant ${short}`, s.fields.filter((p) => !p.crop).length >= short) : ''}${ok ? '' : btn('swap', o.id, 'Swap', t >= s.town.swapAt, 'ghost')}</footer></article>`;
+          <footer><span class="muted">Goodwill +${o.goodwill}${inGround ? ' · enough in the ground' : ''}</span>${ok ? btn('deliver', o.id, 'Deliver') : short ? btn('plantfor', o.id, `Plant ${short}`, s.fields.filter((p) => !p.crop).length >= short) : ''}${ok ? '' : btn('swap', o.id, 'Swap', t >= s.town.swapAt, 'ghost')}</footer>
+          ${T.canHelpOrder(s, o) ? `<div class="tw-hand"><span>A neighbour could bring half of it. Same pay.</span>${btn('handorder', o.id, 'Use a hand', true, 'ghost')}</div>` : ''}</article>`;
       }).join('');
       const wait = t < s.town.swapAt ? ` You can swap one again in ${formatDuration((s.town.swapAt - t) / HOUR)}.` : '';
       return `<p class="muted">Pinned up at the Galah. They pay about half as much again as the market, and they never run out of patience.${wait}</p>${rows}
-        <p class="muted">${s.town.delivered} delivered so far. Every fifth one comes with a spark.</p>`;
+        <p class="muted">${s.town.delivered} delivered so far. Every fifth one comes with a spark.</p>${handsNote(s)}`;
     },
     town(s) {
       const next = T.nextProject(s);
@@ -225,11 +252,14 @@ export function createTownUI(ctx) {
       if (next) {
         const S = T.shortOf(s, next);
         const lockedBy = s.town.goodwill < next.need;
+        const brings = T.handBrings(s, next);
         html += `<article class="tw-next"><p class="tw-new">Next on the plan</p><h3>${esc(next.name)}</h3><p>${esc(next.text)}</p><p class="tw-perk">${esc(next.perk)}</p>
           ${lockedBy ? need('Goodwill', s.town.goodwill, next.need) : ''}${need('Cash', s.cash, next.cash, true)}
-          ${Object.entries(next.goods).map(([id, n]) => need(`${dot(id)}${nm(id)}`, s.crate[id] || 0, n)).join('')}
+          ${Object.entries(T.goodsFor(s, next)).map(([id, n]) => need(`${dot(id)}${nm(id)}`, s.crate[id] || 0, n)).join('')}
+          ${s.town.hands > 0 && brings ? `<div class="tw-hand"><span>The neighbours could bring ${Object.entries(brings).map(([id, n]) => `${n} ${nm(id)}`).join(' and ')}.</span>${btn('handplace', '', 'Use a hand', true, 'ghost')}</div>` : ''}
           <div class="row">${btn('build', next.id, S ? 'Not yet' : 'Build it', !S)}${btn('look', `site:${next.id}`, 'See the spot', true, 'ghost')}</div></article>`;
       } else html += '<article class="tw-next"><h3>The town is finished</h3><p>Ten places, nine people and one good boot. Nell says it needs a bin.</p></article>';
+      if (next) html += handsNote(s);
       html += T.PROJECTS.map((p) => {
         const up = !!s.town.built[p.id];
         if (p === next) return '';
@@ -333,7 +363,7 @@ export function createTownUI(ctx) {
     const t = now();
     // Only redrawn when something on it has changed, so a button never moves from under a thumb.
     const T0 = s.town;
-    const key = JSON.stringify([tab, pot, pair, spot, s.crate, Math.floor(s.cash), T0.goodwill, T0.sparks, T0.orders.map((o) => o.id), T0.menu, T0.built, T0.decor, T0.forest.length, Math.floor(t / 600000), t < T0.swapAt, s.fields.filter((p) => p.crop).length]);
+    const key = JSON.stringify([tab, pot, pair, spot, s.crate, Math.floor(s.cash), T0.goodwill, T0.hands, T0.learn, T0.sparks, T0.orders.map((o) => [o.id, o.qty]), T0.menu, T0.built, T0.decor, T0.forest.length, Math.floor(t / 600000), t < T0.swapAt, s.fields.filter((p) => p.crop).length]);
     if (!force && key === lastKey) return;
     lastKey = key;
     const el = $('sheet');
@@ -357,6 +387,9 @@ export function createTownUI(ctx) {
     const s = st();
     if (what === 'tab') { tab = arg; sfx('tap'); draw(true); } else if (what === 'deliver') deliver(arg);
     else if (what === 'swap') { if (T.swapOrder(s, now(), arg)) { sfx('page'); changed(); } } else if (what === 'plantfor') act({ act: 'plantfor', order: arg });
+    else if (what === 'handorder') helpOrder(arg);
+    else if (what === 'handplace') helpPlace();
+    else if (what === 'study') ctx.study();
     else if (what === 'build') build(arg);
     else if (what === 'look') { const [k, id] = arg.split(':'); ctx.close(); scene.focusOn(k, id); ctx.visiting(); } else if (what === 'cam') { ctx.close(); ctx.camera(arg); } else if (what === 'pot') { if (pot.length < 3) pot.push(arg); sfx('tap'); haptic(6); draw(true); } else if (what === 'unpot') { pot.splice(+arg, 1); sfx('tap'); draw(true); } else if (what === 'cook') cook(pot);
     else if (what === 'repeat') cook(T.MEALS.find((m) => m.id === arg).pot);
