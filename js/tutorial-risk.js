@@ -505,7 +505,7 @@ function wire({ page, $, $$, later, tween, kick, mem, ready }) {
   };
 }
 
-export function openRiskTutorial(api = {}) {
+export function open(api = {}) {
   openLesson({
     cards: cards(figures()), pics: PICS, wire, rider: GOURD, quiz: QUIZ,
     finish: {
