@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
   <title>Glowstead</title>
-  <meta name="description" content="A cosy farming game at the end of the world. In the event of survival.">
+  <meta name="description" content="A cosy farming game about a small farm, a fusion reactor and a town that needs feeding.">
   <meta name="theme-color" content="#14120f">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
@@ -34,6 +34,7 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="ui-polish.css">
   <link rel="stylesheet" href="tutorial.css">
+  <link rel="stylesheet" href="town.css">
 </head>
 <body>
   <div id="boot" class="boot">
@@ -175,10 +176,13 @@
   </div>
 
   <div class="cam-ctrl">
+    <button id="townBtn" class="key" aria-label="The town: orders, buildings, kitchen, splicing and forest"><svg viewBox="0 0 24 24"><path d="M3 21V10l5-4 5 4v11"/><path d="M13 21V7h8v14"/><path d="M6.5 21v-5h3v5M16 11h2M16 15h2"/></svg><span>Town</span><b id="townDue" class="badge" hidden>0</b></button>
     <button id="camFree" class="key" aria-pressed="false" aria-label="Free look: move the camera yourself"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/><path d="M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg><span>Free</span></button>
     <button id="camTurn" class="key" aria-pressed="false" aria-label="Turn the camera" hidden><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 9"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-13.7 5.6L4 15"/><path d="M4 20v-5h5"/></svg><span>Turn</span></button>
     <button id="camHome" class="key" aria-label="Back to the cameras" hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg><span>Home</span></button>
   </div>
+
+  <div id="pickBar" class="pick-bar panel" hidden><span id="pickText"></span><button id="pickRest" class="btn small ghost">Pick the rest</button><button id="pickDone" class="btn small">Done</button></div>
 
   <div id="installTip" class="banner" hidden>
     <p><b>Keep your farm safe.</b> Add Glowstead to your home screen so your phone doesn't tidy your save away.</p>
@@ -208,7 +212,7 @@
     </div>
   </aside>
 
-  <button id="version" class="version" aria-label="Version">v1.1.1</button>
+  <button id="version" class="version" aria-label="Version">v1.2.0</button>
   <input id="importFile" type="file" accept=".json,application/json" hidden>
 
   <script src="dropins/dropins.js"></script>

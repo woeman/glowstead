@@ -35,7 +35,7 @@ function mesh(geo, mat, parent, x = 0, y = 0, z = 0, cast = true) {
 
 // A curved "bullnose" verandah roof: nearly flat at the wall, rolling down over the posts.
 // Built with real corrugations. Runs along x, curving out towards +z.
-function bullnose(length, depth, drop, pitch = 0.076) {
+export function bullnose(length, depth, drop, pitch = 0.076) {
   const ridges = Math.round(length / pitch);
   const nu = ridges * 4;
   const nv = 12;

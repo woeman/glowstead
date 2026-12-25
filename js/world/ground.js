@@ -20,6 +20,10 @@ function houseLocal(x, z, house) {
 
 // Areas to keep clear of plants (Mabel, the house itself, the tank, the yard path).
 // Grass grows right up to the house on every side now, so only its walls and porches are kept clear.
+// Where the town, the decorations and the forest will stand: rocks and scrub keep off, grass doesn't mind.
+export function inTown(x, z, layout) {
+  return (layout.keepOff || []).some(([kx, kz, r]) => Math.hypot(x - kx, z - kz) < r);
+}
 export function isClear(x, z, layout) {
   const { mabel, house, tank } = layout;
   // (The garden beds are gone: grass grows where they stood.)
@@ -596,7 +600,7 @@ export function createGround(scene, T, layout) {
         x = 1 + Math.cos(a) * d * 1.4;
         z = Math.sin(a) * d - 5;
         tries++;
-      } while (!isClear(x, z, layout) && tries < 20);
+      } while ((!isClear(x, z, layout) || inTown(x, z, layout)) && tries < 20);
       const big = R() < 0.08;
       const sc = big ? 0.5 + R() * 0.7 : 0.05 + R() * R() * 0.3;
       e.set(R() * 0.4, R() * 6, R() * 0.4);
@@ -723,7 +727,7 @@ export function createGround(scene, T, layout) {
       const d = GREEN_CORE + 0.04 + R() * 0.3;
       [x, z] = greenRim(a, d);
       heal = healedAt(x, z);
-    } while ((!isClear(x, z, layout) || z > 3.5 || Math.hypot(x - layout.mabel.x, z - layout.mabel.z) < 6) && ++tries < 40);
+    } while ((!isClear(x, z, layout) || inTown(x, z, layout) || z > 3.5 || Math.hypot(x - layout.mabel.x, z - layout.mabel.z) < 6) && ++tries < 40);
     const sc = 0.7 + R() * 0.9;
     m4.compose(v.set(x, heightAt(x, z) - 0.05, z), q.setFromEuler(e.set(0, R() * 6, 0)), s3.set(sc, sc * (0.7 + R() * 0.3), sc));
     bushes.setMatrixAt(i, m4);
@@ -818,7 +822,7 @@ export function createGround(scene, T, layout) {
     const d = 9 + R() * 40;
     const x = 1 + Math.cos(a) * d * 1.3;
     const z = Math.sin(a) * d - 8;
-    return healedAt(x, z) <= 0.2 && isClear(x, z, layout) ? [x, z] : null;
+    return healedAt(x, z) <= 0.2 && isClear(x, z, layout) && !inTown(x, z, layout) ? [x, z] : null;
   }, 0.9, '#f4ecdc');
 
   // ---- Gum trees: smooth, continuous limbs that taper from a flared, buttressed base ----

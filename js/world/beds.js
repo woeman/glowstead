@@ -931,7 +931,7 @@ export function createBeds(scene, T, positions, field = null) {
   // Phones get two plants a tile instead of four.
   let photoVer = 0;
   let show = null;
-  const SHOW_CROPS = Object.keys(CROPS);
+  const SHOW_CROPS = Object.keys(CROPS).filter((id) => !CROPS[id].parents);
   // Each paddock cut in three, each third one crop, mixed over the farm, to show what a player can do.
   const SHOW_PART = new Int32Array(FIELD_COUNT);
   PADDOCKS.forEach((P) => sections(P.p, 3).forEach((part, k) => { for (const i of part) SHOW_PART[i] = P.p * 3 + k; }));
@@ -1111,7 +1111,7 @@ export function createBeds(scene, T, positions, field = null) {
     if (b) return b;
     const cap = Math.max(16, Math.ceil(need / 32) * 32);
     const f = stage >= STAGES ? 1 : (stage + 0.5) / STAGES;
-    const plant = buildPlant(id, f, 700 + SHOW_CROPS.indexOf(id) * 13 + stage);
+    const plant = buildPlant(id, f, 700 + Math.max(0, SHOW_CROPS.indexOf(id)) * 13 + stage);
     plant.updateMatrixWorld(true);
     const inv = new THREE.Matrix4().copy(plant.matrixWorld).invert();
     const meshes = [];
@@ -1244,6 +1244,8 @@ export function createBeds(scene, T, positions, field = null) {
   }
 
   return { hits: beds.map((b) => b.hit), update,
+  // For the forest of giants and the splicing shed (town.js): one plant, and a number that changes when the photos arrive.
+  plantOf: buildPlant, plantVersion: () => photoVer,
   // For each patch of grass: the farm's tiles, then the six beds. 2 where something is planted (the
   // crop takes the ground), 0 where it's grass.
   fieldOwned: (state, showcase = false) => {
