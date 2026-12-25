@@ -42,6 +42,7 @@ const packs = await Promise.all(${JSON.stringify(packs.map((_, i) => `pics-${i}.
 const all = Object.assign({}, ...packs);
 for (const [f, g] of Object.entries(${JSON.stringify(same)})) all[f] = all[g];
 window.__glowAssets = all;
+window.createImageBitmap = undefined; // so Nell's texture loads as a plain picture, which artifacts allow
 await import('./app.js');
 </script>`;
 let html = readFileSync('index.html', 'utf8')
@@ -49,6 +50,7 @@ let html = readFileSync('index.html', 'utf8')
   .replace(/<link rel="(manifest|icon|apple-touch-icon|modulepreload)"[^>]*>\s*/g, '')
   .replace(/<script type="importmap">[\s\S]*?<\/script>\s*/, '')
   .replace(/<script type="module" src="js\/main.js"><\/script>/, () => loader)
+  .replace(/<link rel="preload"[^>]*woff2[^>]*>\s*/g, '')
   .replace(/<title>[^<]*<\/title>/, '<title>Glowstead v1.2 preview</title>\n<meta name="claude:search" content="A private preview of Glowstead, a cosy 3D farming game set in inland Australia. Pick and plant glowing crops, fill orders, build up a small town, cook odd meals, splice seeds and grow giant plants.">\n<link rel="stylesheet" href="app.css">');
 writeFileSync(`${out}/index.html`, html);
 console.log(walk(out).map((f) => `${(statSync(f).size / 1e6).toFixed(2)} ${f}`).join('\n'));
