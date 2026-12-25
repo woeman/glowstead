@@ -67,6 +67,7 @@ export function createDistance(scene, T) {
     const mat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide, color: Lr.base });
     const m = new THREE.Mesh(geo, mat);
     m.renderOrder = -0.5;
+    m.userData.far = true; // still there from the places further out (areas/index.js)
     scene.add(m);
     layers.push({ m, mat, base: new THREE.Color(Lr.base), haze: Lr.haze });
   }
@@ -78,6 +79,7 @@ export function createDistance(scene, T) {
   const plain = new THREE.Mesh(plainGeo, plainMat);
   plain.position.y = -1.0;
   plain.receiveShadow = false;
+  plain.userData.far = true;
   scene.add(plain);
 
   // ---- The road: a ribbon of pale dirt with wheel ruts ----
