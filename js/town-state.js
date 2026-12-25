@@ -18,9 +18,35 @@ export function emptyTown(t) {
     meals: {}, // dishes worked out so far: { id: times cooked }
     menu: [], // on at the Galah now: { id, name, price, left, prog }
     forest: [], // giants: { slot, crop, t }
+    hands: 0, // helping hands waiting to be used, earned by studying
+    learn: 0, // right answers towards the next hand
+    learnDay: '', // the day study last counted for the town, and how much that day
+    learnN: 0,
+    given: {}, // what helping hands have brought for the next place on the plan: { good: n }
     snooze: {}, // Nell's suggestions put off for now: { id: until }
     since: t,
   };
+}
+
+// Study helps the town (Will, Dec 25). Each right answer is a point of goodwill, and every fifth one
+// brings a neighbour round with a helping hand, to use on an order or the next place (town.js).
+// Ten minutes of focus time counts as one right answer. Past the day's most, study still earns its
+// XP and grant; the town just can't be built in one sitting, so the farm keeps mattering.
+export const HAND_EVERY = 5;
+export const TOWN_STUDY_DAY = 30;
+export const FOCUS_PER_ANSWER = 10; // minutes
+export function townStudyLeft(T, day) { return T.learnDay === day ? Math.max(0, TOWN_STUDY_DAY - T.learnN) : TOWN_STUDY_DAY; }
+// n right answers' worth of study on this day. Returns what it did: { goodwill, hands }.
+export function studyForTown(T, day, n) {
+  const k = Math.min(n, townStudyLeft(T, day));
+  if (T.learnDay !== day) { T.learnDay = day; T.learnN = 0; }
+  T.learnN += k;
+  T.goodwill += k;
+  T.learn += k;
+  const hands = Math.floor(T.learn / HAND_EVERY);
+  T.learn -= hands * HAND_EVERY;
+  T.hands += hands;
+  return { goodwill: k, hands };
 }
 
 const plain = (v) => !!v && typeof v === 'object' && !Array.isArray(v);

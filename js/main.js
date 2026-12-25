@@ -4,7 +4,7 @@ import { CROP_CARDS, cardFor } from './crop-cards.js';
 import {
   HOUR, FUEL_MAX_H, now, newState, simulate, plant, water, harvest, refuel,
   isRipe, isDormant, hoursLeft, growRate, loadLocal, saveLocal, clearLocal, serialise, parseSave,
-  formatDuration, answer, startFocus, finishFocus, focusLeftMin, studyDays,
+  formatDuration, answer, startFocus, finishFocus, focusLeftMin, studyDays, dayKey,
   XP_RIGHT, XP_TRY, GRANT_RIGHT, GRANT_TRY, GRANT_FOCUS_PER_MIN,
   SEASONS, seasonOf, weekIndex, fairOpen, nextFair, HANDS, ANIMALS, INSURE_PREMIUM, INSURE_PAYOUT, TRACTOR_PRICE,
   soilWord, neighbours, yieldOf, list, loanRate, INCOME, COSTS, FIELD_POS, FIELDS, PADDOCKS, SPLITS,
@@ -28,7 +28,9 @@ import { randomBulletin } from './gags.js';
 import { musicOn, toggleMusic } from './music.js';
 import { sfx, sfxOn, toggleSfx } from './sfx.js';
 import { createTownUI } from './town-ui.js';
-import { fillBoard, starterPatch } from './town.js';
+import {
+  fillBoard, starterPatch, nextProject, shortOf, handBrings, townStudyLeft, HAND_EVERY, TOWN_STUDY_DAY, FOCUS_PER_ANSWER,
+} from './town.js';
 import { weatherAt } from './weather.js';
 import { renderPaper, editionDay, PAPERS, wirePost } from './paper.js';
 import { PHONE } from './world/quality.js';
@@ -678,10 +680,49 @@ function studyHead() {
   const st = state.study;
   return `<h2>Study</h2>
     <p class="muted st-line" id="stLine">${studyLine()}</p>
-    <div class="seg" role="tablist"><button data-tab="q" aria-pressed="${studyTab === 'q'}">Questions</button><button data-tab="f" aria-pressed="${studyTab === 'f'}">Focus timer</button></div>`;
+    <div class="seg" role="tablist"><button data-tab="q" aria-pressed="${studyTab === 'q'}">Questions</button><button data-tab="f" aria-pressed="${studyTab === 'f'}">Focus timer</button></div>
+    <div class="st-town" id="stTown">${studyTown()}</div>`;
+}
+
+// What studying is doing for the town: the next place, how close it is, and the next helping hand.
+function studyTown() {
+  const T = state.town;
+  const P = nextProject(state);
+  const S = P && shortOf(state, P);
+  let line = 'The town is finished. Helping hands still work on orders.';
+  if (P) {
+    const what = `<b>${esc(P.name)}</b>`;
+    if (T.goodwill < P.need) line = `${what}<span>Goodwill ${T.goodwill} of ${P.need}</span>`;
+    else if (S) line = `${what}<span>${[S.cash ? `$${S.cash.toLocaleString('en-AU')}` : '', ...Object.entries(S.goods).map(([id, n]) => `${n} ${good(id).name}`)].filter(Boolean).join(', ')} to go</span>`;
+    else line = `${what}<span>Ready to build</span>`;
+  }
+  const pct = P ? Math.min(100, (T.goodwill / Math.max(1, P.need)) * 100) : 100;
+  const left = HAND_EVERY - T.learn;
+  const pips = Array.from({ length: HAND_EVERY }, (_, k) => `<i class="${k < T.learn ? 'on' : ''}"></i>`).join('');
+  const say = !townStudyLeft(T, dayKey(now(state))) ? `That’s ${TOWN_STUDY_DAY} for the town today. XP and grants carry on.`
+    : `${left === 1 ? 'One more right answer' : `${left} more right answers`} brings a helping hand`.replace('answers brings', 'answers bring');
+  return `<div class="st-place">${line}</div><div class="st-bar"><i style="width:${pct}%"></i></div>
+    <div class="st-hands"><span class="st-pips" aria-hidden="true">${pips}</span><span>${say}</span>${T.hands ? `<button class="btn ghost small" id="stHand">Use ${T.hands === 1 ? 'a hand' : `${T.hands} hands`}</button>` : ''}</div>`;
+}
+// Where a hand does most good: the next place if its goodwill is there, otherwise the order board.
+function wireHands() {
+  const b = $('stHand');
+  if (!b) return;
+  const P = nextProject(state);
+  b.onclick = () => townUI.open(P && state.town.goodwill >= P.need && handBrings(state, P) ? 'town' : 'orders');
+}
+// Says so when studying brings a neighbour round, or gets the town ready for its next place.
+function studyTownNews(r, before) {
+  const P = nextProject(state);
+  const ready = P && before < P.need && state.town.goodwill >= P.need;
+  const hand = r.town.hands ? (r.town.hands === 1 ? 'A neighbour has turned up to help. That’s a helping hand to use.' : `${r.town.hands} neighbours have turned up to help.`) : '';
+  if (!hand && !ready) return '';
+  setTimeout(() => sfx('spark'), 250);
+  return [hand, ready ? `The town’s keen to start on the ${P.name.replace(/^The /, '')}.` : ''].filter(Boolean).join(' ');
 }
 
 function wireStudyTabs() {
+  wireHands();
   $('sheet').querySelectorAll('.seg button').forEach((b) => {
     b.onclick = () => { studyTab = b.dataset.tab; haptic(5); drawStudy(); };
   });
@@ -691,6 +732,8 @@ function updateStudyHead() {
   if (!sheetFor || sheetFor.kind !== 'study') return;
   const line = $('stLine');
   if (line) line.innerHTML = studyLine();
+  const town = $('stTown');
+  if (town) { town.innerHTML = studyTown(); wireHands(); }
 }
 
 function studyLine() {
@@ -730,7 +773,7 @@ function drawStudy() {
 }
 
 function sittingLine() {
-  if (!sitting.tries) return `Each right answer: +${XP_RIGHT} XP and a $${GRANT_RIGHT} study grant. A wrong one still earns ${XP_TRY} XP and $${GRANT_TRY.toFixed(2)}.`;
+  if (!sitting.tries) return `Each right answer: +${XP_RIGHT} XP, a $${GRANT_RIGHT} study grant and a point of goodwill in town. A wrong one still earns ${XP_TRY} XP and $${GRANT_TRY.toFixed(2)}.`;
   return `This sitting: ${sitting.right} of ${sitting.tries} right, +${sitting.xp} XP, +$${sitting.cash.toFixed(2)} in grants.`;
 }
 
@@ -757,7 +800,10 @@ function showQuestion() {
       Q.done = true;
       Q.picked = +b.dataset.i;
       const right = Q.picked === Q.a;
+      const goodwill = state.town.goodwill;
       const r = answer(state, now(state), Q.topic, right);
+      const news = studyTownNews(r, goodwill);
+      if (news) toast(news, 4600);
       sitting.tries += 1;
       if (right) sitting.right += 1;
       sitting.cash += r.cash || 0;
@@ -781,7 +827,7 @@ function drawFocus() {
   if (!f) {
     showSheet(`${studyHead()}
       <p>Put the phone down and study from your notes, the textbook or the tutorial sheet. Come back when the time is up.</p>
-      <p class="muted">Every minute is 1 XP and ${Math.round(GRANT_FOCUS_PER_MIN * 100)}c of study grant, up to two hours a day. Answers earn more, because they show what you know.</p>
+      <p class="muted">Every minute is 1 XP and ${Math.round(GRANT_FOCUS_PER_MIN * 100)}c of study grant, up to two hours a day, and every ${FOCUS_PER_ANSWER} minutes counts as one right answer for the town. Answers earn more, because they show what you know.</p>
       <div class="row st-mins">${[10, 25, 45].map((m) => `<button class="btn ghost" data-min="${m}">${m} min</button>`).join('')}</div>`);
     wireStudyTabs();
     $('sheet').querySelectorAll('[data-min]').forEach((b) => {
@@ -805,6 +851,7 @@ function clockText(mins) {
 }
 
 function endFocus() {
+  const goodwill = state.town.goodwill;
   const r = finishFocus(state, now(state));
   if (!r) return;
   persistOnce();
@@ -814,7 +861,8 @@ function endFocus() {
   if (r.counted > 0) {
     haptic([10, 30, 14]);
     floatText('reactor', 0, `+${r.xp} XP · +$${(r.cash || 0).toFixed(2)}`, '#b6ff6a');
-    toast(`${r.counted} minutes of focus: +${r.xp} XP and a $${(r.cash || 0).toFixed(2)} study grant.`);
+    const news = studyTownNews(r, goodwill);
+    toast(`${r.counted} minutes of focus: +${r.xp} XP and a $${(r.cash || 0).toFixed(2)} study grant.${news ? ` ${news}` : ''}`, news ? 5200 : undefined);
   } else if (r.minutes > 0) {
     toast("That's two hours of focus time today already. Lovely work, but it earns nothing more today.");
   } else {
@@ -1835,7 +1883,8 @@ function fieldGuide(fromWelcome) {
     <p>A sleepy country town where a few locals with a shed full of tools and a clever computer cracked fusion. Now the town runs off-grid on Mabel, the little fusion reactor out the back, and her glow grows crops nobody has seen before. Bigger, faster, and a bit luminous.</p>
     <p>That patch of green round the farm is their work too. They bioengineered the soil, and within reach of the homestead the dust has turned back into ground that grows things again. Every bit of it can be planted.</p>
     <ul>
-      <li>Mabel runs on her own, day and night. Study is for you: each right answer earns ${XP_RIGHT} XP and a $${GRANT_RIGHT} study grant.</li>
+      <li>Mabel runs on her own, day and night. Each right answer in Study earns ${XP_RIGHT} XP, a $${GRANT_RIGHT} study grant and a point of goodwill.</li>
+      <li><b>Helping hands:</b> every ${HAND_EVERY} right answers, a neighbour turns up. Use them on an order, where they bring half, or on the next place in town.</li>
       <li><b>To plant:</b> tap Plant all on the bottom bar and pick a crop. Tap Water all to speed it up, and Harvest all when it’s ripe. To work one paddock, tap it on the farm. The Farm office has the market and the rest.</li>
       <li>Grow a mix. One crop everywhere floods the market and tires the soil.</li>
       <li>Nothing dies, and the farm keeps growing while you're away.</li>

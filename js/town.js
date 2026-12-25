@@ -6,11 +6,12 @@
 import { FIELD_POS, tileAtSquare } from './farmland.js';
 import { CROPS, CROP_ORDER, HYBRIDS } from './crops.js';
 import { good, earn, seedPrice, inShop, buySeeds, RECIPES, canCook } from './economy.js';
+import { HAND_EVERY, townStudyLeft } from './town-state.js';
 import {
-  simulate, plant, plantMany, isRipe, hoursLeft, growRate, favoured, book, seasonOf, SEASONS, SEASON_FAVOURS, HOUR, DAY,
+  simulate, dayKey, plant, plantMany, isRipe, hoursLeft, growRate, favoured, book, seasonOf, SEASONS, SEASON_FAVOURS, HOUR, DAY,
 } from './state.js';
 
-export { emptyTown, cleanTown } from './town-state.js';
+export { emptyTown, cleanTown, HAND_EVERY, TOWN_STUDY_DAY, FOCUS_PER_ANSWER, townStudyLeft } from './town-state.js';
 
 function hash(a, b) {
   let x = (Math.imul(a | 0, 0x9e3779b1) ^ Math.imul(b | 0, 0x85ebca6b)) | 0;
@@ -64,10 +65,15 @@ export const has = (s, id) => !!s.town.built[id];
 export function nextProject(s) {
   return PROJECTS.find((p) => !has(s, p.id)) || null;
 }
+// The crops a place asks for, less whatever helping hands have already brought.
+export function goodsFor(s, p) {
+  const given = s.town.given;
+  return Object.fromEntries(Object.entries(p.goods).map(([id, n]) => [id, n - (given[id] || 0)]));
+}
 // What the next place still needs: { goodwill, cash, goods: { id: short } }, or null if nothing.
 export function shortOf(s, p) {
   const out = { goodwill: Math.max(0, p.need - s.town.goodwill), cash: Math.max(0, Math.ceil(p.cash - s.cash)), goods: {} };
-  for (const [id, n] of Object.entries(p.goods)) if ((s.crate[id] || 0) < n) out.goods[id] = n - (s.crate[id] || 0);
+  for (const [id, n] of Object.entries(goodsFor(s, p))) if ((s.crate[id] || 0) < n) out.goods[id] = n - (s.crate[id] || 0);
   return out.goodwill || out.cash || Object.keys(out.goods).length ? out : null;
 }
 export function build(s, t, id) {
@@ -76,7 +82,8 @@ export function build(s, t, id) {
   if (!p || p.id !== id || shortOf(s, p)) return false;
   s.cash = round2(s.cash - p.cash);
   book(s, t, -p.cash, 'capital', p.name);
-  for (const [g, n] of Object.entries(p.goods)) s.crate[g] -= n;
+  for (const [g, n] of Object.entries(goodsFor(s, p))) s.crate[g] -= n;
+  s.town.given = {};
   s.town.built[id] = t;
   fillBoard(s, t);
   return true;
@@ -180,6 +187,42 @@ export function swapOrder(s, t, id) {
   T.orders.splice(k, 1, writeOrder(s, t));
   T.swapAt = t + SWAP_H * HOUR;
   return true;
+}
+
+// ---------------------------------------------------------------- helping hands
+// Earned by studying (town-state.js), one for every five right answers. A hand halves what one order
+// asks for, once an order, for the same pay; or brings a tenth of each crop the next place needs, up to
+// half of them. So study speeds the town up, and there's always some farming left to do.
+export const HAND_PLACE = 0.1;
+export const HAND_PLACE_MAX = 0.5;
+export function canHelpOrder(s, o) { return s.town.hands > 0 && !o.helped && o.qty > 1 && !canDeliver(s, o); }
+export function helpOrder(s, id) {
+  const o = s.town.orders.find((x) => x.id === id);
+  if (!o || !canHelpOrder(s, o)) return null;
+  s.town.hands -= 1;
+  const n = Math.floor(o.qty / 2);
+  o.qty -= n;
+  o.helped = true;
+  return { order: o, n };
+}
+// What one hand would bring to the next place: { good: n }, only crops still short, or null if none.
+export function handBrings(s, p) {
+  const out = {};
+  const S = shortOf(s, p);
+  for (const [id, short] of Object.entries((S && S.goods) || {})) {
+    const room = Math.floor(p.goods[id] * HAND_PLACE_MAX) - (s.town.given[id] || 0);
+    const n = Math.min(Math.ceil(p.goods[id] * HAND_PLACE), room, short);
+    if (n > 0) out[id] = n;
+  }
+  return Object.keys(out).length ? out : null;
+}
+export function helpPlace(s) {
+  const p = nextProject(s);
+  const got = p && s.town.hands > 0 ? handBrings(s, p) : null;
+  if (!got) return null;
+  s.town.hands -= 1;
+  for (const [id, n] of Object.entries(got)) s.town.given[id] = (s.town.given[id] || 0) + n;
+  return { place: p, got };
 }
 
 // ---------------------------------------------------------------- the splicing bench
@@ -454,6 +497,16 @@ export function advice(s, t) {
   if (P && !shortOf(s, P)) add(`build-${P.id}`, `We’ve got everything for the ${P.name.replace(/^The /, '')}. Shall we?`, 'Build it', 'build', { project: P.id });
   const ripe = F.filter(isRipe).length;
   if (ripe) add('harvest', ripe === 1 ? 'There’s one ripe out there. It’s waving.' : `${ripe} ripe and glowing. Go on, that’s the good bit.`, 'Harvest', 'harvest');
+  // A helping hand: finish an order with it if that does it, otherwise put it towards the next place.
+  if (T.hands > 0) {
+    const o = T.orders.find((x) => canHelpOrder(s, x) && (s.crate[x.good] || 0) >= Math.ceil(x.qty / 2));
+    if (o) add('hand', `You’ve earned a helping hand. It’d finish ${FOLK[o.who].name}’s order right now.`, 'Use it', 'handorder', { order: o.id });
+    else if (P && T.goodwill >= P.need && handBrings(s, P)) add('hand', `You’ve earned a helping hand. It’d bring some of the crops for the ${P.name.replace(/^The /, '')}.`, 'Use it', 'handplace');
+    else if (T.hands >= 3) {
+      const big = T.orders.filter((x) => canHelpOrder(s, x)).sort((x, y) => y.pay - x.pay)[0];
+      if (big) add('hand', `There are ${T.hands} neighbours about with nothing to do. One could bring half of ${FOLK[big.who].name}’s order.`, 'Send one', 'handorder', { order: big.id });
+    }
+  }
   const empties = F.filter((p) => !p.crop).length;
   if (empties) {
     // Plant for an order first: the soonest to be ready among those not already in the ground.
@@ -498,7 +551,11 @@ export function advice(s, t) {
   // Nothing pressing: say when the next thing's ready, and point at study.
   let soon = null;
   for (const p of F) if (p.crop && !isRipe(p)) { const h = hoursLeft(p, t, growRate(s, p, t)); if (!soon || h < soon.h) soon = { h, id: p.crop }; }
-  add('rest', soon ? `All in hand. ${CROPS[soon.id].name} is next. Good time for a few questions while it grows.` : 'All quiet. Good time for a few questions.', 'Study', 'study', { hours: soon ? soon.h : null });
+  const lead = soon ? `All in hand. ${CROPS[soon.id].name} is next.` : 'All quiet.';
+  const gap = P ? P.need - T.goodwill : 0;
+  const ask = gap > 0 ? `${gap} more goodwill and we can start on the ${P.name.replace(/^The /, '')}. Every right answer is one.`
+    : `Good time for a few questions${soon ? ' while it grows' : ''}. ${plural(HAND_EVERY - T.learn, 'right answer')} and somebody turns up to help.`;
+  add('rest', `${lead} ${townStudyLeft(T, dayKey(t)) ? ask : `Good time for a few questions${soon ? ' while it grows' : ''}.`}`, 'Study', 'study', { hours: soon ? soon.h : null });
   return out;
 }
 export const SNOOZE_MIN = 20;
