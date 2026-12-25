@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { dress, loadPhoto, cardsFor } from './phototex.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { rng, fbm, contactShadow, canvasTex } from './util.js';
+import { rng, fbm, contactShadow, canvasTex, thinned } from './util.js';
 import { SCENERY } from './quality.js';
 import { laneGap } from './lanes.js';
 
@@ -20,6 +20,10 @@ function houseLocal(x, z, house) {
 
 // Areas to keep clear of plants (Mabel, the house itself, the tank, the yard path).
 // Grass grows right up to the house on every side now, so only its walls and porches are kept clear.
+// Where the town, the decorations and the forest will stand: rocks and scrub keep off, grass doesn't mind.
+export function inTown(x, z, layout) {
+  return (layout.keepOff || []).some(([kx, kz, r]) => Math.hypot(x - kx, z - kz) < r);
+}
 export function isClear(x, z, layout) {
   const { mabel, house, tank } = layout;
   // (The garden beds are gone: grass grows where they stood.)
@@ -596,7 +600,7 @@ export function createGround(scene, T, layout) {
         x = 1 + Math.cos(a) * d * 1.4;
         z = Math.sin(a) * d - 5;
         tries++;
-      } while (!isClear(x, z, layout) && tries < 20);
+      } while ((!isClear(x, z, layout) || inTown(x, z, layout)) && tries < 20);
       const big = R() < 0.08;
       const sc = big ? 0.5 + R() * 0.7 : 0.05 + R() * R() * 0.3;
       e.set(R() * 0.4, R() * 6, R() * 0.4);
@@ -614,6 +618,9 @@ export function createGround(scene, T, layout) {
     clumpGeometry(R, 12, 0.07, 0.18, '#44662a', '#9cba56', 0.1, 0.02),
     clumpGeometry(R, 8, 0.16, 0.32, '#3a5a20', '#a4b458', 0.07, 0.016),
   ];
+  // From up high each clump is a few dots across, so it's drawn with fewer, wider blades.
+  const grassFar = grassGeos.map((g) => thinned(g, 0.4, { blades: true }));
+  const grassMeshes = [];
   const grassMat = windMaterial({}, windU);
   // Spread evenly over all the green between the tiles (the farmed squares grow their own): about
   // six clumps a square metre (four on a phone), so no bald patches between the paddocks.
@@ -635,6 +642,7 @@ export function createGround(scene, T, layout) {
     mesh.castShadow = false;
     mesh.receiveShadow = true;
     scene.add(mesh);
+    grassMeshes.push([mesh, g, grassFar[gi]]);
   });
   const spinGeo = clumpGeometry(R, 26, 0.18, 0.45, '#a08a52', '#e8d494', 0.22, 0.012);
   const spinMat = windMaterial({}, windU);
@@ -723,7 +731,7 @@ export function createGround(scene, T, layout) {
       const d = GREEN_CORE + 0.04 + R() * 0.3;
       [x, z] = greenRim(a, d);
       heal = healedAt(x, z);
-    } while ((!isClear(x, z, layout) || z > 3.5 || Math.hypot(x - layout.mabel.x, z - layout.mabel.z) < 6) && ++tries < 40);
+    } while ((!isClear(x, z, layout) || inTown(x, z, layout) || z > 3.5 || Math.hypot(x - layout.mabel.x, z - layout.mabel.z) < 6) && ++tries < 40);
     const sc = 0.7 + R() * 0.9;
     m4.compose(v.set(x, heightAt(x, z) - 0.05, z), q.setFromEuler(e.set(0, R() * 6, 0)), s3.set(sc, sc * (0.7 + R() * 0.3), sc));
     bushes.setMatrixAt(i, m4);
@@ -818,7 +826,7 @@ export function createGround(scene, T, layout) {
     const d = 9 + R() * 40;
     const x = 1 + Math.cos(a) * d * 1.3;
     const z = Math.sin(a) * d - 8;
-    return healedAt(x, z) <= 0.2 && isClear(x, z, layout) ? [x, z] : null;
+    return healedAt(x, z) <= 0.2 && isClear(x, z, layout) && !inTown(x, z, layout) ? [x, z] : null;
   }, 0.9, '#f4ecdc');
 
   // ---- Gum trees: smooth, continuous limbs that taper from a flared, buttressed base ----
@@ -999,14 +1007,21 @@ export function createGround(scene, T, layout) {
     const PER = Math.round(30 * Math.max(0.5, SCENERY.grass));
     // The field tiles get a lighter cover than the beds: there are hundreds of them.
     const counts = patches.map((p) => (p.at < tileN ? Math.round(PER * 0.6) : Math.max(PER, Math.round((PER * p.w * p.d) / (F.step * F.step)))));
-    const start = [];
-    let total = 0;
-    for (const n of counts) { start.push(total); total += n; }
-    grassGeos.forEach((g) => {
+    // In six blocks across the farm, so close up only the grass in view is drawn.
+    const xs = patches.map((p) => p.x);
+    const zs = patches.map((p) => p.z);
+    const cut = (n, lo, hi, parts) => Math.min(parts - 1, Math.floor(((n - lo) / (hi - lo + 0.001)) * parts));
+    const blocks = Array.from({ length: 6 }, () => []);
+    patches.forEach((p, t) => blocks[cut(p.x, Math.min(...xs), Math.max(...xs), 3) * 2 + cut(p.z, Math.min(...zs), Math.max(...zs), 2)].push(t));
+    grassGeos.forEach((g, gi) => blocks.filter((b) => b.length).forEach((block) => {
+      const start = [];
+      let total = 0;
+      for (const t of block) { start.push(total); total += counts[t]; }
       const mesh = new THREE.InstancedMesh(g, grassMat, total);
       const base = [];
-      patches.forEach((pt, t) => {
-        for (let k = 0; k < counts[t]; k++) {
+      block.forEach((pi, t) => {
+        const pt = patches[pi];
+        for (let k = 0; k < counts[pi]; k++) {
           const x = pt.x + (R() - 0.5) * pt.w * 0.98;
           const z = pt.z + (R() - 0.5) * pt.d * 0.98;
           const sc = (0.75 + R() * 0.7) * SCENERY.grassScale;
@@ -1019,10 +1034,11 @@ export function createGround(scene, T, layout) {
       });
       mesh.castShadow = false;
       mesh.receiveShadow = true;
-      mesh.frustumCulled = false;
+      mesh.computeBoundingSphere(); // now, while every clump is in place: planted tiles hide theirs
       scene.add(mesh);
-      fieldGrass.push({ mesh, base, start, counts, at: patches.map((p) => p.at) });
-    });
+      grassMeshes.push([mesh, g, grassFar[gi]]);
+      fieldGrass.push({ mesh, base, start, counts: block.map((pi) => counts[pi]), at: block.map((pi) => patches[pi].at) });
+    }));
   }
   if (tileN > nearN) {
     const PERW = Math.max(2, Math.round(4 * SCENERY.grass));
@@ -1042,6 +1058,8 @@ export function createGround(scene, T, layout) {
   const hidden = new THREE.Matrix4().makeScale(0, 0, 0);
 
   return {
+    // Seen from high up, or not.
+    setFar(far) { for (const [mesh, near, high] of grassMeshes) mesh.geometry = far ? high : near; },
     update(t, wind = 1) {
       windU.uTime.value = t;
       windU.uWind.value = wind;

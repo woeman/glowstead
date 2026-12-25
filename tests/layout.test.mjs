@@ -83,3 +83,11 @@ for (const q of farm.FIELD_POS) assert.ok(lanes.laneGap(q.x, q.z) > 0, 'no tile 
 const [rx, rz] = D.ROAD[0];
 assert.ok(lanes.laneGap(rx, rz) <= 0, 'the road ends on a lane');
 console.log(`layout ok: ${farm.PADDOCKS.length} paddocks, ${farm.FIELD_POS.length} tiles, all on open green, ${lawn} stray squares left as lawn`);
+
+// The town, the decorations and the forest (world/town.js) stand on nobody's tiles.
+const town = await import(new URL('world/town.js', G));
+const clearOf = (x, z, r, what) => { for (const q of farm.FIELD_POS) assert.ok(Math.hypot(q.x - x, q.z - z) > r, `${what} is clear of the paddocks`); };
+for (const [id, [x, z]] of Object.entries(town.SITES)) clearOf(x, z, id === 'kitchen' ? 2 : 3, id);
+for (const [id, [x, z]] of Object.entries(town.SPOT_AT)) clearOf(x, z, 1.6, id);
+for (const q of farm.FIELD_POS) assert.ok(q.x < town.FOREST.x0 - 3, 'the forest is past the paddocks');
+console.log('town layout ok');

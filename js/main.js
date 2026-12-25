@@ -3,7 +3,7 @@ import { CROPS, CROP_ORDER } from './crops.js';
 import { CROP_CARDS, cardFor } from './crop-cards.js';
 import {
   HOUR, FUEL_MAX_H, now, newState, simulate, plant, water, harvest, refuel,
-  isRipe, isDormant, hoursLeft, loadLocal, saveLocal, clearLocal, serialise, parseSave,
+  isRipe, isDormant, hoursLeft, growRate, loadLocal, saveLocal, clearLocal, serialise, parseSave,
   formatDuration, answer, startFocus, finishFocus, focusLeftMin, studyDays,
   XP_RIGHT, XP_TRY, GRANT_RIGHT, GRANT_TRY, GRANT_FOCUS_PER_MIN,
   SEASONS, seasonOf, weekIndex, fairOpen, nextFair, HANDS, ANIMALS, INSURE_PREMIUM, INSURE_PAYOUT, TRACTOR_PRICE,
@@ -24,6 +24,9 @@ import { openCreditTutorial, isOpen as lessonOpen } from './tutorial-credit.js';
 import { createScene } from './scene3d.js';
 import { randomBulletin } from './gags.js';
 import { musicOn, toggleMusic } from './music.js';
+import { sfx, sfxOn, toggleSfx } from './sfx.js';
+import { createTownUI } from './town-ui.js';
+import { fillBoard, starterPatch } from './town.js';
 import { weatherAt } from './weather.js';
 import { renderPaper, editionDay, PAPERS, wirePost } from './paper.js';
 import { PHONE } from './world/quality.js';
@@ -47,8 +50,11 @@ let state = loadLocal(store);
 let isNew = false;
 if (!state) {
   state = newState(Date.now());
+  // Whoever was here last left a corner ripe, so there's something to pick in the first minute.
+  starterPatch(state, now(state));
   isNew = true;
 }
+fillBoard(state, now(state));
 
 const canvas = $('scene');
 // The start-up screen's meter (index.html) follows the real steps; a breath first so it can show.
@@ -81,7 +87,7 @@ function flatScene() {
     camMode: () => camMode, setCamMode: (m) => { camMode = m; },
     focusOn: nothing, zoomAt: nothing, unfocus: nothing,
     project: () => ({ x: 0, y: 0, on: false, d: 0 }),
-    burst: nothing,
+    burst: nothing, burstTile: nothing, burstAt: nothing, burstPlace: nothing, placeAt: () => null, camNamed: () => -1,
     setWeather: (kind) => { forced = kind || null; },
   };
 }
@@ -148,11 +154,14 @@ canvas.addEventListener('webglcontextlost', (e) => {
 // ---------- input: drag to look around (handled by the 3D camera), tap to act ----------
 let down = null;
 let lastEmptyTap = null;
+canvas.addEventListener('pointermove', (e) => { if (picking) pickMove(e); });
 canvas.addEventListener('pointerdown', (e) => {
   if (verandah) { stopVerandah(); return; }
+  if (picking) { pickDown(e); return; }
   down = { x: e.clientX, y: e.clientY, at: performance.now() };
 });
 canvas.addEventListener('pointerup', (e) => {
+  if (picking) { pickUp(); return; }
   if (!down) return;
   const moved = Math.abs(e.clientX - down.x) + Math.abs(e.clientY - down.y);
   const quick = performance.now() - down.at < 600;
@@ -188,7 +197,7 @@ canvas.addEventListener('pointerup', (e) => {
   else if (hit.kind === 'field') openField(hit.index, hit.tile);
   else openPlot(hit.index);
 });
-canvas.addEventListener('pointercancel', () => { down = null; });
+canvas.addEventListener('pointercancel', () => { down = null; if (picking) pickUp(); });
 
 // ---------- the main loop ----------
 let booted = false;
@@ -206,7 +215,7 @@ function frame(ms) {
   // all its time for smooth scrolling.
   const reading = !$('paper').hidden || lessonOpen();
   // The fixed cameras run at a security camera's pace on phones: smooth enough, and easy on the battery.
-  const cctv = PHONE && scene.camMode() === 'fixed' && !scene.busy() && !verandah;
+  const cctv = PHONE && scene.camMode() === 'fixed' && !scene.busy() && !verandah && !picking && performance.now() > lively;
   // While the focus timer runs with the study sheet open, the farm only needs the odd frame.
   const focusing = sheetFor && sheetFor.kind === 'study' && state.study && state.study.focus;
   if ((idle && ms - lastDrawn < (cctv ? 60 : 28)) || (cctv && ms - lastDrawn < 40) || (reading && ms - lastDrawn < 500) || (focusing && ms - lastDrawn < 250)) {
@@ -228,7 +237,7 @@ function frame(ms) {
     if (k >= 1) stopVerandah();
     else hour = (verandah.fromHour + k * 24) % 24;
   }
-  scene.render({ time: ms, hour, state, now: t, selected, fieldSel: sheetFor && sheetFor.kind === 'field' ? { field: sheetFor.f, tiles: fieldPick } : null, wakeAt, showcase, full: !idle && !reading });
+  scene.render({ time: ms, hour, state, now: t, selected, fieldSel: sheetFor && !picking && sheetFor.kind === 'field' ? { field: sheetFor.f, tiles: fieldPick } : null, wakeAt, showcase, full: !idle && !reading });
   placeTags();
   requestAnimationFrame(frame);
 }
@@ -275,6 +284,7 @@ setInterval(() => { if (!document.hidden) save(); }, 30000);
 function updateHUD() {
   updateTagText();
   coachCheck();
+  townUI.tick();
   const t = now(state);
   const fuelFrac = state.fuel / FUEL_MAX_H;
   $('fuelFill').style.width = `${Math.max(0, fuelFrac * 100)}%`;
@@ -302,6 +312,9 @@ function updateHUD() {
   $('actPlant').disabled = empty === 0;
   const thirsty = all.filter((p) => p.crop && !isRipe(p) && !(p.wetUntil > t)).length;
   $('actWater').disabled = thirsty === 0;
+  const due = townUI.ready();
+  $('townDue').hidden = !due;
+  $('townDue').textContent = due;
   $('officeCash').textContent = `$${Math.round(state.cash)}`;
   $('actOffice').setAttribute('aria-label', `Farm office. Cash $${Math.round(state.cash)}`);
   if (!$('dev').hidden) updateDev();
@@ -325,11 +338,13 @@ function esc(s) {
 let sheetFor = null;
 function closeSheet() {
   const was = sheetFor;
+  if (picking) endPicking(false);
   $('sheet').hidden = true;
   if (coach === 'pick' && state.fields.filter((p) => p.crop).length <= coachFrom) coachShow('plant');
   sheetFor = null;
   selected = -1;
-  if (was) scene.unfocus();
+  if (was || visitingPlace) scene.unfocus();
+  visitingPlace = false;
 }
 
 // Drag the sheet down to put it away, like a phone's own panels.
@@ -485,7 +500,7 @@ function updateTagText() {
         for (const i of n.growing) {
           const p = state.fields[i];
           sum += Math.min(1, p.growth / CROPS[p.crop].growH);
-          left = Math.min(left, hoursLeft(p, t));
+          left = Math.min(left, hoursLeft(p, t, growRate(state, p, t)));
         }
         pct = sum / n.growing.length;
         if (dormant) { txt = 'Paused'; cls = 'paused'; } else { txt = shortDur(left); dry = n.dry.length > 0; }
@@ -499,7 +514,7 @@ function updateTagText() {
         col = c.glow;
         pct = Math.min(1, p.growth / c.growH);
         if (isRipe(p)) { txt = 'Ripe'; cls = 'ripe'; } else if (dormant) { txt = 'Paused'; cls = 'paused'; } else {
-          txt = shortDur(hoursLeft(p, t));
+          txt = shortDur(hoursLeft(p, t, growRate(state, p, t)));
           dry = !(p.wetUntil > t);
         }
       }
@@ -569,7 +584,7 @@ function seedButtons(onPick, plot) {
 // Re-draws the open sheet. Skips if nothing changed, so buttons stay put.
 let lastSheetKey = '';
 function refreshSheet(force) {
-  if (!sheetFor || sheetFor.kind === 'plantAll' || sheetFor.kind === 'study' || sheetFor.kind === 'office') return;
+  if (!sheetFor || sheetFor.kind === 'plantAll' || sheetFor.kind === 'study' || sheetFor.kind === 'office' || sheetFor.kind === 'town' || sheetFor.kind === 'pick') return;
   if (sheetFor.kind === 'field') { drawField(force); return; }
   const t = now(state);
   if (sheetFor.kind === 'reactor') {
@@ -618,7 +633,7 @@ function refreshSheet(force) {
   lastSheetKey = key;
   let status;
   if (ripe) status = '<b>Ready to harvest.</b> It will wait for you as long as it takes.';
-  else status = `Ready in about <b>${formatDuration(hoursLeft(p, t))}</b>.`;
+  else status = `Ready in about <b>${formatDuration(hoursLeft(p, t, growRate(state, p, t)))}</b>.`;
   showSheet(`<h2>${c.name}</h2>
     <div class="bar"><span style="width:${pct}%"></span></div>
     <p>${status}</p>
@@ -849,23 +864,8 @@ $('fuelBtn').onclick = openReactor;
 
 // The bottom bar works on the whole farm at once: every paddock.
 $('actHarvest').onclick = () => {
-  const t = now(state);
-  const tally = {};
-  let seeds = 0;
-  let kg = 0;
-  const add = (got) => { if (got.kg) kg++; else tally[got.crop] = (tally[got.crop] || 0) + got.amount; seeds += got.seeds; };
-  const fromFields = harvestMany(state, t, state.fields.map((_, i) => i));
-  fromFields.forEach(add);
-  floatFields(fromFields.length ? FIELDS.map((F) => F.f) : [], '+');
-  const parts = Object.entries(tally).map(([id, n]) => `${n} ${CROPS[id].name}`);
-  if (kg) parts.push(`${kg} prize pumpkin${kg > 1 ? 's' : ''}`);
-  if (!parts.length) return;
-  haptic([12, 40, 18]);
-  save();
-  toast(`Harvested ${parts.join(', ')}. Plus ${seeds} seeds.`);
-  updateHUD();
-  if (sheetFor) refreshSheet(true);
-  maybeInstallTip();
+  const ripe = state.fields.map((p, i) => (isRipe(p) ? i : -1)).filter((i) => i >= 0);
+  if (ripe.length) harvestWave(ripe);
 };
 
 $('actWater').onclick = () => {
@@ -874,8 +874,10 @@ $('actWater').onclick = () => {
   n += waterMany(state, t, state.fields.map((q, i) => (q.wetUntil > t ? -1 : i)).filter((i) => i >= 0));
   if (!n) return;
   haptic(15);
+  sfx('water');
+  splash(state.fields.map((q, i) => (q.crop && !isRipe(q) ? i : -1)).filter((i) => i >= 0), 'water');
   save();
-  toast(`Watered ${n} tile${n > 1 ? 's' : ''}. They'll grow faster for a day.`);
+  toast(`Watered ${n} tile${n > 1 ? 's' : ''}. They'll grow faster for ${state.town.built.pump ? 'two days' : 'a day'}.`);
   updateHUD();
   if (sheetFor) refreshSheet(true);
 };
@@ -888,8 +890,11 @@ $('actPlant').onclick = () => {
   const sb = seedButtons((id) => {
     const t = now(state);
     let n = 0;
-    n += plantMany(state, t, state.fields.map((p, k) => (p.crop ? -1 : k)).filter((k) => k >= 0), id);
+    const at = state.fields.map((p, k) => (p.crop ? -1 : k)).filter((k) => k >= 0);
+    n += plantMany(state, t, at, id);
     haptic(10);
+    sfx('plant');
+    splash(at.slice(0, n), 'plant');
     persistOnce();
     save();
     closeSheet();
@@ -901,6 +906,211 @@ $('actPlant').onclick = () => {
   sb.wire();
   if (coach === 'plant') coachShow('pick');
 };
+
+// ---------- picking: the good bit (v1.2) ----------
+const calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+const knownCrop = (id) => !CROPS[id].parents || !!state.town.found[id];
+let lively = 0; // full frame rate until then, so a harvest never plays at a security camera's pace
+let visitingPlace = false; // looking at a place in town, with no sheet open
+// Sparks or splashes over a lot of tiles at once: a spread of them, however many there are.
+function splash(ids, kind) {
+  lively = performance.now() + 1500;
+  const step = Math.max(1, Math.ceil(ids.length / 36));
+  for (let k = 0; k < ids.length; k += step) scene.burstTile(kind, ids[k], kind === 'water' ? '#8ad0ff' : '#c89060', 7);
+}
+// A crop flying from where it grew into the farm office's button.
+let flying = 0;
+function flyHome(i, colour) {
+  if (calm || flying > 26 || document.hidden || !document.body.animate) return;
+  const at = scene.project('tile', i);
+  if (!at.on) return;
+  const to = $('actOffice').getBoundingClientRect();
+  const el = document.createElement('i');
+  el.className = 'flyer';
+  el.style.setProperty('--glow', colour);
+  $('floats').appendChild(el);
+  flying++;
+  const x1 = to.left + to.width / 2;
+  const y1 = to.top + 14;
+  const mx = (at.x + x1) / 2 + (Math.random() - 0.5) * 120;
+  const my = Math.min(at.y, y1) - 60 - Math.random() * 70;
+  const T3 = (x, y, s) => `translate(${x}px, ${y}px) scale(${s})`;
+  const pts = [0, 0.25, 0.5, 0.75, 1].map((k) => {
+    const q = 1 - k;
+    return { transform: T3(q * q * at.x + 2 * q * k * mx + k * k * x1, q * q * at.y + 2 * q * k * my + k * k * y1, k === 0 ? 0.4 : k < 1 ? 1.15 - k * 0.3 : 0.5) };
+  });
+  el.animate(pts, { duration: 620 + Math.random() * 260, easing: 'ease-in' }).onfinish = () => {
+    el.remove();
+    flying--;
+    const b = $('actOffice');
+    if (!b.classList.contains('bump')) { b.classList.add('bump'); setTimeout(() => b.classList.remove('bump'), 170); }
+  };
+}
+const newTally = () => ({ crops: {}, seeds: 0, kg: 0, sparks: 0, n: 0 });
+function addTally(A, g) {
+  if (g.kg) A.kg++; else A.crops[g.crop] = (A.crops[g.crop] || 0) + g.amount;
+  A.seeds += g.seeds;
+  A.sparks += g.spark || 0;
+  A.n++;
+}
+function tellTally(A) {
+  const parts = Object.entries(A.crops).map(([id, n]) => `${n} ${CROPS[id].name}`);
+  if (A.kg) parts.push(`${A.kg} prize pumpkin${A.kg > 1 ? 's' : ''}`);
+  if (!parts.length) return;
+  toast(`Harvested ${parts.join(', ')}. Plus ${A.seeds} seeds${A.sparks ? ` and ${A.sparks} spark${A.sparks > 1 ? 's' : ''}` : ''}.`);
+}
+// Picks one tile, with everything that goes with it.
+function pickTile(i, A, show = true) {
+  const g = harvest(state, now(state), i, 'fields');
+  if (!g) return false;
+  addTally(A, g);
+  if (show) {
+    scene.burstTile('harvest', i, CROPS[g.crop].glow, PHONE ? 7 : 10);
+    flyHome(i, CROPS[g.crop].glow);
+    sfx('pick');
+  }
+  if (g.spark) {
+    sfx('spark');
+    scene.burstTile('harvest', i, '#fff2a0', 26);
+    floatText('tile', i, '✦ Spark', '#fff2a0');
+  }
+  return true;
+}
+// Harvest all: it sweeps across the farm in a second or so rather than vanishing at once. The crops
+// are really picked as the sweep passes, so shutting the game halfway leaves the rest ripe.
+let waving = 0;
+function harvestWave(ids) {
+  if (waving) return;
+  const A = newTally();
+  const order = ids.slice().sort((a, b) => (FIELD_POS[a].x + FIELD_POS[a].z * 0.4) - (FIELD_POS[b].x + FIELD_POS[b].z * 0.4));
+  const ms = calm ? 0 : Math.min(1900, 260 + order.length * 22);
+  const every = Math.max(1, Math.round(order.length / 46));
+  const from = performance.now();
+  let k = 0;
+  lively = from + ms + 1600;
+  haptic(12);
+  const run = () => {
+    const upTo = ms && !document.hidden ? Math.ceil(order.length * Math.min(1, (performance.now() - from + 16) / ms)) : order.length;
+    for (; k < upTo; k++) pickTile(order[k], A, k % every === 0);
+    if (k < order.length) { waving = setTimeout(run, 40); return; }
+    waving = 0;
+    haptic([12, 40, 18]);
+    const fs = [...new Set(order.map((i) => fieldOf(i)))];
+    if (fs.length < 4) floatFields(fs, `+${Object.values(A.crops).reduce((a, n) => a + n, 0)}`);
+    save();
+    tellTally(A);
+    updateHUD();
+    if (sheetFor) refreshSheet(true);
+    maybeInstallTip();
+  };
+  waving = 1;
+  run();
+}
+// Pick by hand: the sheet gets out of the way and a finger drawn across the paddock picks whatever it
+// passes over, each one a note higher than the last.
+let picking = null;
+function startPicking(f) {
+  $('sheet').hidden = true;
+  sheetFor = { kind: 'pick', f };
+  picking = { f, A: newTally(), at: null, r: 0 };
+  scene.focusOn('field', f, { hands: tilesOf(f).filter((i) => isRipe(state.fields[i])) });
+  document.body.classList.add('picking');
+  $('pickBar').hidden = false;
+  pickLine();
+  townUI.tick();
+}
+function pickLine() {
+  const left = tilesOf(picking.f).filter((i) => isRipe(state.fields[i])).length;
+  $('pickText').innerHTML = picking.A.n ? `<b>${picking.A.n}</b> picked · ${left} to go` : 'Draw your finger across the crops';
+  $('pickRest').hidden = !left;
+  if (!left && picking.A.n) setTimeout(() => { if (picking) endPicking(); }, 700);
+}
+function pickAt(x, y) {
+  const hit = scene.pick(x, y);
+  if (!hit || hit.kind !== 'field' || hit.tile == null) return;
+  const c = FIELD_POS[hit.tile];
+  // A finger covers more than one tile when the paddock is far off.
+  if (!picking.r) {
+    const a = scene.project('tile', hit.tile);
+    const n = tileAtSquare(c.c + 1, c.r) >= 0 ? tileAtSquare(c.c + 1, c.r) : tileAtSquare(c.c - 1, c.r);
+    if (n >= 0) { const b = scene.project('tile', n); picking.r = Math.max(0.5, Math.min(2.2, 17 / Math.max(4, Math.hypot(a.x - b.x, a.y - b.y)))); }
+  }
+  const r = Math.floor(picking.r || 0);
+  let any = false;
+  for (let dr = -r; dr <= r; dr++) for (let dc = -r; dc <= r; dc++) {
+    if (Math.hypot(dr, dc) > (picking.r || 0) + 0.3) continue;
+    const i = tileAtSquare(c.c + dc, c.r + dr);
+    if (i >= 0 && isRipe(state.fields[i]) && pickTile(i, picking.A)) any = true;
+  }
+  if (any) { haptic(7); pickLine(); updateHUD(); }
+}
+function pickDown(e) { picking.at = { x: e.clientX, y: e.clientY, id: e.pointerId }; try { canvas.setPointerCapture(e.pointerId); } catch { /* fine */ } picking.r = 0; pickAt(e.clientX, e.clientY); }
+function pickMove(e) {
+  const from = picking.at;
+  if (!from || e.pointerId !== from.id) return;
+  const n = Math.min(12, Math.max(1, Math.ceil(Math.hypot(e.clientX - from.x, e.clientY - from.y) / 9)));
+  for (let k = 1; k <= n && picking; k++) pickAt(from.x + ((e.clientX - from.x) * k) / n, from.y + ((e.clientY - from.y) * k) / n);
+  if (picking) picking.at = { x: e.clientX, y: e.clientY, id: from.id };
+}
+function pickUp() { if (picking) { picking.at = null; save(); } }
+function endPicking(close = true) {
+  const A = picking.A;
+  picking = null;
+  document.body.classList.remove('picking');
+  $('pickBar').hidden = true;
+  save();
+  if (A.n) tellTally(A);
+  if (coach === 'harvest' && state.fields.some(isRipe)) coachShow('harvest');
+  if (close) { closeSheet(); updateHUD(); if (A.n) maybeInstallTip(); }
+}
+$('pickDone').onclick = () => endPicking();
+$('pickRest').onclick = () => {
+  const ids = tilesOf(picking.f).filter((i) => isRipe(state.fields[i]));
+  const A = picking.A;
+  const was = coach;
+  coach = null; // the rest is coming in on its own, so no "tap Harvest all" card
+  endPicking(false);
+  coach = was;
+  sheetFor = { kind: 'pick' };
+  A.n = 0;
+  harvestWave(ids);
+  setTimeout(() => { if (sheetFor && sheetFor.kind === 'pick' && !picking) closeSheet(); }, 2100);
+};
+
+// ---------- the town ----------
+const townUI = createTownUI({
+  esc, scene, toast, haptic,
+  state: () => state,
+  now: () => now(state),
+  save, updateHUD,
+  // Nell keeps out of the way of anything else that's open.
+  quiet: () => !!(sheetFor || coach || verandah || showcase || visitingPlace || waving || !bootGone || !$('modal').hidden || !$('paper').hidden || !$('installTip').hidden || lessonOpen()),
+  isOpen: () => !!(sheetFor && sheetFor.kind === 'town'),
+  openSheet: () => { if (sheetFor && sheetFor.kind !== 'town') closeSheet(); if (showcase) setShowcase(false); selected = -1; sheetFor = { kind: 'town' }; },
+  show: showSheet,
+  close: closeSheet,
+  visiting: () => { visitingPlace = true; toast('Tap the picture to go back.'); },
+  modal: showModal,
+  closeModal,
+  camera: (name) => { const i = scene.camNamed(name); if (i >= 0) { if (scene.camMode() !== 'fixed') setFree(false); scene.setCam(i); camLabel(); saveCam(); } },
+  harvest: () => { const f = bestToPick(); if (f >= 0) { openFieldForPicking(f); } else $('actHarvest').onclick(); },
+  water: () => $('actWater').onclick(),
+  plant: () => $('actPlant').onclick(),
+  study: openStudy,
+  coins: (n) => { lively = performance.now() + 1200; const r = $('actOffice').getBoundingClientRect(); const el = document.createElement('div'); el.className = 'float'; el.textContent = `+$${n}`; el.style.left = `${r.left + r.width / 2}px`; el.style.top = `${r.top}px`; el.style.setProperty('--glow', '#ffd27a'); $('floats').appendChild(el); setTimeout(() => el.remove(), 1800); },
+  planted: (r) => { splash(r.tiles, 'plant'); persistOnce(); },
+  // The empty tiles of the paddock with the most room, so an order goes in as one patch.
+  roomiest: (n) => {
+    const best = FIELDS.map((F) => tilesOf(F.f).filter((i) => !state.fields[i].crop)).sort((a, b) => b.length - a.length)[0];
+    return best && best.length >= n ? best.slice(0, n) : null;
+  },
+});
+// When everything ripe is in one or two paddocks, Nell hands you the picking; a whole farm of it sweeps in.
+function bestToPick() {
+  const n = FIELDS.map((F) => [F.f, tilesOf(F.f).filter((i) => isRipe(state.fields[i])).length]).filter((x) => x[1]);
+  return n.length && n.length <= 2 && n[0][1] + (n[1] ? n[1][1] : 0) <= 90 ? n.sort((a, b) => b[1] - a[1])[0][0] : -1;
+}
+function openFieldForPicking(f) { haptic(8); startPicking(f); }
 
 // Words floating up over fields (by number), for batch actions.
 function floatFields(fs, text, colour = '#d8ff9a') {
@@ -962,6 +1172,7 @@ function fieldActions(ids, t, where) {
     return `<button class="chip" data-fa="plant" data-crop="${id}" style="--c:${CROPS[id].glow}">${esc(CROPS[id].name)} <i>${state.seeds[id]}</i>${k < n.empty.length ? ` <small>fills ${k}</small>` : ''}</button>`;
   }).join('') || 'No seeds. Buy some in the Shop.'}</div>` : '';
   return `<div class="fa-row">
+    ${where === 'on the farm' || where.startsWith('in ') && !where.includes('the paddock') && !where.includes('this section') || !n.ripe.length ? '' : '<button class="btn small fa-pick" data-fa="pick">Pick by hand</button>'}
     <button class="btn small" data-fa="harvest" ${n.ripe.length ? '' : 'disabled'}>Harvest ${n.ripe.length} ripe</button>
     <button class="btn small" data-fa="water" ${n.dry.length ? '' : 'disabled'}>Water ${n.dry.length} dry</button>
     <button class="btn small${fieldPlanting ? ' on' : ''}" data-fa="planting" ${n.empty.length ? '' : 'disabled'}>Plant ${n.empty.length} empty</button>
@@ -973,28 +1184,23 @@ function doFieldAction(act, ids, crop, fs) {
   const t = now(state);
   const n = countTiles(ids, t);
   if (act === 'harvest') {
-    const got = harvestMany(state, t, n.ripe);
-    if (!got.length) return false;
-    const tally = {};
-    let seeds = 0;
-    let kg = 0;
-    for (const g of got) { if (g.kg) kg++; else tally[g.crop] = (tally[g.crop] || 0) + g.amount; seeds += g.seeds; }
-    const parts = Object.entries(tally).map(([id, k]) => `${k} ${CROPS[id].name}`);
-    if (kg) parts.push(`${kg} prize pumpkin${kg > 1 ? 's' : ''}`);
-    haptic([12, 40, 18]);
-    floatFields(fs, `+${got.reduce((a, g) => a + g.amount, 0)}`);
-    toast(`Harvested ${parts.join(', ')} from ${got.length} tile${got.length > 1 ? 's' : ''}. Plus ${seeds} seeds.`);
-    maybeInstallTip();
+    if (!n.ripe.length) return false;
+    harvestWave(n.ripe);
+    return true;
   } else if (act === 'water') {
     const k = waterMany(state, t, n.dry);
     if (!k) return false;
     haptic(15);
+    sfx('water');
+    splash(n.dry, 'water');
     floatFields(fs, '+50% growth', '#8ad0ff');
     toast(`Watered ${k} tile${k > 1 ? 's' : ''}. They'll grow faster for a day.`);
   } else if (act === 'plant') {
     const k = plantMany(state, t, n.empty, crop);
     if (!k) { toast('Out of seeds for that one.'); return false; }
     haptic(10);
+    sfx('plant');
+    splash(n.empty.slice(0, k), 'plant');
     persistOnce();
     floatFields(fs, `Planted ${CROPS[crop].name}`, CROPS[crop].glow);
     const left = n.empty.length - k;
@@ -1130,6 +1336,7 @@ function wireFieldActions(ids, fs, redraw) {
   document.querySelectorAll('#sheet [data-fa]').forEach((b) => {
     b.onclick = () => {
       const act = b.dataset.fa;
+      if (act === 'pick') { startPicking(fs[0]); return; }
       if (act === 'planting') { fieldPlanting = !fieldPlanting; redraw(); return; }
       if (doFieldAction(act, ids, b.dataset.crop, fs)) redraw();
     };
@@ -1330,7 +1537,7 @@ function officeSell(t) {
     <p>${O.newSeason ? `${esc(O.season)} starts next week. The talk in Canberra: ${esc(O.budget.head.toLowerCase())}. ${esc(O.budget.text.replace('this season', 'next season'))}` : `This season's budget holds for one more week.`}</p>
     <p>The cash rate is reviewed ${O.reviewIn === 1 ? 'next week' : `in ${O.reviewIn} weeks`}. ${O.rateMove === 'hold' ? 'Economists expect it to hold.' : `Economists expect it to go ${O.rateMove}.`}</p>
     <p>Blake's restaurant will want ${O.blake.map((id) => esc(good(id).name)).join(', ')} next week.</p></div></div>`;
-  const prices = CROP_ORDER.filter((id) => !CROPS[id].prize).concat(['egg', 'milk', 'pear', 'flour', 'bread', 'cheese', 'soup'])
+  const prices = CROP_ORDER.filter((id) => !CROPS[id].prize && knownCrop(id)).concat(['egg', 'milk', 'pear', 'flour', 'bread', 'cheese', 'soup'])
     .map((id) => `<span class="pr"><b>${esc(good(id).name)}</b> ${money(good(id).price * demand(t, id) * glut(state, id))} ${trend(demand(t, id))}</span>`).join('');
   const items = Object.entries(state.crate).filter(([, n]) => n > 0);
   const wants = miseWants(t);
@@ -1346,7 +1553,7 @@ function officeSell(t) {
   return {
     html: `${paper}<h3>Your crate</h3>${items.length ? rows : '<p>The crate is empty. Harvest something first.</p>'}${pk}
       <h3>Today's prices</h3><div class="prices">${prices}</div>
-      <p class="muted">The stall pays a steady 80%. The market pays this week's price, and it drops the more you sell. Nothing spoils, so you can keep crops for a better week. Blake's restaurant wants ${wants.map((id) => esc(good(id).name)).join(', ')} this week, at a quarter over the usual.</p>`,
+      <p class="muted">The stall pays a steady ${state.town.built.stall ? '90%, thanks to Merv' : '80%'}. The market pays this week's price, and it drops the more you sell. Nothing spoils, so you can keep crops for a better week. Blake's restaurant wants ${wants.map((id) => esc(good(id).name)).join(', ')} this week, at a quarter over the usual.</p>`,
     act: {
       stall: (id) => { const d = sell(state, now(state), id, state.crate[id], 'stall'); officeAct(`Sold at the stall for ${money(d)}.`); },
       market: (id) => { const d = sell(state, now(state), id, state.crate[id], 'market'); officeAct(`Sold at the market for ${money(d)}.`); },
@@ -1356,7 +1563,7 @@ function officeSell(t) {
 }
 
 function officeShop(t, E) {
-  const ids = CROP_ORDER.filter((id) => inShop(id, t));
+  const ids = CROP_ORDER.filter((id) => inShop(id, t, state));
   const rows = ids.map((id) => {
     const c = CROPS[id];
     const odd = c.season != null ? ' <span class="of-tag">this season only</span>' : '';
@@ -1503,7 +1710,7 @@ function officeComputer() {
       ${queryOut != null ? `<pre class="code-box out">${esc(queryOut)}</pre>` : ''}`;
   const err = checkRule(draftRule);
   const pick = (kind, obj, lab) => Object.keys(obj).map((k) => `<button class="chip${draftRule[kind] === k ? ' on' : ''}" data-do="set" data-arg="${kind}:${k}">${lab(k)}</button>`).join('');
-  const crops = draftRule.then === 'plant' ? `<p class="muted">Which crop?</p><div class="chips">${CROP_ORDER.filter((id) => !CROPS[id].prize).map((id) => `<button class="chip${draftRule.crop === id ? ' on' : ''}" data-do="set" data-arg="crop:${id}" style="--c:${CROPS[id].glow}">${esc(CROPS[id].name)}</button>`).join('')}</div>` : '';
+  const crops = draftRule.then === 'plant' ? `<p class="muted">Which crop?</p><div class="chips">${CROP_ORDER.filter((id) => !CROPS[id].prize && knownCrop(id)).map((id) => `<button class="chip${draftRule.crop === id ? ' on' : ''}" data-do="set" data-arg="crop:${id}" style="--c:${CROPS[id].glow}">${esc(CROPS[id].name)}</button>`).join('')}</div>` : '';
   return {
     html: `${weekly}<h3>Rules for the fields</h3><p class="muted">The old shed computer runs simple rules over your fields every time you open the farm. Tap the pieces to write one.</p>
       <p class="muted">When</p><div class="chips">${pick('when', WHENS, (k) => esc(WHENS[k].say))}</div>
@@ -1551,6 +1758,7 @@ function showModal(html, look) {
   $('modalCard').innerHTML = html;
   $('modal').classList.toggle('welcoming', look === 'welcome');
   $('modalCard').classList.toggle('welcome', look === 'welcome');
+  $('modal').classList.toggle('built', look === 'built');
   $('modal').hidden = false;
 }
 function closeModal() {
@@ -1578,6 +1786,7 @@ function welcomeBack(awayH, result) {
   if (result.storms) lines.push(`${result.storms} dust storm${result.storms > 1 ? 's' : ''} slowed things down${result.paid ? `, and storm cover paid $${result.paid}` : ''}.`);
   const rd = result.rules || {};
   if (rd.harvest || rd.water || rd.plant) lines.push(`Your shed computer's rules harvested ${rd.harvest}, watered ${rd.water} and planted ${rd.plant} tiles.`);
+  if (result.plates) lines.push(`The Galah sold ${result.plates} plate${result.plates > 1 ? 's' : ''} of your cooking for $${Math.round(result.platesPaid)}.`);
   if (result.runner) lines.push(`Your market runner sold $${result.runner} worth in a good week.`);
   for (const n of result.notes || []) lines.push(n);
   lines.push('Mabel hummed along the whole time.');
@@ -1585,9 +1794,10 @@ function welcomeBack(awayH, result) {
   const value = stallValue(state);
   const replantable = state.plots.concat(state.fields).filter((p) => !p.crop && p.owned !== false && p.lastCrop && (state.seeds[p.lastCrop] || 0) > 0).length;
   const choices = [];
-  if (value > 0) choices.push(`<button class="btn" id="wbSell">Sell the crate at the stall ($${value})</button>`, '<button class="btn ghost" id="wbMarket">Check the market first</button>');
+  if (value > 0) choices.push(`<button class="btn ghost" id="wbSell">Sell the crate at the stall ($${value})</button>`, '<button class="btn ghost" id="wbMarket">Check the market first</button>');
   if (replantable) choices.push(`<button class="btn ghost" id="wbReplant">Replant ${replantable} empty tile${replantable > 1 ? 's' : ''}</button>`);
-  choices.push('<button class="btn ghost" id="wbOk">Righto</button>');
+  // Orders and the town plan want what's in the crate, so carrying on is the main choice, not selling.
+  choices.unshift('<button class="btn" id="wbOk">Back to it</button>');
   const quip = awayH > 72 ? 'The paddock kept busy. It did not write.' : 'The kettle is where you left it.';
   showModal(`<h2>While you were away</h2>
     <p>You were away ${formatDuration(awayH)}.</p>
@@ -1607,8 +1817,8 @@ function welcomeBack(awayH, result) {
 function firstVisit() {
   plantHintDue = true;
   showModal(`<h2 class="welcome-title">Welcome to the farm</h2>
-    <p class="welcome-line">A small farm, a fusion reactor and a lot of sky. Three taps plant your first crop.</p>
-    <button class="btn big" id="fvGo">Plant my first crop</button>
+    <p class="welcome-line">A small farm, a fusion reactor and a town that needs feeding. Somebody left a corner ripe for you.</p>
+    <button class="btn big" id="fvGo">Pick my first crop</button>
     <button class="link-btn" id="fvGuide">Field guide</button>
     <p class="quip">Please do not lick the produce.</p>`, 'welcome');
   $('fvGo').onclick = closeModal;
@@ -1627,6 +1837,9 @@ function fieldGuide(fromWelcome) {
       <li>Grow a mix. One crop everywhere floods the market and tires the soil.</li>
       <li>Nothing dies, and the farm keeps growing while you're away.</li>
       <li>To start over, tap the menu button (three lines, top of the screen) and choose Reset farm. It's also at the foot of the Farm office. Both ask first.</li>
+      <li><b>Nell</b> sits above the bottom bar and says what’s worth doing next. Her button does it. Tap her face for the order board and the town.</li>
+      <li><b>Orders</b> pay better than the market and earn goodwill. Goodwill, cash and crops build the town up the road, and each place brings somebody back and something useful.</li>
+      <li><b>Sparks</b> turn up when you pick. They run the splicing bench, where two crops make a new one, and the forest, where one crop makes an enormous one.</li>
       <li>Swipe to flick between the farm's cameras.</li>
     </ul>
     <p class="quip">Please do not lick the produce.</p>
@@ -1673,12 +1886,20 @@ let coach = null; // the step showing: 'plant', 'pick', 'water' or 'done'
 let coachFrom = 0; // tiles already planted when the guide began, so it waits for a new planting
 function plantHint() {
   if (store.getItem(PLANT_HINT_KEY) || !state.fields.some((p) => !p.crop)) {
+    townUI.refresh();
     if (no3D) flatNote();
     return;
   }
   startCoach();
 }
 function startCoach() {
+  if (state.fields.some(isRipe)) {
+    // The first minute is the best bit: straight in close to the ripe corner, picking by hand.
+    coach = 'harvest';
+    const f = bestToPick();
+    if (f >= 0) startPicking(f); else coachShow('harvest');
+    return;
+  }
   if (!state.fields.some((p) => !p.crop)) { toast('Every tile is planted already. Tap Harvest all when the crops are ripe.'); return; }
   coachFrom = state.fields.filter((p) => p.crop).length;
   coachShow('plant');
@@ -1686,7 +1907,7 @@ function startCoach() {
 function quickestTwo() {
   return CROP_ORDER.filter((id) => (state.seeds[id] || 0) > 0)
     .sort((a, b) => CROPS[a].growH - CROPS[b].growH).slice(0, 2)
-    .map((id) => { const h = CROPS[id].growH; return `${CROPS[id].name} is ripe in ${h < 24 ? `${h} hours` : formatDuration(h)}`; });
+    .map((id) => { const h = CROPS[id].growH; return `${CROPS[id].name} is ripe in ${h < 1 ? `${Math.round(h * 60)} minutes` : h < 24 ? `${h} hours` : formatDuration(h)}`; });
 }
 function coachShow(step) {
   coach = step;
@@ -1704,10 +1925,11 @@ function coachShow(step) {
   document.querySelectorAll('.coach-glow').forEach((b) => b.classList.remove('coach-glow'));
   const quick = quickestTwo();
   const S = {
+    harvest: ['First things first', 'Somebody left a corner ripe. Tap Harvest all and watch it come in.', 'actHarvest'],
     plant: ['Step 1 of 3', 'Tap Plant all to sow your first crop.', 'actPlant'],
     pick: ['Step 2 of 3', `Pick a crop.${quick.length ? ` ${quick.join(', ')}.` : ''}`, null],
     water: ['Step 3 of 3', 'Tap Water all. Watered crops grow half again as fast for a day.', 'actWater'],
-    done: ['That’s the lot', 'Your crop grows while you’re away, even with the app shut. Come back and tap Harvest all when it’s ripe.', 'actHarvest'],
+    done: ['That’s the lot', 'It grows while you’re away, even with the app shut. Nell will take it from here: she’ll always say what’s worth doing next.', null],
   }[step];
   el.querySelector('.coach-step').textContent = S[0];
   el.querySelector('.coach-text').textContent = S[1];
@@ -1731,6 +1953,7 @@ function coachEnd() {
   try { store.setItem(PLANT_HINT_KEY, '1'); } catch (e) { /* fine */ }
   document.querySelectorAll('.coach-glow').forEach((b) => b.classList.remove('coach-glow'));
   if ($('coach')) $('coach').hidden = true;
+  townUI.refresh();
   if (no3D) flatNote();
 }
 // Moves the guide on when the player has done the step, however they did it. Called from updateHUD.
@@ -1738,6 +1961,7 @@ function coachCheck() {
   if (!coach || coach === 'done') return;
   const t = now(state);
   const planted = state.fields.filter((p) => p.crop);
+  if (coach === 'harvest') { if (!waving && !picking && !state.fields.some(isRipe)) { coachFrom = planted.length; coachShow('plant'); } return; }
   if ((coach === 'plant' || coach === 'pick') && planted.length > coachFrom) coachShow('water');
   else if (coach === 'water' && planted.length && planted.every((p) => p.wetUntil > t)) coachShow('done');
 }
@@ -1791,6 +2015,7 @@ $('menuBtn').onclick = () => {
       <button class="btn ghost" id="mTour">Economics tour in Margin (inflation and jobs)</button>
       <button class="btn ghost" id="mWireless">Tune the wireless</button>
       <button class="btn ghost" id="mMusic">Music: ${musicOn() ? 'on' : 'off'}</button>
+      <button class="btn ghost" id="mSfx">Farm sounds: ${sfxOn() ? 'on' : 'off'}</button>
       <button class="btn ghost" id="mShowcase">${showcase ? 'Show my own farm' : 'Show the finished farm (preview)'}</button>
       <button class="btn ghost" id="mVerandah">Sit on the verandah (watch a day go by)</button>
       <button class="btn ghost" id="mInstall">Add to your home screen</button>
@@ -1807,6 +2032,7 @@ $('menuBtn').onclick = () => {
   $('mVerandah').onclick = () => { closeModal(); startVerandah(); };
   $('mWireless').onclick = wireless;
   $('mMusic').onclick = () => { $('mMusic').textContent = 'Music: ' + (toggleMusic() ? 'on' : 'off'); };
+  $('mSfx').onclick = () => { $('mSfx').textContent = 'Farm sounds: ' + (toggleSfx() ? 'on' : 'off'); };
   $('mPaper').onclick = () => { closeModal(); openPaper(); };
   // Margin's guided macro tour (AD/AS told through Glowstead and Mise); #tour-glowstead makes its back link return here.
   $('mTour').onclick = () => {
@@ -1839,11 +2065,13 @@ function resetFarm() {
   clearLocal(store);
   try { store.removeItem(PLANT_HINT_KEY); } catch (e) { /* ignore */ }
   state = newState(Date.now());
+  starterPatch(state, now(state));
+  fillBoard(state, now(state));
   save();
   closeSheet();
   closeModal();
   updateHUD();
-  toast('Fresh farm. Mabel says g\'day.');
+  firstVisit();
 }
 
 function exportSave() {
@@ -1867,6 +2095,7 @@ $('importFile').addEventListener('change', async (e) => {
     const loaded = parseSave(await file.text());
     state = loaded;
     simulate(state, now(state));
+    fillBoard(state, now(state));
     save();
     closeModal();
     closeSheet();
@@ -1885,7 +2114,7 @@ function isStandalone() {
 }
 
 function maybeInstallTip() {
-  if (isStandalone() || state.seen.installTip || !$('sheet').hidden) return;
+  if (isStandalone() || state.seen.installTip || !$('sheet').hidden || coach) return;
   state.seen.installTip = true;
   save();
   $('installTip').hidden = false;
@@ -2053,6 +2282,7 @@ function setFree(on) {
   camLabel();
   saveCam();
 }
+$('townBtn').onclick = () => townUI.open();
 $('camPrev').onclick = () => switchCam(-1);
 $('camNext').onclick = () => switchCam(1);
 $('camFree').onclick = () => {

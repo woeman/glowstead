@@ -1,6 +1,7 @@
 // Save data, the real-time simulation and player actions.
 // Pure logic: no DOM here, so it can be tested in Node.
 import { CROPS } from './crops.js';
+import { emptyTown, cleanTown } from './town-state.js';
 import { spellKind } from './weather.js';
 import { FIELD_COUNT, FIELD_POS, FROM_LAYOUT_5, layout6Square, layout7Square, LAYOUT_7_COUNT, tileAtSquare, cleanSplits, setSplits, PADDOCKS, SPLITS } from './farmland.js';
 
@@ -167,7 +168,7 @@ export function newState(t) {
     fields: newFields(),
     // Paddocks cut into sections: { paddock: 2, 3, 4 or 6 }. Missing means one whole paddock.
     splits: {},
-    seeds: { sparkbeet: 6, duskspud: 4, lantern: 2, saltbush: 4, wheat: 4, rattlebean: 2 },
+    seeds: { zipcress: 8, sparkbeet: 6, duskspud: 4, lantern: 2, saltbush: 4, wheat: 4, rattlebean: 2 },
     crate: {},
     harvests: 0,
     devOffset: 0,
@@ -176,6 +177,7 @@ export function newState(t) {
     cash: START_CASH,
     econ: emptyEcon(t),
     hazards: true,
+    town: emptyTown(t),
   };
 }
 
@@ -211,6 +213,40 @@ export function isDormant(s) {
   return s.fuel <= 0;
 }
 
+// ---- Seasons and strains (v1.2) ----
+// Each season suits two families, which grow a quarter faster in it. Nothing is ever slower for being
+// out of season. A crop you have improved at the splicing bench grows faster still (traits.quick).
+export const SEASON_FAVOURS = [['herb', 'legume'], ['gourd', 'legume'], ['grain', 'tuber'], ['root', 'tuber']];
+export const SEASON_BONUS = 0.25;
+export function favoured(id, t) {
+  return !!CROPS[id] && SEASON_FAVOURS[seasonOf(t)].includes(CROPS[id].family);
+}
+export function growRate(s, p, t) {
+  const quick = 1 + 0.08 * ((p.traits && p.traits.quick) || 0);
+  return quick * (s.hazards !== false && favoured(p.crop, t) ? 1 + SEASON_BONUS : 1);
+}
+
+// The Galah's menu: each dish on it sells a plate at a time while you're away.
+export const PLATE_H = 1;
+function serveMenu(s, h, t, result) {
+  const menu = s.town && s.town.menu;
+  if (!menu || !menu.length) return;
+  for (const d of menu) {
+    d.prog = (d.prog || 0) + h / PLATE_H;
+    const n = Math.min(d.left, Math.floor(d.prog + 1e-9));
+    if (n <= 0) continue;
+    d.prog -= n;
+    d.left -= n;
+    const got = n * d.price;
+    s.cash = Math.round((s.cash + got) * 100) / 100;
+    if (s.econ) s.econ.earned += got;
+    book(s, t, got, 'sales', `${n} plate${n > 1 ? 's' : ''} of ${d.name}`);
+    result.plates = (result.plates || 0) + n;
+    result.platesPaid = (result.platesPaid || 0) + got;
+  }
+  s.town.menu = menu.filter((d) => d.left > 0);
+}
+
 // Bring the farm up to time t. Growth only happens while the reactor has fuel.
 // The time is taken in pieces at each 6-hour weather spell, so dust storms slow growth,
 // a picker can harvest and replant, and the animals and trees produce while she runs.
@@ -244,7 +280,7 @@ export function simulate(s, t) {
       growing = true;
       const wetH = Math.max(0, (Math.min(b, p.wetUntil || 0) - a) / HOUR);
       const before = p.growth;
-      p.growth = Math.min(grow, p.growth + rate * (h + WATER_BONUS * wetH));
+      p.growth = Math.min(grow, p.growth + rate * growRate(s, p, a) * (h + WATER_BONUS * wetH));
       p.wetH = (p.wetH || 0) + wetH;
       if (before < grow && p.growth >= grow) {
         result.ripened.push(p.crop);
@@ -252,7 +288,7 @@ export function simulate(s, t) {
           const crop = p.crop;
           const got = reap(s, i, b, where);
           result.picked[crop] = (result.picked[crop] || 0) + got.amount;
-          if ((s.seeds[crop] || 0) > 0) { s.seeds[crop] -= 1; arr[i] = Object.assign(emptyPlot(arr[i]), { crop }); }
+          if ((s.seeds[crop] || 0) > 0) { s.seeds[crop] -= 1; arr[i] = Object.assign(emptyPlot(arr[i]), { crop, traits: strainOf(s, crop) }); }
         }
       }
     });
@@ -264,6 +300,7 @@ export function simulate(s, t) {
       }
       E.paidSpell = spell;
     }
+    serveMenu(s, h, b, result);
     // Animals and trees work while Mabel runs.
     for (const [k, A] of Object.entries(ANIMALS)) {
       let n = k === 'trees' ? 0 : E.animals[k];
@@ -324,10 +361,10 @@ function weekly(s, t, result) {
   E.notes = result.notes.length ? result.notes.slice(-6) : E.notes || [];
 }
 
-// Hours of real time until a plot is ripe, assuming the reactor keeps running.
-export function hoursLeft(p, t) {
+// Hours of real time until a plot is ripe, assuming the reactor keeps running. rate is growRate().
+export function hoursLeft(p, t, rate = 1) {
   if (!p.crop) return 0;
-  let left = CROPS[p.crop].growH - p.growth;
+  let left = (CROPS[p.crop].growH - p.growth) / rate;
   if (left <= 0) return 0;
   const wetH = Math.max(0, ((p.wetUntil || 0) - t) / HOUR);
   const fastGrowth = wetH * (1 + WATER_BONUS);
@@ -369,6 +406,12 @@ export function answer(s, t, topic, right) {
   tp.tries += 1;
   if (right) tp.right += 1;
   return { xp, cash, fuelH: 0, wasDormant: false };
+}
+
+// The strain of a crop the farm has bred at the splicing bench: { quick, big, bright }, each 0 to 5.
+export function strainOf(s, id) {
+  const st = s.town && s.town.strains && s.town.strains[id];
+  return st ? Object.assign({}, st) : {};
 }
 
 // The co-op's study grant: paid into the farm's cash and written in the books.
@@ -435,7 +478,7 @@ export function plant(s, t, i, cropId, where = 'fields') {
   const p = arr[i];
   if (!p || p.crop || p.owned === false || !CROPS[cropId] || (s.seeds[cropId] || 0) <= 0) return false;
   s.seeds[cropId] -= 1;
-  arr[i] = Object.assign(emptyPlot(p), { crop: cropId });
+  arr[i] = Object.assign(emptyPlot(p), { crop: cropId, traits: strainOf(s, cropId) });
   return true;
 }
 
@@ -443,7 +486,8 @@ export function water(s, t, i, where = 'fields') {
   simulate(s, t);
   const p = list(s, where)[i];
   if (!p || !p.crop || isRipe(p)) return false;
-  p.wetUntil = t + WATER_H * HOUR;
+  // The sprinkler tower in town keeps a watering going for two days.
+  p.wetUntil = t + WATER_H * HOUR * (s.town && s.town.built.pump ? 2 : 1);
   return true;
 }
 
@@ -530,7 +574,7 @@ export function yieldOf(s, i, where = 'fields', t) {
   const pest = t != null && pestFamily(t) === c.family ? 0.7 : 1;
   const tractor = s.econ && s.econ.tractor ? 1 : 0;
   if (c.prize) return 1;
-  return Math.max(1, Math.round(c.yield * (p.soil || 1) * (herb ? 1.25 : 1) * pest)) + tractor;
+  return Math.max(1, Math.round(c.yield * (1 + 0.15 * ((p.traits && p.traits.big) || 0)) * (p.soil || 1) * (herb ? 1.25 : 1) * pest)) + tractor;
 }
 
 // Soil after a crop of this family: the same family twice wears it, a change rests it,
@@ -570,6 +614,17 @@ function reap(s, i, t, where = 'fields') {
   }
   s.seeds[p.crop] = (s.seeds[p.crop] || 0) + c.seedsBack;
   s.harvests += 1;
+  // Now and then a plant leaves a spark behind: what the splicing bench runs on. The very first
+  // harvest always does. Brighter strains and the boot workshop make them likelier.
+  if (s.town) {
+    const T = s.town;
+    const chance = (0.04 + 0.015 * ((p.traits && p.traits.bright) || 0)) * (T.built.boots ? 2 : 1);
+    T.picked += 1;
+    // Each one found today makes the next less likely, so a full farm isn't an avalanche of them.
+    const day = Math.floor(t / DAY);
+    if (T.sparkDay !== day) { T.sparkDay = day; T.sparkN = 0; }
+    if (T.picked === 1 || hashN(T.picked * 31 + i * 7 + (Math.floor(s.created / 1000) | 0)) < chance / (1 + T.sparkN / 3)) { T.sparks += 1; T.sparkN += 1; got.spark = 1; }
+  }
   const soil = soilAfter(p.soil, p.last, c.family);
   arr[i] = emptyPlot({ soil, last: c.family, lastCrop: p.crop, owned: true });
   return got;
@@ -606,6 +661,7 @@ export function parseSave(text) {
   for (const k of ['hands', 'animals', 'prog', 'mise', 'sold', 'marks', 'fairs']) merged.econ[k] = Object.assign(e[k], (s.econ || {})[k] || {});
   if (typeof merged.cash !== 'number') merged.cash = START_CASH;
   if (merged.hazards == null) merged.hazards = true;
+  merged.town = cleanTown(s.town, merged.lastSim || merged.created);
   // Older saves have no traits or size on their plots. Crops still in the six old garden beds move
   // to the paddocks below (the beds are gone).
   const fromBeds = merged.plots.map((p) => Object.assign(emptyPlot(), p)).filter((p) => p.crop);
@@ -698,7 +754,7 @@ export function parseSave(text) {
     if (k < merged.fields.length) merged.fields[k] = Object.assign(p, { owned: true });
     else merged.seeds[p.crop] = (merged.seeds[p.crop] || 0) + 1;
   }
-  for (const id of ['saltbush', 'wheat', 'rattlebean']) if (merged.seeds[id] == null) merged.seeds[id] = newState(0).seeds[id];
+  for (const id of ['zipcress', 'saltbush', 'wheat', 'rattlebean']) if (merged.seeds[id] == null) merged.seeds[id] = newState(0).seeds[id];
   return merged;
 }
 

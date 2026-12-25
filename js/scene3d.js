@@ -24,6 +24,8 @@ import { createYard, YARD_PATH } from './world/yard.js';
 import { createPond } from './world/pond.js';
 import { createTracks } from './world/tracks.js';
 import { createGarden } from './world/garden.js';
+import { createTown, SITES, SPOT_AT, FOREST } from './world/town.js';
+import { giantAge } from './town.js';
 import { swapPair, underpaint, streakUnder } from './world/phototex.js';
 import { heightAt, BACK_POND, GUMS } from './world/ground.js';
 import { FIELD_POS, fieldBox, fieldOf, tileAtPoint } from './farmland.js';
@@ -97,6 +99,13 @@ const LAYOUT = {
 // The paddocks (farmland.js): the whole green between the farm lanes, every square a tile.
 LAYOUT.field.spots = FIELD_POS.map((q) => ({ x: q.x, z: q.z }));
 LAYOUT.field.spots.near = FIELD_POS.length;
+// Where the town, the decorations and the forest go (js/world/town.js): kept clear of rocks and
+// scrub from the start, so nothing pokes through a floor later. No tiles are on any of it.
+const ROOM = { station: 13, bath: 10 };
+LAYOUT.keepOff = [
+  ...Object.entries(SITES).map(([id, [x, z]]) => [x, z, ROOM[id] || 6]), ...Object.values(SPOT_AT).map(([x, z]) => [x, z, 2.6]),
+  [FOREST.x, FOREST.z, 13], [FOREST.x, FOREST.z - 9, 9], [FOREST.x, FOREST.z + 9, 9],
+];
 
 // ---------- light through the day ----------
 const KEYS = [
@@ -178,7 +187,7 @@ export function createScene(canvas) {
   }
   setDragMode('move');
   // Keep the camera over the farm: the point it looks at can't wander past the fields' outer edge.
-  const BOUND = { x0: -34, x1: 34, z0: -40, z1: 20 }; // west edge reaches Mabel by the caravan
+  const BOUND = { x0: -36, x1: 62, z0: -84, z1: 21 }; // west to Mabel by the caravan, north to the railway, east to the forest
   const clampV = new THREE.Vector3();
   function clampTarget() {
     clampV.copy(controls.target);
@@ -258,6 +267,8 @@ export function createScene(canvas) {
   });
   bakeContactShadows(scene);
   bakeStatic(scene);
+  // The town, the decorations and the forest, each built when the player has earned it.
+  const town = createTown(scene, T, beds);
   fixAllNormals(scene);
   // Will's photo textures take over from the painted ones as each arrives.
   swapPair(scene, T.houseStone, 'sandstone');
@@ -363,11 +374,12 @@ export function createScene(canvas) {
   // ---------- little bursts: sparks when you harvest, droplets when you water ----------
   const bursts = [];
   const burstGeo = new THREE.BufferGeometry();
-  const BURST_N = 260;
+  const BURST_N = PHONE ? 700 : 1100;
   const bPos = new Float32Array(BURST_N * 3);
   const bCol = new Float32Array(BURST_N * 3);
   const bVel = new Float32Array(BURST_N * 3);
   const bLife = new Float32Array(BURST_N);
+  const bFloor = new Float32Array(BURST_N);
   burstGeo.setAttribute('position', new THREE.BufferAttribute(bPos, 3));
   burstGeo.setAttribute('color', new THREE.BufferAttribute(bCol, 3));
   const burstMat = new THREE.PointsMaterial({ map: T.glow, size: 0.22, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
@@ -376,26 +388,42 @@ export function createScene(canvas) {
   scene.add(burstPts);
   let bNext = 0;
   let lastBurstT = 0;
-  function burst(kind, i, colour) {
-    const b = LAYOUT.beds[i];
-    const c = new THREE.Color(colour);
-    const n = kind === 'water' ? 70 : 90;
+  const bTint = new THREE.Color();
+  // kind: 'harvest' (up and out), 'water' (falling drops), 'plant' (a puff of dirt), 'build' (a big ring of dust and sparks).
+  function burstAt(kind, x, y, z, colour, n) {
+    // Seen from a high camera a spark needs to be bigger and fly further to read at all.
+    const far = Math.max(1, Math.min(3.4, camera.position.distanceTo(bV.set(x, y, z)) / 15));
+    burstMat.size = 0.24 * far;
     for (let k = 0; k < n; k++) {
       const j = bNext;
       bNext = (bNext + 1) % BURST_N;
-      bPos[j * 3] = b.x + (R() - 0.5) * 1.8;
-      bPos[j * 3 + 1] = kind === 'water' ? 2.2 + R() * 0.5 : 0.5 + R() * 0.3;
-      bPos[j * 3 + 2] = b.z + (R() - 0.5) * 1.2;
-      bVel[j * 3] = (R() - 0.5) * (kind === 'water' ? 0.3 : 1.6);
-      bVel[j * 3 + 1] = kind === 'water' ? -2.5 - R() * 1.5 : 1.8 + R() * 2.4;
-      bVel[j * 3 + 2] = (R() - 0.5) * (kind === 'water' ? 0.3 : 1.6);
-      bLife[j] = kind === 'water' ? 0.8 : 1.4 + R() * 0.6;
-      const tint = c.clone().offsetHSL(0, 0, (R() - 0.5) * 0.2);
-      bCol[j * 3] = tint.r;
-      bCol[j * 3 + 1] = tint.g;
-      bCol[j * 3 + 2] = tint.b;
+      const a = R() * Math.PI * 2;
+      const wide = kind === 'build' ? 2.5 + R() * 1.6 : 0.5;
+      bPos[j * 3] = x + Math.cos(a) * wide * R();
+      bPos[j * 3 + 1] = y + (kind === 'water' ? 1.5 + R() * 0.6 : 0.35 + R() * 0.4);
+      bPos[j * 3 + 2] = z + Math.sin(a) * wide * R();
+      const out = kind === 'water' ? 0.15 : kind === 'plant' ? 0.5 : kind === 'build' ? 2.6 : 1.1;
+      const v = out * (0.4 + R() * 0.8) * Math.sqrt(far);
+      bVel[j * 3] = Math.cos(a) * v;
+      bVel[j * 3 + 1] = kind === 'water' ? -2.5 - R() * 1.5 : (kind === 'plant' ? 0.7 + R() : 2 + R() * 2.6) * Math.sqrt(far);
+      bVel[j * 3 + 2] = Math.sin(a) * v;
+      bLife[j] = kind === 'water' ? 0.7 : kind === 'plant' ? 0.6 : 0.9 + R() * 0.7;
+      bFloor[j] = y + 0.05;
+      bTint.set(k % 5 === 0 ? '#fff6d0' : colour).offsetHSL(0, 0, (R() - 0.5) * 0.2);
+      bCol[j * 3] = bTint.r;
+      bCol[j * 3 + 1] = bTint.g;
+      bCol[j * 3 + 2] = bTint.b;
     }
-    bursts.push(1);
+    bursts.length = 1;
+  }
+  const bV = new THREE.Vector3();
+  function burst(kind, i, colour) {
+    const b = LAYOUT.beds[i];
+    if (b) burstAt(kind, b.x, 0.3, b.z, colour, 60);
+  }
+  function burstTile(kind, i, colour, n = 9) {
+    const q = FIELD_POS[i];
+    if (q) burstAt(kind, q.x, heightAt(q.x, q.z), q.z, colour, n);
   }
   function stepBursts(t) {
     const dt = Math.min(0.05, t - lastBurstT || 0.016);
@@ -408,7 +436,7 @@ export function createScene(canvas) {
       bLife[j] -= dt;
       bVel[j * 3 + 1] -= 3.2 * dt;
       for (let a = 0; a < 3; a++) bPos[j * 3 + a] += bVel[j * 3 + a] * dt;
-      if (bPos[j * 3 + 1] < 0.3) { bPos[j * 3 + 1] = 0.3; bVel[j * 3 + 1] *= -0.3; }
+      if (bPos[j * 3 + 1] < bFloor[j]) { bPos[j * 3 + 1] = bFloor[j]; bVel[j * 3 + 1] *= -0.3; }
       const f = Math.min(1, bLife[j] * 2);
       bCol[j * 3] *= 0.985 + 0.015 * f;
       bCol[j * 3 + 1] *= 0.985 + 0.015 * f;
@@ -437,10 +465,19 @@ export function createScene(canvas) {
     toT.z = THREE.MathUtils.clamp(toT.z, BOUND.z0, BOUND.z1);
     glide = { fT: controls.target.clone(), fP: camera.position.clone(), toT, toP, start: performance.now(), dur: dur * 1000 };
   }
-  function focusOn(kind, i) {
+  function tileBox(ids) {
+    const xs = ids.map((k) => FIELD_POS[k].x);
+    const zs = ids.map((k) => FIELD_POS[k].z);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    return { x: cx, z: cz, cx, cz, w: x1 - x0 + 1, d: z1 - z0 + 1 };
+  }
+  // `hands` is a list of tiles about to be picked by hand: come in on those, from higher up.
+  function focusOn(kind, i, { hands = null } = {}) {
     let at;
     if (kind === 'reactor') at = new THREE.Vector3(LAYOUT.mabel.x, LAYOUT.mabel.y + 1.2, LAYOUT.mabel.z);
-    else if (kind === 'field') { const b = fieldBox(i); at = new THREE.Vector3(b.cx, heightAt(b.x, b.z) + 0.3, b.cz); }
+    else if (town.at(kind, i)) { focusPlace(town.at(kind, i), kind, i); return; }
+    else if (kind === 'field') { const b = hands ? tileBox(hands) : fieldBox(i); at = new THREE.Vector3(b.cx, heightAt(b.x, b.z) + 0.3, b.cz); }
     else at = new THREE.Vector3(LAYOUT.beds[i].x, 0.45, LAYOUT.beds[i].z);
     if (!focused) back = { t: controls.target.clone(), p: camera.position.clone() };
     focused = { kind, i };
@@ -449,8 +486,11 @@ export function createScene(canvas) {
     const dir = camera.position.clone().sub(controls.target).setY(0).normalize();
     // A paddock can be 30 m across, so stand back far enough to see all of it (a section, less).
     let close = home.portrait ? (kind === 'reactor' ? 7 : 6.2) : (kind === 'reactor' ? 6 : 5);
-    if (kind === 'field') { const b = fieldBox(i); close = THREE.MathUtils.clamp(Math.max(b.w, b.d) * (home.portrait ? 1.05 : 0.8), 9, 34); }
-    const toP = at.clone().addScaledVector(dir, close * 0.82).add(new THREE.Vector3(0, close * 0.55, 0));
+    if (kind === 'field') {
+      const b = hands ? tileBox(hands) : fieldBox(i);
+      close = THREE.MathUtils.clamp(Math.max(b.w, b.d) * (home.portrait ? (hands ? 1.7 : 1.05) : 0.8), hands ? 7 : 9, hands ? 30 : 34);
+    }
+    const toP = at.clone().addScaledVector(dir, close * (hands ? 0.62 : 0.82)).add(new THREE.Vector3(0, close * (hands ? 0.85 : 0.55), 0));
     // On phones the sheet covers the bottom half of the screen, so the bed has to sit in the top
     // half. Aim at a spot on the ground just in front of it, found by trying the finished view (with
     // the lens shift) until the bed lands where we want it. The aim stays inside the bounds the
@@ -458,7 +498,7 @@ export function createScene(canvas) {
     const toT = at.clone();
     toT.y = Math.max(0.3, at.y - 0.3);
     if (home.portrait) {
-      const want = 0.42; // screen height above the centre, -1 to 1
+      const want = hands ? 0.02 : 0.42; // screen height above the centre, -1 to 1
       const probe = camera.clone();
       for (let k = 0; k < 6; k++) {
         probe.position.copy(toP);
@@ -471,6 +511,17 @@ export function createScene(canvas) {
       toT.z = THREE.MathUtils.clamp(toT.z, BOUND.z0, BOUND.z1);
     }
     glideTo(toT, toP);
+  }
+  // A place in town, a decorated spot or a giant: look at its front, from far enough off to see all of it.
+  function focusPlace(p, kind, i) {
+    if (!focused) back = { t: controls.target.clone(), p: camera.position.clone() };
+    focused = { kind, i };
+    controls.minDistance = 2.5;
+    const dist = p.size * (home.portrait ? 2.5 : 1.75);
+    const a = p.ry + 0.42;
+    const toT = new THREE.Vector3(p.x, Math.min(3, p.y + p.size * (home.portrait ? 0.02 : 0.3)), p.z);
+    const toP = new THREE.Vector3(p.x + Math.sin(a) * dist * 0.94, p.y + dist * 0.32, p.z + Math.cos(a) * dist * 0.94);
+    glideTo(toT, toP, 1.1);
   }
   function unfocus() {
     if (!focused) return;
@@ -543,7 +594,12 @@ export function createScene(canvas) {
     { name: 'MABEL', t: [-32.6, 1.2, -2.2], p: [-26.4, 3.4, 2.4], pull: 1.25 },
     // The front of the house, from out past the picket fence.
     { name: 'HOMESTEAD', t: [11.2, 2.0, -8.0], p: [13.6, 3.2, 2.2], pull: 1.15 },
+    // Up the road from the Galah, looking north along the town's one street.
+    { name: 'MAIN STREET', t: [-20, 1.2, -57], p: [-12.2, 8.5, -29.5], pt: [-31, -1.5, -58], pp: [-12, 12, -28] },
+    // Out east, past the gate, where things don't stop growing. Only once the gate is up.
+    { name: 'THE FOREST', t: [51, 3, -1.5], p: [31, 7, -14], pt: [51.5, -1, 0], pp: [25, 13, -17], when: (st) => !!(st && st.town && st.town.built.gate) },
   ];
+  let lastState = null;
   let camMode = 'fixed';
   controls.enabled = false;
   let camIx = 0;
@@ -597,6 +653,8 @@ export function createScene(canvas) {
   const projV = new THREE.Vector3();
   function project(kind, i) {
     if (kind === 'reactor') projV.set(LAYOUT.mabel.x, LAYOUT.mabel.y + 3.1, LAYOUT.mabel.z);
+    else if (kind === 'tile') { const q = FIELD_POS[i]; projV.set(q.x, heightAt(q.x, q.z) + 0.7, q.z); }
+    else if (town.at(kind, i)) { const q = town.at(kind, i); projV.set(q.x, q.y + 2, q.z); }
     else if (kind === 'field') { const b = fieldBox(i); projV.set(b.x, heightAt(b.x, b.z) + 1.2, b.z); }
     else projV.set(LAYOUT.beds[i].x, 1.25, LAYOUT.beds[i].z);
     const d = camera.position.distanceTo(projV);
@@ -631,6 +689,7 @@ export function createScene(canvas) {
   }
 
   // ---------- per frame ----------
+  let highUp = false;
   const dir = new THREE.Vector3();
   const groundCol = new THREE.Color();
   const dustCol = new THREE.Color();
@@ -639,6 +698,7 @@ export function createScene(canvas) {
   function render(info) {
     const t = info.time / 1000;
     const state = info.state;
+    lastState = state;
     const dormant = state.fuel <= 0;
     const fuelFrac = Math.max(0, Math.min(1, state.fuel / FUEL_MAX_H));
     lightAt(info.hour, L);
@@ -672,6 +732,8 @@ export function createScene(canvas) {
     groundCol.copy(L.hemiG);
     sky.update({ dir, night, sunCol: L.sun, time: t, camera, groundCol, weather: w, dustCol, now: info.now });
     distance.update({ horizon: scene.fog.color, night, sun: L.sun, t, dust: w.dust });
+    const high = camera.position.y > (highUp ? 15 : 17); // a little slack, so it never flickers between the two
+    if (high !== highUp) { highUp = high; ground.setFar(high); beds.setFar(high); }
     ground.update(t, wind);
 
     const wake = info.wakeAt ? Math.max(0, 1 - (t - info.wakeAt) / 2.5) : 0;
@@ -686,6 +748,7 @@ export function createScene(canvas) {
     pond.update(t, { wind });
     backPond.update(t, { wind });
     tracks.update({ night });
+    town.update(t, { state, now: info.now, night, wind, age: giantAge, forestOn: controls.target.x > 30 || camera.position.x > 26 });
 
     // Steam from the chimney, drifting with the wind.
     if (!dormant && t - lastPuff > 0.8) {
@@ -750,7 +813,7 @@ export function createScene(canvas) {
 
   // For the private test tools: lets a test script move the camera.
   if (/[?&]dev\b/.test(location.search)) window.__glowCam = { camera, controls, renderer, scene, governor, setWeather: (k) => { forcedWeather = k || null; } };
-  return {
+  const api = {
     setDragMode, dragMode: () => dragMode, goHome,
     resize, render, pick, controls,
     weather: () => lastWeather,
@@ -758,7 +821,15 @@ export function createScene(canvas) {
     quality: governor,
     busy: () => !!glide || performance.now() - cutAt < 300,
     setCam: (i, how) => setCam(i, how),
-    nextCam: (d) => setCam(camIx + d),
+    nextCam: (d) => {
+      let i = camIx;
+      do i = (i + d + CAMS.length) % CAMS.length; while (CAMS[i].when && !CAMS[i].when(lastState));
+      return setCam(i);
+    },
+    camNamed: (name) => CAMS.findIndex((c) => c.name === name),
+    burstTile, burstAt,
+    placeAt: (kind, id) => town.at(kind, id),
+    burstPlace: (kind, id, colour) => { const p = town.at(kind, id); if (p) burstAt('build', p.x, p.y, p.z, colour || '#ffd890', 160); },
     camIndex: () => camIx,
     camCount: CAMS.length,
     camName: () => CAMS[camIx].name,
@@ -771,4 +842,6 @@ export function createScene(canvas) {
     burst,
     setWeather: (kind) => { forcedWeather = kind || null; },
   };
+  if (window.__glowCam) window.__glowScene = api;
+  return api;
 }

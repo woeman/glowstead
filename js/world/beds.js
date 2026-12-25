@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { CROPS } from '../crops.js';
 import { isRipe } from '../state.js';
-import { rng, contactShadow, bakeGroup, canvasTex } from './util.js';
+import { rng, contactShadow, bakeGroup, canvasTex, thinned } from './util.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 import { heightAt, fieldSpot } from './ground.js';
@@ -34,7 +34,8 @@ const SOIL_Y = BED_H - 0.04;
 
 // ---- Leaves: a curved blade with a midrib, cupped a little ----
 function leafGeometry(curl = 0.35, cup = 0.25, taper = true) {
-  const geo = new THREE.PlaneGeometry(1, 1, 4, 8);
+  // Phones get a leaf with fewer folds: a ripe paddock has tens of thousands of them.
+  const geo = PHONE ? new THREE.PlaneGeometry(1, 1, 2, 6) : new THREE.PlaneGeometry(1, 1, 4, 8);
   geo.translate(0, 0.5, 0);
   const p = geo.attributes.position;
   for (let i = 0; i < p.count; i++) {
@@ -931,7 +932,7 @@ export function createBeds(scene, T, positions, field = null) {
   // Phones get two plants a tile instead of four.
   let photoVer = 0;
   let show = null;
-  const SHOW_CROPS = Object.keys(CROPS);
+  const SHOW_CROPS = Object.keys(CROPS).filter((id) => !CROPS[id].parents);
   // Each paddock cut in three, each third one crop, mixed over the farm, to show what a player can do.
   const SHOW_PART = new Int32Array(FIELD_COUNT);
   PADDOCKS.forEach((P) => sections(P.p, 3).forEach((part, k) => { for (const i of part) SHOW_PART[i] = P.p * 3 + k; }));
@@ -1111,7 +1112,7 @@ export function createBeds(scene, T, positions, field = null) {
     if (b) return b;
     const cap = Math.max(16, Math.ceil(need / 32) * 32);
     const f = stage >= STAGES ? 1 : (stage + 0.5) / STAGES;
-    const plant = buildPlant(id, f, 700 + SHOW_CROPS.indexOf(id) * 13 + stage);
+    const plant = buildPlant(id, f, 700 + Math.max(0, SHOW_CROPS.indexOf(id)) * 13 + stage);
     plant.updateMatrixWorld(true);
     const inv = new THREE.Matrix4().copy(plant.matrixWorld).invert();
     const meshes = [];
@@ -1123,15 +1124,37 @@ export function createBeds(scene, T, positions, field = null) {
       im.receiveShadow = true;
       im.frustumCulled = false;
       fieldGroup.add(im);
-      meshes.push({ im, rel: new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld) });
+      meshes.push({ im, full: o.geometry, step: 1, rel: new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld) });
     });
     b = { plant, meshes, cap, ver: photoVer };
     buckets.set(key, b);
     return b;
   }
+  // How much of a crop's leaf to draw: all of it for a small patch close up, less when there are
+  // hundreds of tiles of it or the camera is high up, where every leaf is a dot.
+  let farOff = false;
+  const LEAF_NEAR = PHONE ? 260000 : 900000;
+  const LEAF_FAR = PHONE ? 90000 : 300000;
+  function setLeaf(b) {
+    for (const m of b.meshes) {
+      const tris = ((m.full.index || m.full.attributes.position).count / 3) * m.im.count;
+      const want = tris ? Math.min(1, (farOff ? LEAF_FAR : LEAF_NEAR) / tris) : 1;
+      const step = want >= 1 ? 1 : want > 0.5 ? 0.5 : want > 0.25 ? 0.25 : 0.12;
+      if (step === m.step) continue;
+      m.step = step;
+      m.kept = m.kept || {};
+      m.im.geometry = m.kept[step] || (m.kept[step] = thinned(m.full, step));
+    }
+  }
+  function setFar(on) {
+    if (on === farOff) return;
+    farOff = on;
+    for (const [, b] of buckets) setLeaf(b);
+  }
   function dropBucket(key) {
     const b = buckets.get(key);
     if (!b) return;
+    for (const m of b.meshes) for (const g of Object.values(m.kept || {})) if (g !== m.full) g.dispose();
     for (const { im } of b.meshes) { fieldGroup.remove(im); im.dispose(); }
     freePlants(b.plant);
     buckets.delete(key);
@@ -1187,6 +1210,7 @@ export function createBeds(scene, T, positions, field = null) {
         im.count = mats.length;
         im.instanceMatrix.needsUpdate = true;
       }
+      setLeaf(b);
     }
   }
   // Which tile each soil instance is, for the watered colour.
@@ -1244,6 +1268,9 @@ export function createBeds(scene, T, positions, field = null) {
   }
 
   return { hits: beds.map((b) => b.hit), update,
+  // For the forest of giants and the splicing shed (town.js): one plant, and a number that changes when the photos arrive.
+  setFar,
+  plantOf: buildPlant, plantVersion: () => photoVer,
   // For each patch of grass: the farm's tiles, then the six beds. 2 where something is planted (the
   // crop takes the ground), 0 where it's grass.
   fieldOwned: (state, showcase = false) => {

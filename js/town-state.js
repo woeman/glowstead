@@ -1,0 +1,38 @@
+// The empty shape of everything the town keeps in a save (v1.2), and how an older save is given one.
+// Kept apart from town.js so state.js can use it without a circle of imports.
+export function emptyTown(t) {
+  return {
+    goodwill: 0, // what the locals think of you; opens the next thing on the town plan
+    delivered: 0, // orders filled
+    seq: 0, // orders ever written, so each one is different
+    orders: [], // the notices on the board now
+    swapAt: 0, // when an order can next be swapped for another
+    built: {}, // town plan: { id: when }
+    decor: {}, // { spot: item }
+    sparks: 0, // what the splicing bench runs on
+    sparkDay: 0, // the day the last one was found, and how many that day
+    sparkN: 0,
+    picked: 0, // plants ever harvested
+    strains: {}, // { crop: { quick, big, bright } }
+    found: {}, // spliced crops bred so far: { id: when }
+    meals: {}, // dishes worked out so far: { id: times cooked }
+    menu: [], // on at the Galah now: { id, name, price, left, prog }
+    forest: [], // giants: { slot, crop, t }
+    snooze: {}, // Nell's suggestions put off for now: { id: until }
+    since: t,
+  };
+}
+
+const plain = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+// Fills in whatever a save is missing. A farm from before the town gets two sparks for its trouble.
+export function cleanTown(old, t) {
+  const base = emptyTown(t);
+  if (!plain(old)) return Object.assign(base, { sparks: 2 });
+  const out = Object.assign({}, base, old);
+  for (const [k, v] of Object.entries(base)) {
+    if (Array.isArray(v) && !Array.isArray(out[k])) out[k] = v;
+    else if (plain(v) && !plain(out[k])) out[k] = v;
+    else if (typeof v === 'number' && !Number.isFinite(out[k])) out[k] = v;
+  }
+  return out;
+}
