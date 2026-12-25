@@ -4,7 +4,9 @@
 // relentlessly local news from a sleepy country town, with Will's satirical ads and
 // a True Crime page built round the original noir plates from his Art Deco studies.
 import { ADS } from './world/posters.js';
-import { DAY, seeded, pickN, rotate, esc, imgSrc } from './paper-util.js';
+import { DAY, seeded, rotate, deal, esc, imgSrc } from './paper-util.js';
+import { farmStories } from './paper-farm.js';
+import { MORE_LEADS, MORE_SHORTS, MORE_ROADS, MORE_TIPS, MORE_STARS, MORE_CLASSIFIEDS, MORE_FOOTY } from './more-shout.js';
 
 const LEADS = [
   { head: 'SHIRE VOTES 1–0 TO SEAL THE ROAD', kicker: 'DEMOCRACY WINS, BARELY', body: 'The shire met in the roadhouse car park on Tuesday, the pub being booked for bingo. The motion to seal the road passed one vote to nil, the other four councillors having gone in for a pie. Works will start as soon as the shire finds some bitumen, a truck, a driver who knows how, and the road, which was last seen heading west.' },
@@ -109,20 +111,21 @@ const CRIME = [
 
 const SERVO = [['ULP', 'Ask Dot'], ['DIESEL', 'Ask Mabel'], ['PIE', '$4'], ['MYSTERY PIE', '$4 (30% less)'], ['ICE', 'Was water'], ['STRAWB MILK', '$2.50']];
 
-function edition(day, latest) {
+function edition(day, latest, news) {
   const R = seeded(day * 3 + 101);
   const date = new Date(day * DAY + 12 * 3600000);
   const dateStr = date.toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' }).toUpperCase();
-  const lead = rotate(LEADS, day, 0, 5);
-  const shorts = pickN(R, SHORTS, 6);
+  const lead = deal([...LEADS, ...MORE_LEADS], day, 1, 11)[0];
+  const shorts = deal([...SHORTS, ...MORE_SHORTS], day, 6, 12);
   const adA = rotate(ADS, day, 1, 3);
   const adB = rotate(ADS, day, 6, 3);
   const crime = rotate(CRIME, day);
-  const roads = pickN(R, ROADS, 4);
-  const tip = rotate(TIPS, day, 2);
-  const stars = pickN(R, STARS, 3);
-  const cls = pickN(R, CLASSIFIEDS, 4);
-  const footy = rotate(FOOTY, day, 1);
+  const roads = deal([...ROADS, ...MORE_ROADS], day, 4, 13);
+  const tip = deal([...TIPS, ...MORE_TIPS], day, 1, 14)[0];
+  const stars = [0, 1, 2].map((k) => { const at = (((day * 3 + k) % 36) + 36) % 36; return [STARS, ...MORE_STARS][Math.floor(at / 12)][at % 12]; }); // three signs a day, all twelve every four days;
+  const cls = deal([...CLASSIFIEDS, ...MORE_CLASSIFIEDS], day, 4, 15);
+  const footy = deal([...FOOTY, ...MORE_FOOTY], day, 1, 16)[0];
+  const farm = farmStories(news, 'shout', day, latest);
   const temp = 38 + Math.floor(R() * 9);
   const tilt = (k) => ((R() - 0.5) * (k || 2.4)).toFixed(2);
   return `<section class="sh-ed">
@@ -133,6 +136,7 @@ function edition(day, latest) {
       <p class="sh-by">by BAZZA-9, Editor, Chief Reporter, Paperboy</p>
       <p>${esc(lead.body)}</p>
     </article>
+    ${farm.length ? `<aside class="sh-box sh-farm"><h4>MEANWHILE, AT THE FARM</h4>${farm.map(([h, b]) => `<article class="sh-short"><h4>${esc(h)}</h4><p>${esc(b)}</p></article>`).join('')}</aside>` : ''}
     <div class="sh-grid">
       <figure class="sh-ad" style="--tilt:${tilt()}deg"><img src="${imgSrc(adA.file)}" alt="${esc(adA.name)} advertisement" loading="lazy"><figcaption>${esc(adA.line)}</figcaption></figure>
       <div class="sh-col">
@@ -162,10 +166,10 @@ function edition(day, latest) {
   </section>`;
 }
 
-export function renderShout({ now = Date.now() } = {}) {
+export function renderShout({ now = Date.now(), farm } = {}) {
   const today = Math.floor(now / DAY);
   const eds = [];
-  for (let k = 0; k < 7; k++) eds.push(edition(today - k, k === 0));
+  for (let k = 0; k < 7; k++) eds.push(edition(today - k, k === 0, farm && farm.news));
   return `<div class="sh">
     <header class="sh-mast">
       <div class="sh-ears"><span>FREE!!</span><span>NO REFUNDS</span></div>

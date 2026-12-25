@@ -939,6 +939,11 @@ svg { stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round
 .sh-short { border-bottom: 2px dashed rgba(0, 0, 0, 0.3); padding-bottom: 6px; margin-bottom: 8px; }
 .sh-box { border: 3px solid var(--sh-ink); padding: 6px 8px 2px; background: rgba(255, 255, 255, 0.35); margin-bottom: 10px; }
 .sh-box h4, .sh-tip h4 { font: 700 16px 'Plate', sans-serif; letter-spacing: 0.08em; margin-bottom: 4px; }
+/* The player's own farm in the papers, and the columns added with the extra articles. */
+.sh-farm { margin-top: 12px; }
+.sh-farm .sh-short:last-child { border-bottom: 0; margin-bottom: 0; }
+.sm-inland { margin: 18px 0 0; }
+.np-farm h4 { border-bottom-width: 2px; }
 .sh-row { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px dotted rgba(0, 0, 0, 0.4); padding: 2px 0; font-size: 13.5px; }
 .sh-row b { font-weight: 400; color: var(--sh-red); text-align: right; }
 .sh-servo { background: var(--sh-yel); }
