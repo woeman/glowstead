@@ -2,7 +2,7 @@
 // A short run of cards: Nell needs a $6,000 harvester and has four ways to pay. Every figure on
 // the cards is worked out below from the made-up terms, so changing a term changes every card.
 // The maths functions are pure (tested in tests/credit.test.mjs); the cards need a page.
-import { XP_RIGHT, GRANT_RIGHT } from './state.js';
+import { openLesson, figure as draw, money, pct, years, harvester, readout, ease, narrow, reduced } from './lesson.js';
 
 // ---------- the story's made-up numbers ----------
 export const PRICE = 6000; // the new harvester
@@ -118,14 +118,6 @@ export function figures() {
 }
 
 // ---------- the cards ----------
-const money = (x, keepCents) => {
-  const v = keepCents ? Math.abs(x).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-    : Math.round(Math.abs(x)).toLocaleString('en-AU');
-  return `${x < 0 ? '−' : ''}$${v}`;
-};
-const pct = (x, d = 1) => `${(x * 100).toFixed(d).replace(/\.0$/, '')}%`;
-const years = (m) => (m % 12 === 0 ? `${m / 12} years` : `about ${Math.round(m / 12)} years`);
-
 const ART = 'art/tutorials/credit/';
 // Pictures. 'paint' is Glowstead's own painted style and runs to the card's edges; 'print' is an
 // engraving from Will's paper The Cedent, shown as a taped-in clipping, warmed to sepia in CSS.
@@ -133,82 +125,30 @@ const ART = 'art/tutorials/credit/';
 // ChatGPT: until it arrives the stand-in shows, and once it does it becomes a full painting
 // (docs/credit-tutorial-art.md has the prompts).
 const PICS = {
-  intro: { slot: 'nell-old-harvester.webp', src: 'art/concept/machines-10.jpg', kind: 'paint', alt: 'An old green harvester standing in a red-dirt paddock at golden hour.', puff: true },
+  intro: { slot: `${ART}nell-old-harvester.webp`, src: 'art/concept/machines-10.jpg', kind: 'paint', alt: 'An old green harvester standing in a red-dirt paddock at golden hour.', puff: true },
   station: { src: `${ART}station.webp`, kind: 'print', spot: true, alt: 'An engraving of a farm with a windmill, a shed and sheep in a fenced paddock.', cap: 'Paid four times a year.' },
   cash: { src: 'art/concept/dream-5.jpg', kind: 'paint', alt: 'Raised garden beds full of glowing pumpkins, beans and golden wheat.' },
   silo: { src: `${ART}wheat-silo.webp`, kind: 'print', spot: true, alt: 'An engraving of a ripe wheat paddock with grain silos beyond.', cap: 'Harvest: the money arrives all at once.' },
   diary: { src: `${ART}diary.webp`, kind: 'print', spot: true, small: true, left: true, alt: 'A sketch of a desk calendar with a fountain pen marking a day.', cap: 'Due every month.' },
-  dealer: { slot: 'dealer-yard.webp', src: 'art/concept/machines-9.jpg', kind: 'paint', alt: 'A new harvester with glowing trim, parked on red dirt.' },
+  dealer: { slot: `${ART}dealer-yard.webp`, src: 'art/concept/machines-9.jpg', kind: 'paint', alt: 'A new harvester with glowing trim, parked on red dirt.' },
   tab: { src: `${ART}the-tab.webp`, kind: 'print', spot: true, alt: 'An engraving of a smiling shopkeeper beside a counter bell and a clipboard thick with tabs.', cap: 'Easy to start. Read the conditions.' },
   loan: { src: `${ART}fine-print.webp`, kind: 'print', alt: 'An engraving of a hand holding a magnifying glass over a page.', cap: 'Read past the big number.' },
   scales: { src: `${ART}scales.webp`, kind: 'print', spot: true, alt: 'An engraving of a grocer weighing two loaves on a balance scale.', cap: 'Weigh the whole cost.' },
   card: { src: `${ART}till.webp`, kind: 'print', alt: 'An engraving of a woman at a cafe till on a rainy evening.', cap: 'Easy to tap. Slow to clear.' },
   adder: { src: `${ART}adding-machine.webp`, kind: 'print', spot: true, alt: 'An engraving of an old adding machine spilling a long curl of paper tape.', cap: 'Interest keeps adding up.' },
-  save: { slot: 'savings-tin.webp', src: `${ART}envelopes.webp`, kind: 'print', alt: 'An engraving of hands sorting coins into labelled envelopes.', cap: 'A little from every harvest.' },
+  save: { slot: `${ART}savings-tin.webp`, src: `${ART}envelopes.webp`, kind: 'print', alt: 'An engraving of hands sorting coins into labelled envelopes.', cap: 'A little from every harvest.' },
   wattle: { src: `${ART}wattle.webp`, kind: 'print', spot: true, small: true, alt: 'A sketch of a sprig of wattle tied with twine.', cap: 'Patience.' },
-  choose: { slot: 'new-harvester-home.webp', src: 'art/concept/dream-3.jpg', kind: 'paint', alt: 'A new harvester working beside crates of glowing produce on the farm.' },
-  check: { slot: 'co-op-bank.webp', src: `${ART}across-the-desk.webp`, kind: 'print', alt: 'An engraving of a folded document passed across a table between two people.', cap: 'Show me the books, please.' },
+  choose: { slot: `${ART}new-harvester-home.webp`, src: 'art/concept/dream-3.jpg', kind: 'paint', alt: 'A new harvester working beside crates of glowing produce on the farm.' },
+  check: { slot: `${ART}co-op-bank.webp`, src: `${ART}across-the-desk.webp`, kind: 'print', alt: 'An engraving of a folded document passed across a table between two people.', cap: 'Show me the books, please.' },
   gavel: { src: `${ART}checklist.webp`, kind: 'print', spot: true, alt: 'A cartoon of a gavel ticking boxes on a long checklist.', cap: 'Checks first, money after.' },
-  missed: { slot: 'late-notice.webp', src: `${ART}credit-files.webp`, kind: 'print', alt: 'An engraving of a man walking through a maze of filing cabinets.', cap: 'Every lender can look you up.' },
+  missed: { slot: `${ART}late-notice.webp`, src: `${ART}credit-files.webp`, kind: 'print', alt: 'An engraving of a man walking through a maze of filing cabinets.', cap: 'Every lender can look you up.' },
   ledger: { src: `${ART}ledger-talk.webp`, kind: 'print', spot: true, alt: 'A cartoon of two men in bowler hats peering into a huge ledger.', cap: 'The next lender reads it too.' },
   quiz: { src: `${ART}letters.webp`, kind: 'print', alt: 'An engraving of a tray of tied letters beside a fountain pen.', cap: 'Three quick ones.' },
   done: { src: 'art/concept/dream-1.jpg', kind: 'paint', alt: 'The farm in full growth, rows of glowing crops in red dirt at sunset.' },
 };
+const figure = (key) => draw(PICS[key]);
 // Small pictures on the four "Your call" buttons.
 const THUMBS = { dealer: 'art/concept/machines-9.jpg', loan: `${ART}fine-print.webp`, card: `${ART}till.webp`, save: `${ART}envelopes.webp` };
-
-let tilt = 0;
-function figure(key) {
-  const P = PICS[key];
-  const cls = ['ct-fig', P.kind, P.spot ? 'spot' : '', P.small ? 'small' : '', P.left ? 'left' : '', P.kind === 'print' ? `tilt${tilt++ % 3}` : ''].filter(Boolean).join(' ');
-  const cap = P.cap ? `<figcaption>${P.cap}${P.spot ? '' : '<span>Plate from The Cedent</span>'}</figcaption>` : '';
-  const puff = P.puff ? '<i class="ct-puff" aria-hidden="true"></i><i class="ct-puff" aria-hidden="true"></i><i class="ct-puff" aria-hidden="true"></i>' : '';
-  return `<figure class="${cls}"><div class="ct-frame"><img src="${P.src}" alt="${P.alt}" data-slot="${P.slot || ''}" decoding="async">${puff}</div>${cap}</figure>`;
-}
-const slotSeen = new Map(); // slot file -> true (it exists) or false (not yet)
-// Swap in a slot's picture once it has arrived (as a full painting), and never show a broken picture.
-function wirePictures(root) {
-  root.querySelectorAll('.ct-fig img').forEach((img) => {
-    img.onerror = () => { const f = img.closest('.ct-fig'); if (f) f.classList.add('empty'); img.remove(); };
-    const slot = img.dataset.slot;
-    if (!slot) return;
-    const use = () => {
-      img.src = ART + slot;
-      const f = img.closest('.ct-fig');
-      if (f && f.classList.contains('print')) {
-        f.className = 'ct-fig paint';
-        f.querySelector('figcaption')?.remove();
-      }
-    };
-    if (slotSeen.get(slot) === true) use();
-    else if (!slotSeen.has(slot)) {
-      slotSeen.set(slot, false);
-      const probe = new Image();
-      probe.onload = () => { slotSeen.set(slot, true); if (img.isConnected) use(); };
-      probe.src = ART + slot;
-    }
-  });
-}
-
-// A little harvester in cream and sage with glowing trim, drawn in code (side view, facing right).
-function harvester(cls = '') {
-  const wheel = (cx, cy, r) => `<g class="wh"><circle cx="${cx}" cy="${cy}" r="${r}" fill="#2a1d12" stroke="#120b06" stroke-width="1.5"/>
-    <circle cx="${cx}" cy="${cy}" r="${(r * 0.45).toFixed(1)}" fill="#c9b98f"/>
-    <path d="M${cx - r * 0.8} ${cy}H${cx + r * 0.8}M${cx} ${cy - r * 0.8}V${cy + r * 0.8}" stroke="#c9b98f" stroke-width="1.6"/></g>`;
-  return `<svg class="ct-harv ${cls}" viewBox="0 0 130 72" aria-hidden="true">
-    <path d="M30 14 L8 4" stroke="#9fb08a" stroke-width="4" stroke-linecap="round"/>
-    <path d="M22 22h52l6 8h18v24H22z" fill="#efe4c9" stroke="#3a2a18" stroke-width="1.5" stroke-linejoin="round"/>
-    <rect x="44" y="4" width="24" height="20" rx="3" fill="#9fb08a" stroke="#3a2a18" stroke-width="1.5"/>
-    <rect x="48" y="8" width="16" height="10" rx="1.5" fill="#ffd27a"/>
-    <path d="M98 36h18l8 12v8H98z" fill="#9fb08a" stroke="#3a2a18" stroke-width="1.5" stroke-linejoin="round"/>
-    <path d="M102 42h18M102 48h20" stroke="#3a2a18" stroke-width="1"/>
-    <path class="trim" d="M24 50h72M98 54h24" stroke="#b6ff6a" stroke-width="2" stroke-linecap="round"/>
-    ${wheel(80, 54, 14)}${wheel(32, 58, 10)}</svg>`;
-}
-
-function readout(rows) {
-  return `<dl class="ct-readout">${rows.map(([k, v, cls], i) => `<div style="--i:${i}"${cls ? ` class="${cls}"` : ''}><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
-}
 
 function chart(year) {
   const W = 340, H = 170, top = 14, base = 120, bottom = 150;
@@ -223,7 +163,7 @@ function chart(year) {
     const y = c >= 0 ? base - h : base;
     const harvest = (i + 1) % 3 === 0;
     return `<g class="mo" data-m="${i + 1}" style="--i:${i}"><rect x="${(x - 3).toFixed(1)}" y="4" width="${bw + 6}" height="${H - 10}" rx="5" class="hi"/>`
-      + `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw}" height="${Math.max(1, h).toFixed(1)}" rx="3" class="bar ${c < 0 ? 'neg' : 'pos'}"/>`
+      + `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw}" height="${Math.max(1, h).toFixed(1)}" rx="3" class="mbar ${c < 0 ? 'neg' : 'pos'}"/>`
       + (harvest ? `<circle cx="${(x + bw / 2).toFixed(1)}" cy="${(bottom + 6).toFixed(1)}" r="4" class="crop"/>` : '')
       + `<text x="${(x + bw / 2).toFixed(1)}" y="${(H - 2).toFixed(1)}" class="m">${i + 1}</text>`
       + (c < 0 ? `<text x="${(x + bw / 2).toFixed(1)}" y="${(base + h + 11).toFixed(1)}" class="v neg">${money(c)}</text>` : '')
@@ -261,7 +201,7 @@ function loanBars(F) {
 
 // The 0% deal's year, paid two ways: the balance drains, and what's left at month 12 starts at 24%.
 function raceBox(F) {
-  const row = (pay, lab) => `<div class="ct-race-row" data-pay="${pay}"><span class="nm">${lab}</span><div class="tr"><div class="fl"></div></div><span class="vl">${money(PRICE)}</span><span class="tag"></span></div>`;
+  const row = (pay, lab) => `<div class="ct-race-row" data-pay="${pay}"><span class="nm">${lab}</span><div class="tr"><div class="fl"></div></div><span class="vl">${money(PRICE)}</span><span class="ct-tag"></span></div>`;
   return `<div class="ct-widget ct-race">
     ${row(PRICE / DEALER.freeMonths, `${money(PRICE / DEALER.freeMonths)} a month`)}${row(DEALER.slowPay, `${money(DEALER.slowPay)} a month`)}
     <div class="ct-race-foot"><p class="ct-race-m" aria-live="polite">Month <b>0</b> of ${DEALER.freeMonths}</p><button class="btn small" data-run>Run the 12 months</button></div></div>`;
@@ -445,161 +385,41 @@ function cards(F) {
   ];
 }
 
-// ---------- motion ----------
-// Every animation is CSS transforms and opacity, plus small number tweens. With reduced motion,
-// everything lands on its final state at once.
-const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-const narrow = () => typeof innerWidth === 'number' && innerWidth < 560;
-const ease = (k) => 1 - Math.pow(1 - k, 3);
-
-// ---------- the overlay ----------
-let wrap = null;
-export function isOpen() { return !!wrap; }
-
-// api.credit(k, right): records question k's first answer as study, returning { xp, cash } or null
-// if this phone already earned it. api.onClose(): called when the lesson is closed.
-export function openCreditTutorial(api = {}) {
-  if (wrap) return;
+// ---------- the hands-on panels ----------
+function wire({ page, $, $$, later, stopLive, tween, kick, coins, floatText, mem, ready }) {
   const F = figures();
-  const list = cards(F);
-  let at = 0;
-  let picked = null;
-  const quiz = { k: 0, right: 0, answered: false, done: false, earned: 0 };
-  const opener = document.activeElement;
-  // Timers and frames belonging to the card on screen; cleared whenever the card changes.
-  let live = [];
-  const later = (fn, ms) => { const t = setTimeout(fn, ms); live.push(() => clearTimeout(t)); return t; };
-  const stopLive = () => { live.forEach((f) => f()); live = []; };
-  const tween = (ms, step, done) => {
-    if (reduced() || ms <= 0 || typeof requestAnimationFrame !== 'function') { step(1); if (done) done(); return; }
-    let t0 = null;
-    let raf = 0;
-    const f = (t) => {
-      if (t0 == null) t0 = t;
-      const k = Math.min(1, (t - t0) / ms);
-      step(k);
-      if (k < 1) raf = requestAnimationFrame(f); else if (done) done();
+  function wireChoices() {
+    const rows = compareRows(F);
+    const top = Math.max(...rows.map((r) => r[3]));
+    const show = (fresh) => {
+      $$('.ct-choice').forEach((b) => {
+        b.setAttribute('aria-pressed', String(b.dataset.pick === mem.picked));
+        b.classList.toggle('dim', !!mem.picked && b.dataset.pick !== mem.picked);
+      });
+      if (!mem.picked) return;
+      const v = $('.ct-verdict');
+      v.hidden = false;
+      v.innerHTML = `<p>${CHOICES[mem.picked](F)}</p>
+        <h3>Cost on top of the ${money(PRICE)} price</h3>
+        <div class="ct-scroll"><table class="ct-table cmp"><tr><th>Way to pay</th><th>Extra cost</th><th>How long</th></tr>
+        ${rows.map(([a, b, c, n, way], i) => `<tr class="${way === mem.picked ? 'mine' : ''}" style="--i:${i}"><th>${a}<span class="ct-cbar" style="--w:${(n / top).toFixed(3)}"></span></th><td>${b}</td><td>${c}</td></tr>`).join('')}</table></div>
+        <p class="muted">There's no single right answer. It depends on how sure her harvests are, and how much risk she can carry.</p>`;
+      if (fresh) kick(v, 'grow');
+      ready();
     };
-    raf = requestAnimationFrame(f);
-    live.push(() => cancelAnimationFrame(raf));
-  };
-  // Replays a one-shot CSS animation class on an element.
-  const kick = (el, cls) => { if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
-
-  wrap = document.createElement('div');
-  wrap.className = 'ct-wrap';
-  wrap.innerHTML = `<div class="ct-card" role="dialog" aria-modal="true" aria-labelledby="ctTitle">
-    <div class="ct-top"><div class="ct-progress"><div class="ct-pips">${list.map(() => '<i></i>').join('')}</div>
-      <div class="ct-rider" aria-hidden="true">${harvester()}</div></div>
-      <span class="ct-count" aria-hidden="true"></span>
-      <button class="ct-x" aria-label="Close the lesson">×</button></div>
-    <div class="ct-scrollbox"><div class="ct-page"></div></div>
-    <div class="ct-fxlayer" aria-hidden="true"></div>
-    <div class="ct-nav"><button class="btn ghost ct-back">Back</button><button class="btn ct-next">Next</button></div></div>`;
-  document.body.appendChild(wrap);
-  const root = wrap;
-  const $ = (s) => root.querySelector(s);
-  const $$ = (s) => root.querySelectorAll(s);
-  const page = $('.ct-page');
-  const close = () => {
-    if (wrap !== root) return;
-    stopLive();
-    document.removeEventListener('keydown', onKey);
-    root.remove();
-    wrap = null;
-    if (opener && opener.isConnected) opener.focus?.();
-    if (api.onClose) api.onClose();
-  };
-  const onKey = (e) => {
-    if (e.key === 'Escape') close();
-    else if (e.key === 'ArrowRight' && !$('.ct-next').disabled) $('.ct-next').click();
-    else if (e.key === 'ArrowLeft' && at > 0) go(at - 1);
-  };
-  document.addEventListener('keydown', onKey);
-  $('.ct-x').onclick = close;
-  root.addEventListener('click', (e) => { if (e.target === root) close(); });
-  $('.ct-back').onclick = () => go(at - 1);
-  $('.ct-next').onclick = () => {
-    const C = list[at];
-    if (C.quiz && quiz.done) close();
-    else if (C.quiz) { quiz.k++; quiz.answered = false; turn(1, drawQuiz); }
-    else go(at + 1);
-  };
-
-  // Turning a card: the old one slides away, the new one slides in from the side you're heading.
-  function turn(dir, draw) {
-    stopLive();
-    $('.ct-fxlayer').textContent = '';
-    const show = () => {
-      page.classList.remove('out', 'in-next', 'in-back');
-      draw();
-      if (!reduced()) {
-        void page.offsetWidth;
-        page.classList.add(dir < 0 ? 'in-back' : 'in-next');
-        // Once everything has settled, drop the entrance class so the page's own motion takes over.
-        later(() => page.classList.remove('in-next', 'in-back'), 1800);
-      }
-    };
-    if (reduced() || !page.childElementCount) { show(); return; }
-    page.classList.remove('in-next', 'in-back');
-    page.classList.add('out', dir < 0 ? 'to-back' : 'to-next');
-    later(() => { page.classList.remove('to-back', 'to-next'); show(); }, 140);
+    $$('.ct-choice').forEach((b) => {
+      b.onclick = () => {
+        mem.picked = b.dataset.pick;
+        show(true);
+        kick(b, 'lift');
+        const v = $('.ct-verdict');
+        later(() => { if (v.isConnected) v.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'nearest' }); }, 60);
+      };
+    });
+    show(false);
   }
 
-  function progress() {
-    $$('.ct-pips i').forEach((p, k) => { p.className = k < at ? 'done' : k === at ? 'on' : ''; });
-    const pip = $$('.ct-pips i')[at];
-    const rider = $('.ct-rider');
-    if (pip && rider) rider.style.left = `${((at + 0.5) / list.length) * 100}%`;
-    $('.ct-count').textContent = `${at + 1}/${list.length}`;
-  }
-
-  function go(i) {
-    const dir = i < at ? -1 : 1;
-    at = Math.max(0, Math.min(list.length - 1, i));
-    progress();
-    $('.ct-back').style.visibility = at === 0 ? 'hidden' : 'visible';
-    turn(dir, drawCard);
-  }
-
-  function drawCard() {
-    const C = list[at];
-    if (C.quiz) { drawQuiz(); return; }
-    tilt = at;
-    page.innerHTML = `${figure(C.pic)}<p class="ct-kicker"><span class="k">${C.kicker}</span> <span>${at + 1} of ${list.length}</span></p>
-      <h2 id="ctTitle" tabindex="-1">${C.title}</h2>${C.body}`;
-    page.dataset.card = C.id;
-    wirePictures(page);
-    $('.ct-next').textContent = 'Next';
-    $('.ct-next').disabled = !!C.choose && !picked;
-    if (WIRE[C.id]) WIRE[C.id]();
-    $('.ct-scrollbox').scrollTop = 0;
-    $('#ctTitle').focus({ preventScroll: true });
-  }
-
-  // Coins: small gold discs that fall into (or fly out of) a container's fx layer.
-  function coins(fx, n, dir) {
-    if (!fx || reduced()) return;
-    for (let k = 0; k < n; k++) {
-      const c = document.createElement('i');
-      c.className = `ct-coin ${dir}`;
-      c.style.setProperty('--x', `${Math.round((Math.random() - 0.5) * 40)}px`);
-      c.style.setProperty('--r', `${Math.round((Math.random() - 0.5) * 400)}deg`);
-      c.style.animationDelay = `${k * 70}ms`;
-      fx.appendChild(c);
-      later(() => c.remove(), 1100 + k * 70);
-    }
-  }
-  function floatText(fx, text, cls) {
-    if (!fx) return;
-    const t = document.createElement('span');
-    t.className = `ct-float ${cls || ''}`;
-    t.textContent = text;
-    fx.appendChild(t);
-    later(() => t.remove(), reduced() ? 1600 : 1300);
-  }
-
-  const WIRE = {
+  return {
     // The cash tin: step through the year a month at a time.
     cash() {
       const box = $('.ct-tinbox');
@@ -660,11 +480,11 @@ export function openCreditTutorial(api = {}) {
       };
       run.onclick = () => {
         run.disabled = true;
-        rows.forEach((r) => { r.classList.remove('cleared', 'hot'); r.querySelector('.tag').textContent = ''; });
+        rows.forEach((r) => { r.classList.remove('cleared', 'hot'); r.querySelector('.ct-tag').textContent = ''; });
         tween(2600, (k) => set(months * k), () => {
           rows.forEach((r) => {
             const left = Math.max(0, PRICE - Number(r.dataset.pay) * months);
-            const tag = r.querySelector('.tag');
+            const tag = r.querySelector('.ct-tag');
             if (left <= 0) { r.classList.add('cleared'); tag.textContent = `Cleared: ${money(F.onTime.extra)} in fees`; } else { r.classList.add('hot'); tag.textContent = `${money(left)} left: ${pct(DEALER.after, 0)} starts`; }
           });
           run.disabled = false;
@@ -823,143 +643,13 @@ export function openCreditTutorial(api = {}) {
       };
     },
   };
+}
 
-  function wireChoices() {
-    const rows = compareRows(F);
-    const top = Math.max(...rows.map((r) => r[3]));
-    const show = (fresh) => {
-      $$('.ct-choice').forEach((b) => {
-        b.setAttribute('aria-pressed', String(b.dataset.pick === picked));
-        b.classList.toggle('dim', !!picked && b.dataset.pick !== picked);
-      });
-      if (!picked) return;
-      const v = $('.ct-verdict');
-      v.hidden = false;
-      v.innerHTML = `<p>${CHOICES[picked](F)}</p>
-        <h3>Cost on top of the ${money(PRICE)} price</h3>
-        <div class="ct-scroll"><table class="ct-table cmp"><tr><th>Way to pay</th><th>Extra cost</th><th>How long</th></tr>
-        ${rows.map(([a, b, c, n, way], i) => `<tr class="${way === picked ? 'mine' : ''}" style="--i:${i}"><th>${a}<span class="ct-cbar" style="--w:${(n / top).toFixed(3)}"></span></th><td>${b}</td><td>${c}</td></tr>`).join('')}</table></div>
-        <p class="muted">There's no single right answer. It depends on how sure her harvests are, and how much risk she can carry.</p>`;
-      if (fresh) kick(v, 'grow');
-      $('.ct-next').disabled = false;
-    };
-    $$('.ct-choice').forEach((b) => {
-      b.onclick = () => {
-        picked = b.dataset.pick;
-        show(true);
-        kick(b, 'lift');
-        const v = $('.ct-verdict');
-        later(() => { if (v.isConnected) v.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'nearest' }); }, 60);
-      };
-    });
-    show(false);
-  }
-
-  // The finish: confetti, sheaves of wheat, and the new harvester rolling across.
-  function celebrate(big) {
-    if (reduced()) return;
-    const fx = $('.ct-fxlayer');
-    const n = narrow() ? 18 : 30;
-    const colours = ['#ffd27a', '#ee9327', '#b6ff6a', '#fbf1df', '#d8452a'];
-    for (let k = 0; k < n; k++) {
-      const c = document.createElement('i');
-      c.className = 'ct-confetti';
-      c.style.left = `${8 + Math.random() * 84}%`;
-      c.style.background = colours[k % colours.length];
-      c.style.setProperty('--x', `${Math.round((Math.random() - 0.5) * 160)}px`);
-      c.style.setProperty('--r', `${Math.round(360 + Math.random() * 540)}deg`);
-      c.style.animationDelay = `${Math.round(Math.random() * 350)}ms`;
-      fx.appendChild(c);
-      later(() => c.remove(), 2600);
-    }
-    for (let k = 0; k < (big ? 5 : 3); k++) {
-      const w = document.createElement('img');
-      w.src = `${ART}wheat-sheaf.webp`;
-      w.alt = '';
-      w.className = 'ct-sheaf';
-      w.style.setProperty('--x', `${Math.round((k - (big ? 2 : 1)) * 70)}px`);
-      w.style.setProperty('--r', `${(k - 2) * 14}deg`);
-      w.style.animationDelay = `${k * 90}ms`;
-      fx.appendChild(w);
-      later(() => w.remove(), 2400);
-    }
-    const roll = document.createElement('div');
-    roll.className = 'ct-roll';
-    roll.innerHTML = `${harvester()}<i class="dust"></i><i class="dust"></i><i class="dust"></i>`;
-    fx.appendChild(roll);
-    later(() => roll.remove(), 4200);
-  }
-
-  function drawQuiz() {
-    const C = list[at];
-    const head = `<p class="ct-kicker"><span class="k">${C.kicker}</span> <span>${at + 1} of ${list.length}</span></p>`;
-    page.dataset.card = 'quiz';
-    tilt = at;
-    if (quiz.k >= QUIZ.length) {
-      quiz.done = true;
-      const verdict = quiz.right === QUIZ.length ? 'Spot on.' : quiz.right ? 'Good going.' : 'Worth another look.';
-      page.innerHTML = `${figure('done')}${head}<h2 id="ctTitle" tabindex="-1"><span class="ct-score">${quiz.right}</span> of ${QUIZ.length}. ${verdict}</h2>
-        <div class="ct-medal" aria-hidden="true">${QUIZ.map((_, i) => `<i class="${i < quiz.right ? 'got' : ''}" style="--i:${i}"></i>`).join('')}</div>
-        <p>Nell gets her harvester, and the farm gets its harvests in on time.</p>
-        ${quiz.earned ? `<p class="ct-earned">+${quiz.earned} XP for the class competition, plus a study grant.</p>` : '<p class="muted">XP for this lesson is earned once, the first time through.</p>'}
-        <p>Want the full notes, with real Australian examples and more practice questions?</p>
-        <a class="btn ct-margin" href="${MARGIN_URL}" target="_blank" rel="noopener">Open week 9 in Margin</a>`;
-      wirePictures(page);
-      $('.ct-next').textContent = 'Back to the farm';
-      $('.ct-next').disabled = false;
-      $('#ctTitle').focus({ preventScroll: true });
-      if (quiz.right > 0) later(() => celebrate(quiz.right === QUIZ.length), 250);
-      return;
-    }
-    const Q = QUIZ[quiz.k];
-    page.innerHTML = `${figure('quiz')}${head}<h2 id="ctTitle" tabindex="-1">Question ${quiz.k + 1} of ${QUIZ.length}</h2>
-      <p class="ct-q">${Q.q(F)}</p>
-      <div class="ct-opts">${Q.o(F).map((o, i) => `<button class="ct-opt" data-i="${i}" style="--i:${i}"><span class="ltr">${'ABCD'[i]}</span><span>${o}</span></button>`).join('')}</div>
-      <div class="ct-explain" hidden></div>
-      <p class="muted">First time through, each right answer earns ${XP_RIGHT} XP and a $${GRANT_RIGHT} study grant, like any study question.</p>`;
-    wirePictures(page);
-    $('.ct-next').textContent = quiz.k === QUIZ.length - 1 ? 'See how you went' : 'Next question';
-    $('.ct-next').disabled = true;
-    $$('.ct-opt').forEach((b) => {
-      b.onclick = () => {
-        if (quiz.answered) return;
-        quiz.answered = true;
-        const right = Number(b.dataset.i) === Q.a;
-        if (right) quiz.right++;
-        const got = api.credit ? api.credit(quiz.k, right) : null;
-        if (got && got.xp) quiz.earned += got.xp;
-        $$('.ct-opt').forEach((x) => {
-          x.disabled = true;
-          if (Number(x.dataset.i) === Q.a) x.classList.add('right');
-          else if (x === b) x.classList.add('wrong');
-        });
-        kick(b, right ? 'yes' : 'no');
-        if (right && !reduced()) {
-          const fx = $('.ct-fxlayer');
-          const r = b.getBoundingClientRect();
-          const base = fx.getBoundingClientRect();
-          for (let k = 0; k < (narrow() ? 6 : 10); k++) {
-            const g = document.createElement('i');
-            g.className = 'ct-grain';
-            g.style.left = `${r.left - base.left + r.width * (0.15 + Math.random() * 0.7)}px`;
-            g.style.top = `${r.top - base.top + r.height / 2}px`;
-            g.style.setProperty('--x', `${Math.round((Math.random() - 0.5) * 90)}px`);
-            g.style.setProperty('--y', `${Math.round(-30 - Math.random() * 50)}px`);
-            g.style.setProperty('--r', `${Math.round((Math.random() - 0.5) * 300)}deg`);
-            fx.appendChild(g);
-            later(() => g.remove(), 1000);
-          }
-        }
-        const ex = $('.ct-explain');
-        ex.hidden = false;
-        ex.innerHTML = `<p><b>${right ? 'Right.' : 'Not quite.'}</b> ${Q.x}${got && got.xp ? ` <span class="ct-earned">+${got.xp} XP</span>` : ''}</p>`;
-        kick(ex, 'grow');
-        $('.ct-next').disabled = false;
-      };
-    });
-    $('.ct-scrollbox').scrollTop = 0;
-    $('#ctTitle').focus({ preventScroll: true });
-  }
-
-  go(0);
+export function openCreditTutorial(api = {}) {
+  const F = figures();
+  openLesson({
+    cards: cards(F), pics: PICS, wire,
+    quiz: QUIZ.map((Q) => ({ ...Q, q: Q.q(F), o: Q.o(F) })),
+    finish: { pic: 'done', line: 'Nell gets her harvester, and the farm gets its harvests in on time.', url: MARGIN_URL, link: 'Open week 9 in Margin' },
+  }, api);
 }

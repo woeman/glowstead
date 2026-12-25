@@ -20,7 +20,9 @@ import {
   challengeFor, challengeDone, tryChallenge, querySQL, runQuery, QUERY_AGGS, QUERY_KINDS, CHALLENGE_XP,
 } from './economy.js';
 import { loadBank, decks, nextQuestion } from './study.js';
-import { openCreditTutorial, isOpen as lessonOpen } from './tutorial-credit.js';
+import { isOpen as lessonOpen } from './lesson.js';
+import { openCreditTutorial } from './tutorial-credit.js';
+import { openRiskTutorial } from './tutorial-risk.js';
 import { createScene } from './scene3d.js';
 import { randomBulletin } from './gags.js';
 import { musicOn, toggleMusic } from './music.js';
@@ -1674,6 +1676,7 @@ function officeDeals(t, E) {
       <h3>Storm cover</h3>
       ${row(covered ? 'Covered this week' : 'Not covered', `${money(INSURE_PREMIUM)} a week. Pays ${money(INSURE_PAYOUT)} for each dust storm while crops grow. Storms halve growth.`,
         covered ? ob('renew', E.renew ? '0' : '1', E.renew ? 'Stop renewing' : 'Renew weekly', true, 'ghost') : ob('insure', '1', `Cover ${money(INSURE_PREMIUM)}`, state.cash >= INSURE_PREMIUM))}
+      ${row('Lesson: what should Nell plant?', `Risk and return, week 8. Expected return, spreading your bets, beta and CAPM, in 10 short cards.${lessonsDone('risk') ? ' Done.' : ''}`, ob('lesson', 'risk', lessonsDone('risk') ? 'Again' : 'Start'))}
       <h3>Tractor</h3>
       ${E.tractor ? row(E.loan > 0 ? `Loan ${money(E.loan)}` : 'Tractor paid off', E.loan > 0 ? `${(loanRate(t) * 100).toFixed(1)}% interest a week, set by the cash rate. One more crop from every harvest.` : 'One more crop from every harvest.',
         E.loan > 0 ? ob('repay', '50', 'Repay $50', state.cash >= 1) + ob('repay', 'all', 'Repay all', state.cash >= 1) : '')
@@ -1687,7 +1690,7 @@ function officeDeals(t, E) {
       renew: (v) => { E.renew = v === '1'; officeAct(v === '1' ? 'Cover will renew each Monday while there is cash.' : 'Cover ends on Sunday.'); },
       tractor: (how) => { if (buyTractor(state, now(state), how === 'loan')) officeAct(how === 'loan' ? 'Tractor bought on a loan.' : 'Tractor bought outright.'); },
       repay: (v) => { const d = repay(state, now(state), v === 'all' ? Infinity : 50); if (d) officeAct(`Repaid ${money(d)}.`); },
-      lesson: () => creditLesson(() => drawOffice()),
+      lesson: (id) => startLesson(id, () => drawOffice()),
       hire: (k) => { if (hire(state, now(state), k, true)) officeAct(`Hired a ${HANDS[k].name.toLowerCase()}. First week paid.`); },
       fire: (k) => { hire(state, now(state), k, false); officeAct(`Your ${HANDS[k].name.toLowerCase()} is off to another farm.`); },
     },
@@ -2017,24 +2020,28 @@ function coachCheck() {
 }
 
 // ---------- lessons ----------
-// Picture-card lessons for Will's finance course (js/tutorial-credit.js). Their check questions
+// Picture-card lessons for Will's finance course (js/tutorial-*.js). Their check questions
 // count as study through answer(), like any question, but only the first time through on this
 // phone: state.study.lessons.<id> keeps which questions have been credited.
+const LESSON_LIST = {
+  credit: { open: openCreditTutorial, topic: 'fcc' },
+  risk: { open: openRiskTutorial, topic: 'f8' },
+};
 function lessonsDone(id) {
   const L = state.study && state.study.lessons;
   return !!(L && L[id] && L[id].done);
 }
-function creditLesson(after) {
+function startLesson(id, after) {
   haptic(8);
-  openCreditTutorial({
+  LESSON_LIST[id].open({
     credit(k, right) {
       const st = state.study;
       const L = st.lessons || (st.lessons = {});
-      const rec = L.credit || (L.credit = { asked: [], done: false });
+      const rec = L[id] || (L[id] = { asked: [], done: false });
       if (rec.asked[k] != null) return null;
       rec.asked[k] = right ? 1 : 0;
       if (rec.asked.filter((x) => x != null).length >= 3) rec.done = true;
-      const r = answer(state, now(state), 'fcc', right);
+      const r = answer(state, now(state), LESSON_LIST[id].topic, right);
       save();
       updateHUD();
       return r;
@@ -2061,6 +2068,7 @@ $('menuBtn').onclick = () => {
       <button class="btn ghost" id="mHowPlant">Show me how to plant</button>
       <button class="btn ghost" id="mGuide">Field guide</button>
       <button class="btn ghost" id="mLesson">Lesson: paying for a harvester (credit)</button>
+      <button class="btn ghost" id="mLessonRisk">Lesson: what should Nell plant? (risk and return)</button>
       <button class="btn ghost" id="mPaper">Read the paper</button>
       <button class="btn ghost" id="mTour">Economics tour in Margin (inflation and jobs)</button>
       <button class="btn ghost" id="mWireless">Tune the wireless</button>
@@ -2077,7 +2085,8 @@ $('menuBtn').onclick = () => {
   $('mClose').onclick = closeModal;
   $('mGuide').onclick = () => fieldGuide(false);
   $('mHowPlant').onclick = () => { closeModal(); startCoach(); };
-  $('mLesson').onclick = () => { closeModal(); creditLesson(); };
+  $('mLesson').onclick = () => { closeModal(); startLesson('credit'); };
+  $('mLessonRisk').onclick = () => { closeModal(); startLesson('risk'); };
   $('mShowcase').onclick = () => { closeModal(); setShowcase(!showcase); };
   $('mVerandah').onclick = () => { closeModal(); startVerandah(); };
   $('mWireless').onclick = wireless;
@@ -2276,11 +2285,12 @@ function start() {
   else if (awayH > 0.5 || isDormant(state)) welcomeBack(awayH, result);
   save();
   if (new URLSearchParams(location.search).has('dev')) openDev();
-  // A link from Margin (?lesson=credit) opens that lesson straight away. The query is
+  // A link from Margin (?lesson=credit or ?lesson=risk) opens that lesson straight away. The query is
   // dropped from the address so a reload goes back to the farm.
-  if (new URLSearchParams(location.search).get('lesson') === 'credit') {
+  const wanted = new URLSearchParams(location.search).get('lesson');
+  if (Object.hasOwn(LESSON_LIST, wanted || '')) {
     history.replaceState(null, '', location.pathname + location.hash);
-    setTimeout(() => { if (!lessonOpen()) creditLesson(); }, 300);
+    setTimeout(() => { if (!lessonOpen()) startLesson(wanted); }, 300);
   }
   requestAnimationFrame(frame);
 

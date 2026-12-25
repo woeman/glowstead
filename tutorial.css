@@ -1,4 +1,4 @@
-/* Lessons (js/tutorial-credit.js): a run of picture cards over the farm, phone first.
+/* Lessons (js/lesson.js, js/tutorial-*.js): a run of picture cards over the farm, phone first.
    Same warm smoked glass and cream type as the rest of the Golden hour look (ui-polish.css),
    but opaque behind the card, so no blur sits over the 3D canvas. Every animation is transform
    and opacity only, and all of it switches off for prefers-reduced-motion (end of file).
@@ -241,10 +241,12 @@
 
 /* The cash chart: bars grow from the zero line, one month after another. */
 .ct-chart { display: block; width: 100%; margin: 12px 0 0; overflow: visible; }
+/* The page-wide svg outline is for line icons; the charts draw their own. */
+.ct-chart, .rk-chart, .ct-harv { stroke: none; }
 .ct-chart .zero { stroke: rgba(255, 240, 220, 0.4); stroke-width: 1; stroke-dasharray: 3 3; }
-.ct-chart .bar { transform-box: fill-box; transform-origin: 50% 100%; }
-.ct-chart .bar.neg { transform-origin: 50% 0%; }
-.in-next .ct-chart .bar, .in-back .ct-chart .bar { animation: ct-grow 0.5s calc(0.25s + var(--i) * 0.06s) both cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+.ct-chart .mbar { transform-box: fill-box; transform-origin: 50% 100%; }
+.ct-chart .mbar.neg { transform-origin: 50% 0%; }
+.in-next .ct-chart .mbar, .in-back .ct-chart .mbar { animation: ct-grow 0.5s calc(0.25s + var(--i) * 0.06s) both cubic-bezier(0.2, 0.9, 0.3, 1.2); }
 @keyframes ct-grow { from { transform: scaleY(0); } }
 .ct-chart .pos { fill: #ee9327; }
 .ct-chart .neg { fill: #d8452a; }
@@ -317,10 +319,10 @@
 .ct-race-row { display: grid; grid-template-columns: 104px 1fr 62px; align-items: center; gap: 4px 10px; margin: 6px 0 10px; font-size: 14px; }
 .ct-race-row .nm { color: var(--cream-dim, #cdb894); }
 .ct-race-row .vl { text-align: right; font: 14px var(--mono); color: var(--amber, #ffb347); }
-.ct-race-row .tag { grid-column: 2 / -1; font-size: 13px; font-weight: 700; }
-.ct-race-row .tag:empty { display: none; }
-.ct-race-row.cleared .tag { color: var(--glow, #b6ff6a); animation: ct-rise 0.35s both; }
-.ct-race-row.hot .tag { color: #ff8a5a; animation: ct-rise 0.35s both; }
+.ct-race-row .ct-tag { grid-column: 2 / -1; font-size: 13px; font-weight: 700; }
+.ct-race-row .ct-tag:empty { display: none; }
+.ct-race-row.cleared .ct-tag { color: var(--glow, #b6ff6a); animation: ct-rise 0.35s both; }
+.ct-race-row.hot .ct-tag { color: #ff8a5a; animation: ct-rise 0.35s both; }
 .ct-race-row.hot .fl { background: linear-gradient(90deg, #8a2414, #ff6a4a); animation: ct-throb 1.2s ease-in-out 3; }
 .ct-race-row.cleared .fl { background: var(--glow, #b6ff6a); }
 .ct-race .tr .fl { transition: none; }
@@ -502,6 +504,89 @@
 .ct-grain { position: absolute; width: 6px; height: 10px; margin: -5px 0 0 -3px; border-radius: 50%; background: radial-gradient(ellipse at 40% 30%, #fff1c0, #ffd27a 45%, #c98d22); animation: ct-grain 0.9s both cubic-bezier(0.2, 0.7, 0.4, 1); }
 @keyframes ct-grain { from { opacity: 1; transform: translate(0, 0) rotate(0); } to { opacity: 0; transform: translate(var(--x), var(--y)) rotate(var(--r)); } }
 
+/* ---- Risk and return (js/tutorial-risk.js) ---- */
+.rk-ico { width: 20px; height: 20px; margin-right: 5px; vertical-align: -5px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.rk-row { display: grid; grid-template-columns: 34px 104px 1fr 62px; align-items: center; gap: 8px; margin: 10px 0; font-size: 14px; }
+.rk-row img { width: 34px; height: 34px; border-radius: 8px; object-fit: cover; }
+.rk-row .nm { color: var(--cream-dim, #cdb894); line-height: 1.2; }
+.rk-row .vl { text-align: right; font: 14px var(--mono); color: var(--glow, #b6ff6a); }
+.rk-row.loss .vl { color: #ff8a5a; }
+.rk-mid { position: relative; height: 16px; border-radius: 4px; background: rgba(255, 240, 220, 0.08); }
+.rk-mid::after { content: ''; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: rgba(255, 240, 220, 0.5); }
+/* Half the track wide, growing right for a gain; a negative scale flips it left for a loss. */
+.rk-mid .fl { position: absolute; left: 50%; top: 0; bottom: 0; width: 50%; background: linear-gradient(90deg, #6aa83a, var(--glow, #b6ff6a)); transform: scaleX(0); transform-origin: 0 50%; transition: transform 0.5s cubic-bezier(0.3, 0.8, 0.3, 1); }
+.rk-row.loss .fl { background: linear-gradient(90deg, #8a2414, #ff6a4a); }
+.rk-note { min-height: 1.4em; }
+
+.rk-tally { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 10px 0 14px; }
+.rk-tally > div { display: grid; justify-items: center; gap: 2px; padding: 8px 4px; border-radius: 12px; background: rgba(10, 6, 3, 0.6); color: var(--sun, #ffd27a); }
+.rk-tally .rk-ico { margin: 0; width: 26px; height: 26px; }
+.rk-tally b { font: 400 22px/1.1 var(--mono) !important; color: var(--amber, #ffb347) !important; }
+.rk-tally span { font-size: 13px; color: var(--cream-dim, #cdb894); }
+.rk-avgline { position: relative; height: 8px; border-radius: 4px; background: linear-gradient(90deg, #8a2414, #6b5a3a 33%, #6aa83a); }
+.rk-avgline .aim { position: absolute; top: -6px; bottom: -6px; width: 2px; margin-left: -1px; background: var(--cream, #fbf1df); }
+.rk-avgline .dot { position: absolute; top: -4px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff3c4, #ffb347 60%, #c98d22); box-shadow: 0 0 10px rgba(255, 179, 71, 0.7); opacity: 0; transition: opacity 0.2s; }
+.rk-draws.some .dot { opacity: 1; }
+.rk-ends { position: relative; display: flex; justify-content: space-between; margin-top: 7px; font: 12px var(--mono); color: var(--cream-dim, #cdb894); }
+.rk-avgtext { font-size: 14.5px; }
+
+.rk-range { margin: 0 0 14px; }
+.rk-range p { display: flex; justify-content: space-between; gap: 8px; margin: 0 0 9px !important; font-size: 14px; line-height: 1.25; }
+.rk-range p span { color: var(--cream-dim, #cdb894); font-size: 13px; }
+.rk-ruler { position: relative; height: 10px; border-radius: 5px; background: rgba(255, 240, 220, 0.08); }
+.rk-ruler i { position: absolute; }
+.rk-ruler .zero { top: -5px; bottom: -5px; width: 1px; background: rgba(255, 240, 220, 0.4); }
+.rk-ruler .band { top: 0; bottom: 0; border-radius: 5px; background: rgba(238, 147, 39, 0.5); transform-origin: 50% 50%; }
+.in-next .rk-ruler .band, .in-back .rk-ruler .band { animation: ct-barx 0.8s 0.4s both cubic-bezier(0.2, 0.9, 0.3, 1); }
+.rk-ruler .mean { top: -4px; bottom: -4px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--cream, #fbf1df); }
+.rk-ruler .d { top: -2px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; border: 2px solid #1a110a; transition: transform 0.25s, opacity 0.25s; }
+.rk-ruler .wet { background: #7ac0e8; }
+.rk-ruler .normal { background: var(--sun, #ffd27a); }
+.rk-ruler .dry { background: #ff6a4a; }
+.rk-ranges .ct-seg { margin-top: 10px; }
+.rk-ranges [data-s='wet'] .rk-ico { color: #7ac0e8; }
+.rk-ranges [data-s='normal'] .rk-ico { color: var(--sun, #ffd27a); }
+.rk-ranges [data-s='dry'] .rk-ico { color: #ff6a4a; }
+.rk-ranges[data-show] .d { opacity: 0.3; }
+.rk-ranges[data-show='wet'] .d.wet, .rk-ranges[data-show='normal'] .d.normal, .rk-ranges[data-show='dry'] .d.dry { opacity: 1; transform: scale(1.35); z-index: 1; }
+
+.rk-rungs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px 0 4px; }
+.rk-rungs button { display: grid; gap: 6px; padding: 8px 2px; border: 0; border-radius: 12px; background: rgba(10, 6, 3, 0.55); color: var(--cream, #fbf1df); font: 700 14px/1.1 var(--plate); cursor: pointer; }
+.rk-rungs button[aria-pressed='true'] { background: rgba(255, 179, 71, 0.2); color: var(--sun, #ffd27a); box-shadow: inset 0 0 0 1px rgba(255, 179, 71, 0.55); }
+.rk-rungs .bars { display: flex; justify-content: center; align-items: flex-end; gap: 4px; height: 96px; }
+.rk-rungs .bars i { width: 15px; height: var(--h); border-radius: 3px 3px 0 0; background: var(--glow, #b6ff6a); transform-origin: 50% 100%; }
+.rk-rungs .bars .rsk { background: #d8452a; }
+.in-next .rk-rungs .bars i, .in-back .rk-rungs .bars i { animation: ct-grow 0.6s 0.3s both cubic-bezier(0.2, 0.9, 0.3, 1.1); }
+.rk-say { min-height: 6.2em; font-size: 14.5px; }
+.rk-in { animation: ct-rise 0.35s both; }
+
+.rk-chart { display: block; width: 100%; }
+.rk-chart .ax { fill: none; stroke: rgba(255, 240, 220, 0.35); }
+.rk-chart polyline { fill: none; stroke: #ee9327; stroke-width: 2.5; stroke-linejoin: round; }
+.rk-chart text { font: 12px var(--plate); fill: var(--cream-dim, #cdb894); }
+.rk-chart .end { fill: var(--cream, #fbf1df); }
+.rk-chart .you circle:first-child { fill: rgba(182, 255, 106, 0.3); }
+.rk-chart .you circle:last-child { fill: var(--glow, #b6ff6a); }
+.rk-slide { display: grid; gap: 2px; margin: 6px 0 10px; font-size: 15px; }
+.rk-slide b { font-family: var(--mono); }
+.rk-slide input { width: 100%; height: 38px; margin: 0; accent-color: #ee9327; cursor: pointer; touch-action: pan-y; }
+.rk-mix .ct-meters b.neg { color: #ff8a5a !important; }
+.rk-mix [data-say], .rk-market [data-say] { min-height: 2.8em; }
+
+.rk-stack { position: relative; height: 26px; margin: 14px 0 8px; border-radius: 8px; overflow: hidden; background: rgba(255, 240, 220, 0.08); }
+.rk-stack div { position: absolute; inset: 0; transform-origin: 0 50%; transition: transform 0.6s cubic-bezier(0.3, 0.8, 0.3, 1); }
+.rk-stack .own { background: linear-gradient(180deg, #e2553a, #a8301c); }
+.rk-stack .mkt { background: linear-gradient(180deg, #ffb347, #c9781e); }
+.rk-market .ct-legend b { font-family: var(--mono); }
+
+.rk-beta .rk-row { grid-template-columns: 84px 1fr 62px; }
+.rk-sum { padding: 9px 12px; border-radius: 12px; background: rgba(10, 6, 3, 0.6); font: 14.5px/1.4 var(--mono); color: var(--amber, #ffb347); }
+.rk-formula { padding: 10px; text-align: center; font: 700 20px/1.3 var(--head, Georgia, serif); color: var(--sun, #ffd27a); }
+.rk-formula sub { font-size: 0.65em; }
+.ct-table.rk-cmp td.over { color: #ff8a5a; }
+.ct-table.rk-cmp td:last-child { font-family: var(--mono); white-space: nowrap; }
+.ct-table.rk-cmp td:last-child:not(.over) { color: var(--amber, #ffb347); }
+
 .ct-nav {
   position: relative;
   z-index: 5;
@@ -520,6 +605,7 @@
   .ct-fig.print.spot { width: 46%; }
   .ct-race-row { grid-template-columns: 86px 1fr 56px; }
   .ct-barrow { grid-template-columns: 96px 1fr 58px; }
+  .rk-row { grid-template-columns: 30px 84px 1fr 56px; gap: 6px; }
 }
 @media (min-width: 700px) {
   .ct-wrap { padding: 24px; }
