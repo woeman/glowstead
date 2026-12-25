@@ -1,7 +1,7 @@
 // Run with: node tests/town.test.mjs. The town: orders, the plan, splicing, meals, giants, Nell.
 import assert from 'node:assert/strict';
 import { CROPS, HYBRIDS, CROP_ORDER } from '../js/crops.js';
-import { newState, simulate, plant, harvest, harvestMany, water, serialise, parseSave, hoursLeft, growRate, isRipe, seasonOf, favoured, HOUR, DAY } from '../js/state.js';
+import { newState, simulate, plant, harvest, harvestMany, water, serialise, parseSave, hoursLeft, growRate, isRipe, seasonOf, answer, startFocus, finishFocus, favoured, HOUR, DAY } from '../js/state.js';
 import { sell, inShop, buySeeds, good, cashDays } from '../js/economy.js';
 import * as T from '../js/town.js';
 
@@ -173,14 +173,16 @@ test('making it pretty: Nell’s own suggestions score best and lift what orders
 });
 
 // Plays by doing whatever Nell says, visiting at these gaps (hours). Returns the days it took.
-function follow(gaps, limit) {
-  const s = newState(T0);
-  T.starterPatch(s, T0);
-  let t = T0;
+// study is right answers a visit.
+function follow(gaps, limit, study = 0, start = T0) {
+  const s = newState(start);
+  T.starterPatch(s, start);
+  let t = start;
   const when = {};
   for (let day = 0; day < limit && T.nextProject(s); day++) {
     for (const h of gaps) {
       simulate(s, t); // the game keeps the farm up to date as it runs
+      for (let k = 0; k < study; k++) answer(s, t, 'e1', true);
       for (let k = 0; k < 60; k++) {
         const a = T.nextStep(s, t);
         assert.ok(a && a.say && a.label);
@@ -197,6 +199,8 @@ function follow(gaps, limit) {
           let j = 0;
           for (const i of all) if (!s.fields[i].crop) { while (j < ids.length && !(s.seeds[ids[j]] > 0)) j++; if (j >= ids.length) break; plant(s, t, i, ids[j]); }
         } else if (a.act === 'decor') assert.ok(T.decorate(s, t, a.spot, a.item));
+        else if (a.act === 'handorder') assert.ok(T.helpOrder(s, a.order));
+        else if (a.act === 'handplace') assert.ok(T.helpPlace(s));
         else if (a.act === 'cook') assert.ok(T.cookPot(s, t, a.pot));
         else if (a.act === 'windfall') T.gatherWindfalls(s, t);
         else if (a.act === 'study') break;
@@ -208,7 +212,7 @@ function follow(gaps, limit) {
     }
   }
   if (process.env.LOG) console.log('  ', gaps.join('/'), JSON.stringify(when), 'cash', Math.round(s.cash), 'goodwill', s.town.goodwill, 'sparks', s.town.sparks);
-  return { s, days: (t - T0) / DAY };
+  return { s, days: (t - start) / DAY };
 }
 test('following Nell builds the whole town: not in a week flat out, and still in good time on one visit a day', () => {
   const keen = follow([8, 5, 11], 90);
@@ -221,12 +225,73 @@ test('following Nell builds the whole town: not in a week flat out, and still in
   console.log(`   three visits a day: ${Math.round(keen.days)} days; one: ${Math.round(daily.days)}; two a week for a season: ${Object.keys(weekly.s.town.built).length} places`);
 });
 
+test('studying builds the town sooner, but the farm still matters', () => {
+  // Averaged over eight farms, because which orders turn up is worth a couple of days either way.
+  const days = (study) => { let d = 0; for (let k = 0; k < 8; k++) d += follow([24], 120, study, T0 + k * 7777000).days / 8; return d; };
+  const plain = days(0);
+  const some = days(10);
+  const lots = days(60);
+  console.log(`   one visit a day: ${plain.toFixed(1)} days; with 10 right answers: ${some.toFixed(1)}; with 60: ${lots.toFixed(1)}`);
+  assert.ok(some < plain && lots < some);
+  assert.ok(lots >= 10, 'no finishing it in a week of cramming');
+});
+
+test('study and the town: goodwill for right answers, a hand every fifth, and a daily most', () => {
+  const s = calm();
+  assert.deepEqual(answer(s, T0, 'e1', false).town, { goodwill: 0, hands: 0 });
+  for (let k = 0; k < 4; k++) assert.deepEqual(answer(s, T0, 'e1', true).town, { goodwill: 1, hands: 0 });
+  assert.deepEqual(answer(s, T0, 'e1', true).town, { goodwill: 1, hands: 1 });
+  assert.equal(s.town.goodwill, 5); assert.equal(s.town.hands, 1);
+  for (let k = 0; k < 60; k++) answer(s, T0, 'e1', true);
+  assert.equal(s.town.goodwill, T.TOWN_STUDY_DAY); assert.equal(s.study.right, 65, 'study itself is never capped');
+  assert.equal(s.town.hands, T.TOWN_STUDY_DAY / T.HAND_EVERY);
+  answer(s, T0 + DAY, 'e1', true);
+  assert.equal(s.town.goodwill, T.TOWN_STUDY_DAY + 1, 'and starts again the next day');
+  const f = calm();
+  startFocus(f, T0, 25);
+  assert.equal(finishFocus(f, T0 + HOUR).town.goodwill, 2);
+});
+
+test('a helping hand halves an order once, for the same pay', () => {
+  const s = calm();
+  const o = s.town.orders[0];
+  const { qty, pay } = o;
+  assert.equal(T.helpOrder(s, o.id), null, 'not without a hand');
+  s.town.hands = 2;
+  assert.equal(T.helpOrder(s, o.id).n, Math.floor(qty / 2));
+  assert.equal(o.qty, Math.ceil(qty / 2)); assert.equal(o.pay, pay);
+  assert.equal(T.helpOrder(s, o.id), null, 'once an order'); assert.equal(s.town.hands, 1);
+  const p = s.town.orders[1];
+  s.crate[p.good] = p.qty;
+  assert.equal(T.helpOrder(s, p.id), null, 'none wasted on one that’s ready');
+});
+
+test('helping hands bring up to half of a place’s crops, and the rest still comes off the farm', () => {
+  const s = calm();
+  s.town.hands = 50; s.cash = 1e5; s.town.goodwill = 1e4;
+  for (const p of T.PROJECTS) {
+    let n = 0;
+    while (T.helpPlace(s)) n++;
+    assert.ok(n >= 1 && n <= 5, `${p.id} takes ${n}`);
+    const left = T.goodsFor(s, p);
+    for (const [id, k] of Object.entries(p.goods)) { assert.ok(left[id] >= k / 2, `${p.id} ${id}`); s.crate[id] = left[id]; }
+    assert.ok(T.build(s, T0, p.id));
+    for (const id of Object.keys(p.goods)) assert.equal(s.crate[id], 0);
+    assert.deepEqual(s.town.given, {}); s.town.hands = 50;
+  }
+  assert.equal(T.helpPlace(s), null);
+});
+
 test('saves: the town comes through, and a save from before it gets one without losing anything', () => {
-  const s = calm(); buildAll(s); T.growGiant(s, T0, 'wheat'); T.decorate(s, T0, 'galah', 'bench');
+  const s = calm(); buildAll(s); s.town.hands = 3; s.town.learn = 2; s.town.learnDay = '2026-12-01'; T.growGiant(s, T0, 'wheat'); T.decorate(s, T0, 'galah', 'bench');
   assert.deepEqual(parseSave(serialise(s)).town, JSON.parse(JSON.stringify(s.town)));
   const old = JSON.parse(serialise(calm())); delete old.town; old.cash = 77; old.crate = { wheat: 5 };
   const back = parseSave(JSON.stringify(old));
   assert.equal(back.cash, 77); assert.equal(back.crate.wheat, 5);
+  assert.equal(back.town.hands, 0); assert.deepEqual(back.town.given, {});
+  const v12 = JSON.parse(serialise(calm())); for (const k of ['hands', 'learn', 'learnDay', 'learnN', 'given']) delete v12.town[k];
+  const on = parseSave(JSON.stringify(v12)); for (let k = 0; k < 5; k++) answer(on, T0, 'e1', true);
+  assert.equal(on.town.hands, 1, 'a v1.2 save can start earning hands');
   assert.equal(back.town.sparks, 2); assert.deepEqual(back.town.built, {});
   old.town = { goodwill: 'x', orders: 3, built: null };
   const mended = parseSave(JSON.stringify(old)).town;

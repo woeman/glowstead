@@ -1,5 +1,5 @@
 // Offline support: keep a copy of the game's files so it opens without a connection.
-const CACHE = 'glowstead-v1.9.0';
+const CACHE = 'glowstead-v1.10.0';
 const FILES = [
   './', 'index.html', 'style.css', 'ui-polish.css', 'tutorial.css', 'town.css', 'js/town.js', 'js/town-state.js', 'js/town-ui.js', 'js/sfx.js', 'js/world/town.js', 'art/nell-portrait.jpg', 'art/models/farmer.glb', 'js/tutorial-credit.js', 'manifest.webmanifest',
   'js/main.js', 'js/music.js', 'js/state.js', 'js/study.js', 'js/economy.js', 'js/gazette-lines.js', 'js/gazette-greening.js', 'js/world/pond.js', 'js/world/tracks.js', 'js/world/dinghy.js', 'js/farmland.js', 'js/farmland-data.js', 'js/farmland-7.js', 'js/world/lanes.js', 'js/crops.js', 'js/crop-cards.js', 'js/scene3d.js',
