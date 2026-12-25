@@ -454,7 +454,7 @@ export function createDiner(scene, T, at) {
     c.textAlign = 'center';
     c.fillText('OPEN 24 HRS', w / 2, h * 0.76);
     c.font = '600 24px "Arial Narrow", Arial, sans-serif';
-    c.fillText('SINCE THE END OF THE WORLD', w / 2, h * 0.9);
+    c.fillText('SINCE BEFORE THE BYPASS', w / 2, h * 0.9);
   });
   const boardGlow = canvasTex(512, 320, (c, w, h) => {
     c.fillStyle = '#000';

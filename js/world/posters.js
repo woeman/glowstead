@@ -1,4 +1,4 @@
-// Advertising from before (and, worryingly, after) the end of the world: Will's wasteland ads,
+// Advertising from companies that really should know better: Will's satirical ads,
 // pasted up around the homestead as sun-bleached, dusty, torn paper posters.
 // The posters change each real day, like a bill-poster came round in the night.
 import * as THREE from 'three';
