@@ -7,6 +7,11 @@
 //   office where in the Farm office's Deals tab it's also offered, if anywhere
 // tests/lessons.test.mjs checks every one.
 export const LESSONS = [
+  { id: 'system', week: 1, topic: 'f1', title: 'Kev needs a freezer', sub: 'The financial system. Savers, borrowers, banks in the middle, and markets.', load: () => import('./tutorial-system.js') },
+  { id: 'banks', week: 2, topic: 'f2', title: 'Twenty thousand in a flour tin', sub: 'Financial institutions. Banks, insurers, funds and the government guarantee.', load: () => import('./tutorial-banks.js') },
+  { id: 'rates', week: 3, topic: ['f3', 'f3', 'f9'], title: 'The rate went up', sub: 'Interest rates, the RBA and foreign exchange.', load: () => import('./tutorial-rates.js') },
+  { id: 'time', week: 4, topic: 'f4', title: 'Now, or more later?', sub: 'The time value of money. Simple and compound interest, future and present value.', load: () => import('./tutorial-time.js') },
+  { id: 'compound', week: 5, topic: 'f5', title: 'Three posters, one tin', sub: 'Compounding, APR and EAR, and finding the rate or the time.', load: () => import('./tutorial-compound.js') },
   { id: 'bonds', week: 6, topic: 'f6', title: 'Lending to the railway', sub: 'Bonds. An IOU with tickets on it, and why its price falls when rates rise.', load: () => import('./tutorial-bonds.js') },
   { id: 'shares', week: 7, topic: 'f7', title: 'A slice of the Galah', sub: 'Shares. Dividends, returns, P/E, franking credits and the index.', load: () => import('./tutorial-shares.js') },
   { id: 'risk', week: 8, topic: 'f8', title: 'What should Nell plant?', sub: 'Risk and return. Expected return, spreading your bets, beta and CAPM.', office: 'cover', load: () => import('./tutorial-risk.js') },
