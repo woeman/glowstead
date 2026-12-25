@@ -17,9 +17,9 @@
   <link rel="preload" href="vendor/fonts/saira-stencil.woff2" as="font" type="font/woff2" crossorigin>
   <script>
     // Pick this visit's start-up painting now, in the head, and fetch it before anything else, so it
-    // is the first thing on screen (never the same one twice running; 10 paintings, see the body).
+    // is the first thing on screen (never the same one twice running; 13 paintings, see the body).
     (function () {
-      var N = ['start-1', 'start-2', 'start-3', 'start-6', 'dream-1', 'dream-2', 'dream-3', 'dream-5', 'panorama', 'back-porch'];
+      var N = ['start-1', 'start-2', 'start-3', 'start-6', 'dream-1', 'dream-2', 'dream-3', 'dream-5', 'panorama', 'back-porch', 'windmill', 'dust-storm', 'dusk-sky'];
       var last = -1;
       try { last = +(localStorage.getItem('glowstead-boot-panel') || -1); } catch (e) {}
       var pick = Math.floor(Math.random() * (N.length - 1));
@@ -71,6 +71,9 @@
         ['dream-5', 'By the second week, the pumpkins had started to glow.', '50% 55%'],
         ['panorama', 'Nothing much happens out here. That is rather the point.', '62% 55%'],
         ['back-porch', 'Tea on the back verandah, while the paddocks do the work.', '40% 55%'],
+        ['windmill', 'The windmill turns when it feels like it. Mostly it feels like it.', '50% 6%'],
+        ['dust-storm', 'Dust on the way. Somebody has just hung the washing out.', '70% 60%'],
+        ['dusk-sky', 'The sky does this most evenings. Nobody has been charged for it yet.', '60% 60%'],
       ];
       var art = document.getElementById('bootArt'), cap = document.getElementById('bootCap');
       var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
