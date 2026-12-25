@@ -1,7 +1,7 @@
 {
   "name": "Glowstead",
   "short_name": "Glowstead",
-  "description": "A cosy farming game at the end of the world. In the event of survival.",
+  "description": "A cosy farming game about a small farm, a fusion reactor and a town that needs feeding.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

@@ -33,6 +33,7 @@ for (const [f, d] of Object.entries(pics)) {
 }
 packs.forEach((p, i) => writeFileSync(`${out}/pics-${i}.json`, JSON.stringify(p)));
 cpSync('art/boot', `${out}/art/boot`, { recursive: true });
+cpSync('art/crop-cards', `${out}/art/crop-cards`, { recursive: true });
 mkdirSync(`${out}/art/models`, { recursive: true });
 for (const f of ['farmer.glb', 'models.json']) cpSync(`art/models/${f}`, `${out}/art/models/${f}`);
 cpSync('music', `${out}/music`, { recursive: true, filter: (f) => !f.endsWith('.md') });

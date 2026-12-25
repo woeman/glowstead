@@ -1856,6 +1856,7 @@ function fieldGuide(fromWelcome) {
 function cropCardHTML(cc) {
   const here = cc.game && CROPS[cc.game];
   return `<article class="crop-card">
+    <div class="cc-pic"><img src="art/crop-cards/${esc(cc.pic)}.webp" alt="" width="360" height="360" loading="lazy" decoding="async"></div>
     <h3>${esc(cc.name)}${here ? ` <span class="cc-tag">grown here as ${esc(here.name)}</span>` : ''}</h3>
     <p>${esc(cc.desc)}</p>
     <p class="muted">${esc(cc.season)} About ${esc(cc.days)} days on a real farm.</p>

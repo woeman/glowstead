@@ -1,7 +1,7 @@
 // "From the green patch": short stories about the bioengineered soil bringing the farm back,
 // and the farming lessons that go with it. Written by Grok (grok-bank/glowstead-greening.json)
 // and edited to fit Glowstead: there is no fence now, the farmer is a woman, the crops are the
-// game's own, and nobody else lives nearby, so Grok's ten "town" stories are left out.
+// game's own, and each story stays on the farm itself (the town has its own news), so Grok's ten "town" stories are left out.
 export const GREEN_PATCH = [
   {
     "kind": "greening",
@@ -71,7 +71,7 @@ export const GREEN_PATCH = [
   {
     "kind": "lesson",
     "head": "SMALL SALES COVER THE FEED BILL",
-    "body": "The crate of basil sold at the market paid for a drum of Mabel’s fuel and a little extra. The farmer wrote the numbers on a scrap of paper and pinned it above the sink. Blake’s restaurant has already spoken for next week’s crate. Steady small sales keep the farm running without large debts."
+    "body": "The crate of basil sold at the market paid for the kelpie’s biscuits and a little extra. The farmer wrote the numbers on a scrap of paper and pinned it above the sink. Blake’s restaurant has already spoken for next week’s crate. Steady small sales keep the farm running without large debts."
   },
   {
     "kind": "lesson",
