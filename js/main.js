@@ -28,6 +28,7 @@ import { randomBulletin } from './gags.js';
 import { musicOn, toggleMusic } from './music.js';
 import { sfx, sfxOn, toggleSfx } from './sfx.js';
 import { createTownUI } from './town-ui.js';
+import { known } from './almanac.js';
 import {
   fillBoard, starterPatch, nextProject, shortOf, handBrings, townStudyLeft, HAND_EVERY, TOWN_STUDY_DAY, FOCUS_PER_ANSWER,
 } from './town.js';
@@ -959,7 +960,7 @@ $('actPlant').onclick = () => {
 
 // ---------- picking: the good bit (v1.2) ----------
 const calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
-const knownCrop = (id) => !CROPS[id].parents || !!state.town.found[id];
+const knownCrop = (id) => known(state, id);
 let lively = 0; // full frame rate until then, so a harvest never plays at a security camera's pace
 let visitingPlace = false; // looking at a place in town, with no sheet open
 // Sparks or splashes over a lot of tiles at once: a spread of them, however many there are.

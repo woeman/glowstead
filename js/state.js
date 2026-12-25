@@ -3,6 +3,7 @@
 import { CROPS } from './crops.js';
 import { emptyTown, cleanTown, studyForTown, FOCUS_PER_ANSWER } from './town-state.js';
 import { spellKind } from './weather.js';
+import { circumstances, lookForStray } from './strays.js';
 import { FIELD_COUNT, FIELD_POS, FROM_LAYOUT_5, layout6Square, layout7Square, LAYOUT_7_COUNT, tileAtSquare, cleanSplits, setSplits, PADDOCKS, SPLITS } from './farmland.js';
 
 const FIELD_AT = new Map(FIELD_POS.map((q, i) => [`${q.c},${q.r}`, i]));
@@ -626,6 +627,9 @@ function reap(s, i, t, where = 'fields') {
     const day = Math.floor(t / DAY);
     if (T.sparkDay !== day) { T.sparkDay = day; T.sparkN = 0; }
     if (T.picked === 1 || hashN(T.picked * 31 + i * 7 + (Math.floor(s.created / 1000) | 0)) < chance / (1 + T.sparkN / 3)) { T.sparks += 1; T.sparkN += 1; got.spark = 1; }
+    const near = neighbours(i, where).map((j) => arr[j] && arr[j].crop);
+    const stray = lookForStray(s, t, circumstances(s, p, t, { weather: spellKind(Math.floor(t / (6 * HOUR))), near }), hashN(T.picked * 53 + i * 11 + 3));
+    if (stray) got.stray = stray;
   }
   const soil = soilAfter(p.soil, p.last, c.family);
   arr[i] = emptyPlot({ soil, last: c.family, lastCrop: p.crop, owned: true });

@@ -23,6 +23,10 @@ export function emptyTown(t) {
     learnDay: '', // the day study last counted for the town, and how much that day
     learnN: 0,
     given: {}, // what helping hands have brought for the next place on the plan: { good: n }
+    tries: {}, // chances each stray has had to turn up (strays.js)
+    clues: {}, // parents Pru has named for crops not bred yet: { id: [parent, ...] }
+    pages: {}, // pages of the almanac and Dot's book already thanked for (almanac.js)
+    news: [], // finds waiting to be shown, however they came about
     snooze: {}, // Nell's suggestions put off for now: { id: until }
     since: t,
   };
