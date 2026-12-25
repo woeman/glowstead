@@ -1,8 +1,8 @@
 # Glowstead
 
-A cosy farming game at the end of the world. *In the event of survival.*
+A cosy farming game about a small farm, a fusion reactor and a town that needs feeding.
 
-Play it in a browser on a phone or a computer. Plant glowing crops beside Mabel, the old farm reactor, keep her fuelled, and come back whenever suits you. If she runs dry, the farm simply sleeps until you return.
+Play it in a browser on a phone or a computer. A few locals with a shed and a clever computer cracked fusion. Plant glowing crops beside Mabel, the little reactor they built, and come back whenever suits you. She runs on her own, and the farm keeps growing while you're away.
 
 ## Adding art, music and words with other AIs
 

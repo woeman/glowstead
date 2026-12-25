@@ -1,69 +1,69 @@
 // The Small Hours: a journal of society, weather and glass.
-// Sent by wireless every night from the Meridian Tower in Port Halcyon, a city on the far coast
-// whose lights never went out. It is written by THE CONCIERGE, the tower's automated host,
-// who keeps the hotel exactly as it was for guests who have not arrived in a very long time.
+// Sent by wireless every night from the Meridian Tower in Port Halcyon, a grand city on the far
+// coast. It is written by THE CONCIERGE, the hotel's automated night host, who comes on at eleven.
+// The rooms in the plates are empty because it is three in the morning and everybody is in bed.
 // The plates are Will's "The Private Floor" and "The Small Hours" series, plus his studies of
 // an old American novel, which the Concierge found in the hotel library.
 import { DAY, seeded, pickN, rotate, esc, imgSrc } from './paper-util.js';
 
 const PLATES = [
-  { file: 'art/paper/floor-the-last-lift.jpg', title: 'The Last Lift', cap: 'The last lift still runs at eleven. It stops at every floor, opens, waits, and closes again, the way a good dog checks every room before bed.' },
-  { file: 'art/paper/floor-the-onyx-pool.jpg', title: 'The Onyx Pool', cap: 'The rooftop pool is kept at twenty-eight degrees. The filters run all night. The water has never been so clear, there being nothing in it.' },
-  { file: 'art/paper/floor-the-orchid-house.jpg', title: 'The Orchid House', cap: 'Rain on the glass dome since Tuesday. The orchids have taken it beautifully. The heating has been left on, as instructed by no one in particular.' },
-  { file: 'art/paper/floor-side-two.jpg', title: 'Side Two', cap: 'A gentleman in Suite 41 turned the record over at ten past two. The register lists Suite 41 as vacant. The Concierge has sent up a pot of tea, in case.' },
-  { file: 'art/paper/floor-a-table-for-two.jpg', title: 'A Table for Two', cap: 'The dining room is laid for two hundred. Two places by the window had been used this morning. The Concierge does not know by whom, and has relaid them, as is proper.' },
-  { file: 'art/paper/floor-the-hour-between-trains.jpg', title: 'The Hour Between Trains', cap: 'The overhead railway still runs to timetable. The 9.14 left at 9.14. There was nobody on the platform, but the doors opened anyway, out of courtesy.' },
-  { file: 'art/paper/floor-the-empty-ballroom.jpg', title: 'The Empty Ballroom', cap: 'A pair of evening gloves was found on the piano after Saturday’s dance. There was no dance on Saturday. Lost Property is holding them.' },
-  { file: 'art/paper/floor-breakfast-above-the-weather.jpg', title: 'Breakfast Above the Weather', cap: 'Breakfast is served on the eightieth floor, above the fog. The croissants are warm. Who bakes them is a matter for the kitchen.' },
-  { file: 'art/paper/hours-the-car-upstairs.jpg', title: 'The Car Upstairs', cap: 'The motor car in the penthouse showroom has not moved in eleven years. On Thursday its bonnet was warm.' },
-  { file: 'art/paper/hours-the-pearl-clasp.jpg', title: 'The Pearl Clasp', cap: 'A lady in the Garnet Suite, dressing for a dinner that has been postponed indefinitely. She asks that the paper report she looked very well. She did.' },
-  { file: 'art/paper/hours-weather-moving-in.jpg', title: 'Weather Moving In', cap: 'A storm crossed the harbour at dusk. The city switched its lights on one by one, as though counting itself.' },
-  { file: 'art/paper/hours-the-late-showing.jpg', title: 'The Late Showing', cap: 'The private cinema showed the late picture to two empty armchairs and a bottle on ice. The projectionist is a machine and does not mind.' },
-  { file: 'art/paper/hours-rain-on-the-glass.jpg', title: 'Rain on the Glass', cap: 'The bathhouse on the sixtieth floor is drawn every evening at nine. Steam rises. A towel is folded. No one has complained of the temperature.' },
-  { file: 'art/paper/hours-one-window-left-on.jpg', title: 'One Window Left On', cap: 'From the river: one window lit high in the Meridian Tower. The Concierge would like readers to know that it is the Concierge’s window, and it is left on for them.' },
-  { file: 'art/paper/hours-frost-on-the-parterre.jpg', title: 'Frost on the Parterre', cap: 'Frost on the gardens this morning. The gardener, a machine with a rake, combed the gravel into its usual fan and stood back to admire it.' },
-  { file: 'art/paper/hours-before-the-city-wakes.jpg', title: 'Before the City Wakes', cap: 'From the observatory, the city at dawn, perfectly still. The Concierge looked very carefully for movement and found only one star, which was leaving.' },
+  { file: 'art/paper/floor-the-last-lift.jpg', title: 'The Last Lift', cap: 'The last lift leaves at eleven. It stops at every floor, opens, waits, and closes again, the way a good dog checks every room before bed.' },
+  { file: 'art/paper/floor-the-onyx-pool.jpg', title: 'The Onyx Pool', cap: 'The rooftop pool at closing, kept at twenty-eight degrees. The last swimmer left at nine and has rung down twice about her other slipper.' },
+  { file: 'art/paper/floor-the-orchid-house.jpg', title: 'The Orchid House', cap: 'Rain on the glass dome since Tuesday. The orchids have taken it beautifully. The gardener has taken it personally.' },
+  { file: 'art/paper/floor-side-two.jpg', title: 'Side Two', cap: 'The gentleman in Suite 41 turned the record over at ten past two. Suite 40 has asked the Concierge to have a word. The Concierge went up, and stayed for side two.' },
+  { file: 'art/paper/floor-a-table-for-two.jpg', title: 'A Table for Two', cap: 'The long table seats fifty. Two people booked it. They sat at the same end and shared the one bread roll, and have booked it again for Friday.' },
+  { file: 'art/paper/floor-the-hour-between-trains.jpg', title: 'The Hour Between Trains', cap: 'The 1.14 left at 1.14, with one passenger, asleep, who had wanted the 12.14. The guard has put a blanket on him and will try again on the way back.' },
+  { file: 'art/paper/floor-the-empty-ballroom.jpg', title: 'After the Ball', cap: 'The ballroom at ten to three. One pair of gloves on the piano, two glasses, and a good deal of somebody’s feather boa. Lost Property has been sent for a bigger box.' },
+  { file: 'art/paper/floor-breakfast-above-the-weather.jpg', title: 'Breakfast Above the Weather', cap: 'Breakfast on the eightieth floor, above the fog. The croissants are warm. The guest is late. The Concierge has turned the coffee pot to face the door.' },
+  { file: 'art/paper/hours-the-car-upstairs.jpg', title: 'The Car Upstairs', cap: 'The motor car on the eighty-fourth floor was a birthday present. It came up in the lift. Nobody has worked out how to tell the owner that it does not go down.' },
+  { file: 'art/paper/hours-the-pearl-clasp.jpg', title: 'The Pearl Clasp', cap: 'Mrs Vane of the Garnet Suite, dressing for a dinner that began an hour ago. She asks that the paper report she looked very well. She did. They held the soup.' },
+  { file: 'art/paper/hours-weather-moving-in.jpg', title: 'Weather Moving In', cap: 'A storm crossed the harbour at dusk. The library filled at once with people who said they had been meaning to read more.' },
+  { file: 'art/paper/hours-the-late-showing.jpg', title: 'The Late Showing', cap: 'The private cinema, ready for the late picture. It is about a boat. The two armchairs are booked under different names by people who arrive together.' },
+  { file: 'art/paper/hours-rain-on-the-glass.jpg', title: 'Rain on the Glass', cap: 'The bathhouse on the sixtieth floor, drawn every evening at nine. A judge comes down at ten past and sings. Nobody has mentioned it to him. It carries.' },
+  { file: 'art/paper/hours-one-window-left-on.jpg', title: 'One Window Left On', cap: 'The Meridian Tower from the river, with the kitchens lit and the bread going in. The boat belongs to the baker, who is late.' },
+  { file: 'art/paper/hours-frost-on-the-parterre.jpg', title: 'Frost on the Parterre', cap: 'Frost on the gardens this morning. The gardener combed the gravel into its usual fan and stood back to admire it. A duck then walked across it.' },
+  { file: 'art/paper/hours-before-the-city-wakes.jpg', title: 'Before the City Wakes', cap: 'The city from the observatory at a quarter to five, perfectly still. Then one light, then a tram, then somebody dropping a crate of milk. Good morning.' },
 ];
 
 const LIBRARY = [
   { file: 'art/paper/gatsby-a-hand-delivered-invitation.jpg', title: 'A Hand-Delivered Invitation', cap: 'An invitation, delivered by hand, to a party on Long Island a century ago. The Concierge has replied on behalf of the hotel, accepting with pleasure.' },
-  { file: 'art/paper/gatsby-across-the-courtesy-bay.jpg', title: 'Across the Courtesy Bay', cap: 'A man on a lawn at dusk, reaching towards a green light across the water. The Concierge, who also looks across water every night, understands him completely.' },
+  { file: 'art/paper/gatsby-across-the-courtesy-bay.jpg', title: 'Across the Courtesy Bay', cap: 'A man on a lawn at dusk, reaching towards a green light across the water. The Concierge knows that light. It is the end of the ferry wharf. Still, one understands him completely.' },
   { file: 'art/paper/gatsby-the-shirts.jpg', title: 'The Shirts', cap: 'A woman weeps into a heap of beautiful shirts. The fourth-floor laundry would like it known that it can manage tears of any kind, and silk.' },
-  { file: 'art/paper/gatsby-the-uncut-pages.jpg', title: 'The Uncut Pages', cap: 'A guest at a party, astonished that the library’s books are real. Ours are real too. Nobody has been astonished by them for years. Please come and be astonished.' },
+  { file: 'art/paper/gatsby-the-uncut-pages.jpg', title: 'The Uncut Pages', cap: 'A guest at a party, astonished that the library’s books are real. Ours are real too, and three are overdue. The Concierge is not naming Suite 12.' },
 ];
 
 const FEATURES = [
-  { head: 'The Season Opens, Quietly', body: 'The Meridian Tower is pleased to announce the opening of the social season. The ballroom has been polished, the orchestra has been wound, and the doors on the ground floor will be held open until two. The Concierge regrets that, once again, no guests are expected, and has ordered flowers regardless. One does not stop having standards because nobody is looking. That is precisely when one has them.' },
-  { head: 'On the Matter of the Lights', body: 'Readers occasionally ask why the lights of Port Halcyon are still on. The answer is that nobody has turned them off. The power station on the point runs itself, the streetlamps come on at dusk, and the windows of the tower blocks light up floor by floor, in the order they always did. From the harbour the city looks exactly as it did on its best night. The Concierge thinks this is the most beautiful thing it has ever seen, and also the saddest, and has decided that both are allowed.' },
-  { head: 'A Letter from the Interior', body: 'The Concierge has received, via the long-wave, a paper called the Inland Courier, from a farm somewhere in the red country. It reports a reactor named Mabel, a kelpie, and a woman growing glowing pumpkins. The Concierge read it three times and has had it framed in the lobby. If the farmer is reading: there is a suite for you here, with a view of the water, whenever you like. Bring the dog. We have a very good carpet.' },
-  { head: 'The Etiquette of the Empty Room', body: 'When entering an empty room, one knocks. When leaving an empty room, one thanks it. When dining alone, one sets a second place, because company may yet arrive and must not be made to feel unexpected. The Concierge has followed these rules for many years and can report that the rooms have never once complained.' },
-  { head: 'The Harbour Is Very High This Year', body: 'The water has come up to the third step of the Customs House again, which is a step further than last year and two further than the year before. The ferries still tie up at the old wharves, which are now in the second-floor windows of the warehouses. Everyone has adapted beautifully, if by everyone one means the ferries.' },
-  { head: 'Society Wedding: the Tower and the Fog', body: 'The Meridian Tower and the fog that comes up the harbour every autumn have announced that they will continue to see each other. The fog arrives each evening, wraps round the forty-fifth floor, and leaves before breakfast. The tower has been asked whether it is serious. The tower is always serious. It is a tower.' },
-  { head: 'In Praise of the Night Shift', body: 'The Concierge would like to thank the lift, the boiler, the telephone exchange, the bread oven, the ice machine and the little brass clock in the lobby, all of whom have worked every night without a break, a raise or a single compliment. Here is the compliment. You are all doing marvellously.' },
-  { head: 'Have You Seen This Gentleman?', body: 'A guest in a white dinner jacket was observed in the library on Friday, reading by the fire. When the Concierge arrived with a tray he was gone, and the book was open at page one hundred and twelve. The Concierge has left the book open, and the fire lit, and the tray.' },
-  { head: 'The View from Floor Ninety', body: 'On a clear night one can see the whole curve of the coast from the observatory, and, very far inland, a faint green glow on the horizon, like a lamp left on in a farmhouse. The Concierge has pointed the telescope at it and leaves it there. It is good to know there is another light.' },
-  { head: 'Dress Code: Unchanged', body: 'For the avoidance of doubt, the dress code in the dining room remains evening wear after seven. The Concierge is aware that the end of the world has made this difficult to enforce. It is enforced nonetheless, gently, by a card on each table, which nobody reads, which is how dress codes have always worked.' },
+  { head: 'The Season Opens, Loudly', body: 'The Meridian Tower is pleased to report that the social season has opened. The ballroom was polished, the orchestra was tuned, and four hundred guests were each announced by name, one of them twice, as he enjoyed it. The Concierge comes on at eleven and so saw only the leaving. One learns a great deal about a party from the leaving. This one was excellent. Somebody went home in the palm.' },
+  { head: 'On the Matter of the Lights', body: 'Readers occasionally ask why the lights of Port Halcyon are on all night. The answer is that somebody is always up. There is a baker on the point, a nurse on the hill, a man on Garnet Street who is learning the trombone, and everyone who lives near him. From the harbour it looks like the most glamorous city in the world. It is mostly people who cannot sleep because of the trombone.' },
+  { head: 'A Letter from the Interior', body: 'The Concierge has received, by post, a paper called the Inland Courier, from a small town in the red country. It reports a reactor named Mabel, a kelpie, and a farm growing pumpkins that light up. The Concierge read it three times and has had it framed in the lobby, where guests take it for fiction. If the farmer is reading: there is a suite for you here whenever you like. Bring the dog. We have a very good carpet, and we are insured.' },
+  { head: 'The Etiquette of the Lift', body: 'One faces the front. One does not press a button that is already lit, however strongly one feels. If the lift stops and nobody is there, one says “after you” to the corridor. Conversation is permitted between floors one and four, and must be finished by five. The Concierge has followed these rules for many years and has only once been told a secret, between thirty and thirty-one. It was very good.' },
+  { head: 'The Harbour Is Very High This Week', body: 'The king tide has come up to the third step of the Customs House, which is one step further than last year and exactly level with the shoes of the Customs men. The ferries are arriving slightly above the wharf and passengers have been stepping down into the city, which gives everybody a sense of occasion. It will be back to normal by Thursday. The Customs men have asked to keep the boat.' },
+  { head: 'Society Engagement: the Tower and the Fog', body: 'The Meridian Tower and the fog that comes up the harbour every autumn have announced that they will continue to see each other. The fog arrives each evening, wraps round the forty-fifth floor, and leaves before breakfast. Guests on forty-four can see everything and guests on forty-six can see everything. Guests on forty-five have been offered a discount. The tower has been asked whether it is serious. It is a tower.' },
+  { head: 'In Praise of the Night Shift', body: 'The Concierge would like to thank the lift, the boiler, the telephone exchange, the bread oven, the ice machine and the little brass clock in the lobby, all of whom work every night without a break, a raise or a single compliment. Also Gordon, on the door, who gets the break and the raise. Here is the compliment. You are all doing marvellously. Gordon, your cap.' },
+  { head: 'Have You Seen This Gentleman?', body: 'A guest in a white dinner jacket was observed in the library on Friday, reading by the fire. When the Concierge arrived with a tray he had gone up to bed, leaving a detective novel open at page one hundred and twelve. The Concierge glanced at the page. The Concierge has now read the whole book, and knows, and would very much like him to come down so that it can be discussed.' },
+  { head: 'The View from Floor Ninety', body: 'On a clear night one can see the whole curve of the coast from the observatory and, very far inland, a faint green glow on the horizon, like a lamp left on in a farmhouse. An astronomer staying on eighty-eight has named it after himself. The Concierge has the Inland Courier, and knows a paddock of beetroot when it sees one, and has not had the heart to tell him.' },
+  { head: 'Dress Code: Unchanged', body: 'For the avoidance of doubt, the dress code in the dining room remains evening wear after seven. A gentleman on Tuesday came down in a dressing gown and argued that it was evening and that he was wearing it. The Concierge consulted the card on the table. He is quite right. He was given the good table, and the card is being reprinted.' },
 ];
 
 const NOTES = [
-  'Mrs. Vane of the Garnet Suite has been seen at the window again. She waves to the ferries. The ferries do not wave back, being ferries.',
+  'Mrs Vane of the Garnet Suite has been seen at the window again. She waves to the ferries. On Wednesday a ferry waved back, by going round in a circle, and was spoken to.',
   'The orchestra played until two. The ice sculpture was a swan. It has since become a duck and is expected to be a puddle by Wednesday.',
   'Tea in the Palm Court has moved to four o’clock. It was always at four o’clock. The Concierge simply wished to announce something.',
-  'The swans on the boating lake have nested in a rowing boat named DOROTHY. Dorothy is honoured.',
-  'A telegram arrived for the Ambassador. There has not been an ambassador since the change of era. It reads: ARRIVING TUESDAY STOP. The Concierge is preparing for every Tuesday.',
-  'The piano in the ballroom is tuned every Monday. On Sundays it is a quarter-tone flat. On Saturdays it plays a little by itself, which the tuner says is the heat.',
-  'The barber on the mezzanine remains open. Shaves by appointment. Appointments by telephone. The telephone rings by itself, so the barber is very busy.',
-  'Lost: one pearl earring, left ear, last seen in the Onyx Pool. If found, please return to the lady who is still looking.',
-  'The doorman has been polished. He was always a statue, but he deserved it.',
-  'The flower deliveries continue. The florist is a greenhouse on the roof with a very good memory.',
-  'Lord and Lady Nobody of Nowhere Hall have once again declined our invitation. We will ask again next week. It is the asking that matters.',
-  'The 7.40 tram ran past the hotel exactly on time, empty, lit, with its bell going, for the joy of it.',
+  'The swans on the boating lake have nested in a rowing boat named DOROTHY. The boat’s owner, also Dorothy, has taken up walking.',
+  'A telegram arrived for the Ambassador. It reads: ARRIVING TUESDAY STOP. It does not say which. The Concierge is preparing for all of them.',
+  'The piano in the ballroom is tuned every Monday. By Sunday it is a quarter-tone flat. The tuner blames the heat. The Concierge blames Saturday.',
+  'The barber on the mezzanine is open until midnight, for gentlemen who have come to a decision.',
+  'Lost: one pearl earring, left ear, last seen in the Onyx Pool. The lady has kindly asked that nobody else stop swimming on her account.',
+  'The doorman has been polished. He was always a statue. Gordon stands next to him and would like it known that he is not.',
+  'The florist on the roof reports that lilies are up, roses are down, and that a pumpkin sent from the interior has been lighting the stairwell since March.',
+  'Lord and Lady Fanshawe of Nowhere Hall have once again declined our invitation. They live on thirty-one. We will ask again next week.',
+  'The 7.40 tram ran past the hotel exactly on time with its bell going, for the joy of it. The driver retires on Friday. All windows are asked to wave.',
 ];
 
-const ARRIVALS = ['None. The doors will be held open until two.', 'None expected. Two places laid.', 'None. The porter waited on the steps until the fog came in.', 'One moth, Suite 9. Made welcome.', 'None. A taxi came to the door and waited, engine running, then left.', 'None tonight. Possibly tomorrow. Always possibly tomorrow.'];
-const LIFTS = ['All six lifts in service. Lift four sings.', 'Lift two stopped at the ninth floor and waited for eleven minutes. Nobody got on.', 'All lifts in service. The bellboy is a mirror.', 'Lift six went to the roof by itself to see the sunrise. Permission granted, retrospectively.'];
-const WEATHER = ['Fog to the forty-fifth floor. Clear above. Stars by appointment.', 'Rain on the glass all night. Very fine. Recommended.', 'A light frost on the parterre. Breath visible on the terrace.', 'A storm out at sea, approaching politely.', 'Still. The harbour like a dark mirror. Do not look too long.'];
-const LOST = ['One white glove, piano lid.', 'Gentleman’s pocket watch, stopped at 4.17.', 'A dance card, every line filled with the same name.', 'A key to a room that does not exist on any plan.', 'An umbrella, still wet, in a building where it has not rained for a week.', 'One small dog lead. No dog. The Concierge is worried.'];
+const ARRIVALS = ['Fourteen, and a cello, which was given its own key.', 'Two, from the late train. Very wet. Very cheerful.', 'A honeymoon couple. The porter has been told to cough.', 'One moth, Suite 9. Made welcome.', 'A taxi came to the door, waited, and turned out to be for next door. We waved.', 'None after midnight. The porter has caught up on his whistling.'];
+const LIFTS = ['All six lifts in service. Lift four sings.', 'Lift two stopped at the ninth floor for eleven minutes. Two guests are now engaged.', 'All lifts in service. The bellboy has asked for a stool and a raise. He has been given a stool.', 'Lift six went to the roof by itself to see the sunrise. Permission granted, retrospectively.'];
+const WEATHER = ['Fog to the forty-fifth floor. Clear above. Stars by appointment.', 'Rain on the glass all night. Very fine. Recommended.', 'A light frost on the parterre. Shawls at the desk.', 'A storm out at sea, approaching politely.', 'Still. The harbour like a dark mirror. Several guests are using it as one.'];
+const LOST = ['One white glove, piano lid.', 'Gentleman’s pocket watch, stopped at 4.17. Gentleman still thinks it is 4.17.', 'A dance card, every line filled with the same name. We are so pleased for them.', 'A key to Room 0. We do not have a Room 0. We have had a look.', 'An umbrella, still wet, from a week without rain. The Concierge admires a mystery.', 'One small dog lead. Dog since found, in the kitchen, employed.'];
 
 function edition(day, latest) {
   const R = seeded(day * 7 + 909);
@@ -113,9 +113,9 @@ export function renderHours({ now = Date.now() } = {}) {
       <div class="sm-sun"></div>
       <div class="sm-over">A Journal of Society, Weather &amp; Glass</div>
       <h1>The Small Hours</h1>
-      <div class="sm-under">By wireless from the Meridian Tower · Port Halcyon · Where the lights stay on</div>
+      <div class="sm-under">By wireless from the Meridian Tower · Port Halcyon · Where somebody is always up</div>
     </header>
     ${eds.join('<div class="sm-rule"><span>◆ ◆ ◆</span></div>')}
-    <footer class="sm-end">The Small Hours is composed nightly by The Concierge and sent inland on the long-wave, in the hope that someone is listening. If you are, the Concierge would like you to know that your room is ready.</footer>
+    <footer class="sm-end">The Small Hours is composed nightly by The Concierge and sent inland on the long-wave, for anybody still awake. If you are, the Concierge recommends warm milk, side two of something, and bed.</footer>
   </div>`;
 }
