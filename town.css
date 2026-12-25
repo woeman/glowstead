@@ -17,7 +17,7 @@
 .key .badge { top: -5px; right: -5px; }
 
 /* Picking by hand */
-.picking .cam-ctrl, .picking .cam-bar, .picking #farmTag, .picking .tags { visibility: hidden; }
+.picking .cam-ctrl, .picking .cctv-bar, .picking #showcaseBtn, .picking .tags { visibility: hidden; }
 .pick-bar .btn { white-space: nowrap; }
 .pick-bar { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 104px); transform: translateX(-50%); z-index: 8; display: flex; align-items: center; gap: 10px; padding: 9px 10px 9px 16px; border-radius: 20px; width: max-content; max-width: calc(100vw - 20px); }
 #pickText { font: 600 15px/1.2 var(--plate); color: var(--cream); }

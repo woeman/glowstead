@@ -270,3 +270,63 @@ export function bakeShallow(root) {
     }
   }
 }
+
+// A lighter copy of a leafy shape for seeing from far off: keeps a share of its separate pieces
+// (leaves, blades), spread evenly through the plant, and makes those bigger so it still looks as
+// full. Large pieces such as fruit and stalks always stay. `blades` widens without making taller.
+export function thinned(geo, keep, { blades = false } = {}) {
+  if (keep >= 0.95) return geo;
+  const pos = geo.attributes.position;
+  const ix = geo.index ? geo.index.array : Uint32Array.from({ length: pos.count }, (_, i) => i);
+  const up = new Int32Array(pos.count).map((_, i) => i);
+  if (!geo.index) {
+    // Triangles listed on their own: corners in the same place, facing the same way, belong to the
+    // same piece (leaves often share the point they grow from, but not the way they face).
+    const nor = geo.attributes.normal;
+    const facing = (i) => (nor ? `${Math.round(nor.getX(i) * 50)},${Math.round(nor.getY(i) * 50)},${Math.round(nor.getZ(i) * 50)}` : '');
+    const at = new Map();
+    for (let i = 0; i < pos.count; i++) {
+      const k = `${Math.round(pos.getX(i) * 1e5)},${Math.round(pos.getY(i) * 1e5)},${Math.round(pos.getZ(i) * 1e5)},${facing(i)}`;
+      if (at.has(k)) up[i] = at.get(k); else at.set(k, i);
+    }
+  }
+  const find = (a) => { while (up[a] !== a) { up[a] = up[up[a]]; a = up[a]; } return a; };
+  for (let i = 0; i < ix.length; i += 3) {
+    const a = find(ix[i]);
+    up[find(ix[i + 1])] = a;
+    up[find(ix[i + 2])] = a;
+  }
+  const parts = new Map();
+  for (let i = 0; i < ix.length; i += 3) {
+    const k = find(ix[i]);
+    let q = parts.get(k);
+    if (!q) { q = { tris: [], min: [1e9, 1e9, 1e9], max: [-1e9, -1e9, -1e9] }; parts.set(k, q); }
+    q.tris.push(ix[i], ix[i + 1], ix[i + 2]);
+    for (let j = 0; j < 3; j++) {
+      const v = ix[i + j];
+      for (let c = 0; c < 3; c++) { const n = pos.getComponent(v, c); if (n < q.min[c]) q.min[c] = n; if (n > q.max[c]) q.max[c] = n; }
+    }
+  }
+  const all = [...parts.values()];
+  if (all.length < 6) return geo;
+  for (const q of all) q.size = Math.hypot(q.max[0] - q.min[0], q.max[1] - q.min[1], q.max[2] - q.min[2]);
+  const sizes = all.map((q) => q.size).sort((a, b) => a - b);
+  const big = sizes[Math.floor(sizes.length / 2)] * 2.2;
+  const out = geo.clone();
+  const P = out.attributes.position;
+  const grow = blades ? 1 / keep : Math.min(2.1, 1 / Math.sqrt(keep));
+  const index = [];
+  let due = 0.5;
+  for (const q of all) {
+    if (q.size < big || blades) {
+      due += keep;
+      if (due < 1) continue;
+      due -= 1;
+      const mid = q.min.map((n, c) => (n + q.max[c]) / 2);
+      for (const v of new Set(q.tris)) for (let c = 0; c < 3; c++) if (!blades || c !== 1) P.setComponent(v, c, mid[c] + (pos.getComponent(v, c) - mid[c]) * grow);
+    }
+    for (const v of q.tris) index.push(v);
+  }
+  out.setIndex(index);
+  return out;
+}

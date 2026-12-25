@@ -689,6 +689,7 @@ export function createScene(canvas) {
   }
 
   // ---------- per frame ----------
+  let highUp = false;
   const dir = new THREE.Vector3();
   const groundCol = new THREE.Color();
   const dustCol = new THREE.Color();
@@ -731,6 +732,8 @@ export function createScene(canvas) {
     groundCol.copy(L.hemiG);
     sky.update({ dir, night, sunCol: L.sun, time: t, camera, groundCol, weather: w, dustCol, now: info.now });
     distance.update({ horizon: scene.fog.color, night, sun: L.sun, t, dust: w.dust });
+    const high = camera.position.y > (highUp ? 15 : 17); // a little slack, so it never flickers between the two
+    if (high !== highUp) { highUp = high; ground.setFar(high); beds.setFar(high); }
     ground.update(t, wind);
 
     const wake = info.wakeAt ? Math.max(0, 1 - (t - info.wakeAt) / 2.5) : 0;

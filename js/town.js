@@ -3,6 +3,7 @@
 // the splicing bench, the Galah's kitchen, the forest of giants, making the farm pretty, and Nell,
 // who looks at all of it and says what to do next.
 // Pure logic, no DOM and no 3D, tested in Node (tests/town.test.mjs). Every action simulates to t first.
+import { FIELD_POS, tileAtSquare } from './farmland.js';
 import { CROPS, CROP_ORDER, HYBRIDS } from './crops.js';
 import { good, earn, seedPrice, inShop, buySeeds, RECIPES, canCook } from './economy.js';
 import {
@@ -419,9 +420,9 @@ export function prettyAdvice(s) {
 // harvest, a delivery and some money in it, not a three-hour wait.
 export function starterPatch(s, t) {
   const ids = [];
-  const P0 = s.fields.length;
-  // The two rows of the front paddock nearest the lane.
-  for (let i = 0; i < Math.min(P0, 16); i++) ids.push(i);
+  // Four rows of four in the front paddock, by the house: close enough together to pick in one go.
+  const c = FIELD_POS[0].c + 6;
+  for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) { const i = tileAtSquare(c + k, FIELD_POS[0].r + r); if (i >= 0) ids.push(i); }
   ids.forEach((i, k) => {
     const id = k < 6 ? 'saltbush' : k < 11 ? 'sparkbeet' : 'zipcress';
     Object.assign(s.fields[i], { crop: id, growth: CROPS[id].growH, lastCrop: id });
