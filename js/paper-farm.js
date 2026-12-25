@@ -339,10 +339,12 @@ function standing(s, t) {
   add(trees > 0,
     ['GLOWPEARS RIPEN BY OWN LIGHT', 'The glowpear trees at the farm no longer wait for morning. A pear was seen to ripen at 2 a.m., by itself, with nobody making a fuss. Your correspondent made a small one.'],
     ['PEAR SO BRIGHT IT WOKE THE ROOSTER', 'The rooster’s been given the day off. The pear’s been given a talking to.']);
-  add(!!(E.hands && E.hands.picker),
-    ['PICKER HIRED; FARMER SITS DOWN', 'The farm has taken on a picker. On the first morning the farmer was seen to sit down before noon. She got up again directly, and looked round to see whether anybody had noticed. We had.']);
-  add(!!(E.hands && E.hands.runner),
-    null, ['MARKET RUNNER RUNS', 'The farm’s got a bloke who only sells in a good week. In a bad week he leans. He’s excellent at both.']);
+  const lv = (s.works && s.works.lv) || {};
+  add(lv.rover >= 1,
+    ['MOWER GROWS ARMS; FARMER SITS DOWN', 'The farm has put a picking machine on. It is a ride-on mower with arms, and it answers to the Rustler. On the first morning the farmer was seen to sit down before noon. She got up again directly, and looked round to see whether anybody had noticed. We had.'],
+    ['RUSTLER SEEN OUT AT 3 A.M.', 'It’s only the farm’s machine, picking in the dark. It waved. We waved. Nobody’s made it weird.']);
+  add(lv.van >= 1,
+    null, ['VAN MAN RUNS ON TIME', 'The co-op van’s doing the farm run day and night. He takes what she can spare and not a bean more. He’s got a list. He’s laminated it.']);
   add(E.insured >= 0 && E.renew,
     ['FARM INSURED AGAINST DUST', 'The farm has storm cover renewed every week. It has not made the storms any smaller. It has made them easier to watch.']);
 

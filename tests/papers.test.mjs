@@ -103,7 +103,7 @@ function farmAt(kind) {
   T.strains = { wheat: { quick: 1 } };
   const E = s.econ;
   E.loan = kind === 'mid' ? 400 : 0; E.tractor = true;
-  E.animals = { chooks: 4, goats: 1, trees: [T0] }; E.hands = { picker: true, runner: true };
+  E.animals = { chooks: 4, goats: 1, trees: [T0] }; s.works.lv = { rover: 3, van: 2 };
   E.insured = 1; E.renew = true;
   E.ledger = ['Tractor', 'A chook', 'A goat', 'A tree', ...Object.values(DECOR).map((x) => x.name)].map((w, i) => ({ t: T0 - (i % 7) * DAY, a: -50, k: 'capital', w, n: 0 }));
   E.ledger.push({ t: T0, a: -20, k: 'loan', w: 'Loan repaid' }, { t: T0, a: 15, k: 'insurance', w: 'Storm cover payout' }, { t: T0, a: 150, k: 'prize', w: 'Blue ribbon at the fair' });

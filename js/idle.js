@@ -41,11 +41,14 @@ function planner(s, t) {
       const seed = c.seedsBack ? 0 : seedPrice(id, t);
       return { id, family: c.family, score: (c.price * c.yield - seed) / (h + lapH) };
     }).sort((a, b) => b.score - a.score);
+  // Enough for every order and the next place in town together, so filling one never starves the other.
   const want = {};
   if (s.town) {
-    for (const o of s.town.orders.concat(specialNeeds(s))) if (CROPS[o.good]) want[o.good] = Math.max(want[o.good] || 0, tilesNeeded(s, o));
+    const need = {};
+    for (const o of s.town.orders.concat(specialNeeds(s))) need[o.good] = (need[o.good] || 0) + o.qty;
     const P = nextProject(s);
-    if (P) for (const [id, n] of Object.entries(goodsFor(s, P))) if (CROPS[id]) want[id] = Math.max(want[id] || 0, tilesNeeded(s, { good: id, qty: n }));
+    if (P) for (const [id, n] of Object.entries(goodsFor(s, P))) need[id] = (need[id] || 0) + n;
+    for (const [id, qty] of Object.entries(need)) if (CROPS[id]) want[id] = tilesNeeded(s, { good: id, qty });
   }
   const cap = Math.max(4, F.length * SHARE);
   return {

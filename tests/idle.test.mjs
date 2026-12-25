@@ -57,6 +57,17 @@ test('the van never sells what an order or the town is waiting for', () => {
   assert.ok(s.crate[o.good] >= o.qty);
 });
 
+test('the machines plant for an order and the next place in town together', () => {
+  const s = working({ rover: 60 });
+  s.town.goodwill = 1e4; s.cash = 1e6; s.town.orders = [];
+  for (const p of T.PROJECTS.slice(0, 9)) { for (const id of CROP_ORDER) s.crate[id] = 1e5; assert.ok(T.build(s, T0, p.id)); }
+  s.crate = {}; s.fields.forEach((p, i) => { s.fields[i] = Object.assign(p, { crop: null }); });
+  s.town.orders = [{ id: 'x', good: 'lantern', qty: 90, pay: 1, goodwill: 1, who: 'merv', why: '', at: T0 }];
+  const both = 90 + T.goodsFor(s, T.nextProject(s)).lantern;
+  simulate(s, T0 + DAY);
+  assert.ok(s.fields.filter((p) => p.crop === 'lantern').length * CROPS.lantern.yield >= both);
+});
+
 test('a machine having a rest does nothing, and picks up again without catching up', () => {
   const s = working({ van: 5 });
   s.crate = { wheat: 1e5 };
@@ -69,9 +80,10 @@ test('a machine having a rest does nothing, and picks up again without catching 
 });
 
 test('watching it or leaving it comes to about the same money', () => {
-  const run = (step) => { const s = working({ rover: 15, van: 15 }); for (let t = T0 + step; t <= T0 + 2 * DAY; t += step) simulate(s, t); return s.econ.earned; };
-  const here = run(20000), away = run(2 * DAY);
-  assert.ok(Math.abs(here - away) / away < 0.12, `${here} watching, ${away} away`);
+  const run = (step) => { const s = working({ rover: 15, van: 15 }); for (let t = T0 + step; t <= T0 + 6 * DAY; t += step) simulate(s, t); return s.econ.earned; };
+  // Six days, so it isn't decided by what happened to be ripe when the clock stopped.
+  const here = run(60000), away = run(6 * DAY);
+  assert.ok(Math.abs(here - away) / away < 0.1, `${here} watching, ${away} away`);
 });
 
 test('a year away is worked out quickly and pays, and the save stays small', () => {
