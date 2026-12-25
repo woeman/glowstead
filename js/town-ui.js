@@ -2,17 +2,19 @@
 // button that does it), and the Town sheet with the order board, the town plan, the Galah's kitchen,
 // the splicing bench, making it pretty, the forest and the almanac. The rules are all in town.js;
 // this file only draws them and passes taps on. `ctx` is what it needs from main.js.
-import { CROPS, CROP_ORDER, HYBRIDS } from './crops.js';
+import { CROPS, CROP_ORDER } from './crops.js';
 import { good } from './economy.js';
-import { formatDuration, HOUR, DAY, SEASONS, seasonOf, SEASON_FAVOURS } from './state.js';
+import { formatDuration, HOUR, DAY } from './state.js';
 import * as T from './town.js';
 import { createLetters } from './story-ui.js';
 import { sfx } from './sfx.js';
 import { glow, dollars, plateBonus, windfallBonus } from './works.js';
+import { known } from './almanac.js';
+import { createAlmanacUI } from './almanac-ui.js';
+import { famList } from './crop-art.js';
 
 const $ = (id) => document.getElementById(id);
 const NELL = 'art/nell-portrait.jpg';
-const FAMILY = { root: 'roots', tuber: 'tubers', gourd: 'gourds', herb: 'herbs', grain: 'grains', legume: 'legumes' };
 
 export function createTownUI(ctx) {
   const { esc, scene, toast, haptic } = ctx;
@@ -42,6 +44,12 @@ export function createTownUI(ctx) {
     plantFor: (id) => act({ act: 'plantfor', order: id }),
   });
 
+  const al = createAlmanacUI({
+    esc, haptic, state: st, now, modal: ctx.modal, closeModal: ctx.closeModal, quiet: ctx.quiet, close: ctx.close, plant: ctx.plant,
+    changed: () => changed(),
+    bench: (two) => { pair = two; open('splice'); },
+  });
+
   // ---------- Nell's line ----------
   const bar = document.createElement('div');
   bar.id = 'nell';
@@ -59,6 +67,7 @@ export function createTownUI(ctx) {
   bar.querySelector('.nell-later').onclick = () => { if (step) { T.snooze(st(), now(), step.id); sfx('tap'); ctx.save(); hold = 0; tickNell(); } };
   doIt.onclick = () => { if (step) act(step); };
   function tickNell() {
+    if (!ctx.quiet() && st().town.news.length) al.tellNews();
     const quiet = ctx.quiet();
     if (bar.hidden !== quiet) bar.hidden = quiet;
     document.body.classList.toggle('has-nell', !quiet);
@@ -197,7 +206,7 @@ export function createTownUI(ctx) {
     changed();
     if (r.kind === 'new') {
       const c = CROPS[r.crop];
-      ctx.modal(`<p class="tw-new">Something new</p><div class="tw-orb" style="--c:${c.glow}"></div><h2>${esc(c.name)}</h2><p>${esc(c.blurb)}</p>
+      ctx.modal(`<p class="tw-new">Something new</p>${al.pic(r.crop, 'big')}<h2>${esc(c.name)}</h2><p>${esc(c.blurb)}</p>
         <p class="muted">${T.NEW_SEEDS} seeds in the tin. Ripe in ${formatDuration(c.growH)}, worth about ${money(c.price * glow(st()))} each. The shop will stock it now too.</p>
         <div class="row"><button class="btn" id="twOk">Plant it</button><button class="btn ghost" id="twNo">Back to the bench</button></div>`);
       $('twOk').onclick = () => { ctx.closeModal(); ctx.close(); ctx.plant(); };
@@ -300,16 +309,12 @@ export function createTownUI(ctx) {
       const after = T.potNeeds(pot);
       const guess = pot.length < 3 ? 'Pick three. The same thing twice is allowed, and sometimes wise.' : known ? `${m.name}, ${plate(T.platePrice(pot))} a plate.` : 'Dot has not seen this one before.';
       const full = s.town.menu.length >= slots;
-      const book = T.MEALS.map((x) => {
-        const done = s.town.meals[x.id];
-        return `<div class="tw-meal${done ? '' : ' unknown'}"><b>${done ? esc(x.name) : '? ? ?'}</b><span>${done ? x.pot.map((id) => CROPS[id].name).join(' + ') : esc(x.hint)}</span>${done ? `<em>${esc(x.review)}</em>${btn('repeat', x.id, 'Again', T.canPot(s, x.pot), 'ghost')}` : ''}</div>`;
-      }).join('');
       return `<div class="tw-menu">${menu}</div>
         <h3>In the pot</h3><div class="tw-pot">${pots}</div><p class="muted">${guess}</p>
-        <div class="chips">${have.map((id) => { const left = (s.crate[id] || 0) - (after[id] || 0); return `<button class="chip" data-tw="pot" data-arg="${id}" style="--c:${CROPS[id].glow}" ${pot.length < 3 && left >= T.PER_POT ? '' : 'disabled'}>${esc(CROPS[id].name)} <i>${left}</i></button>`; }).join('') || '<p class="muted">The crate’s empty. Bring Dot something.</p>'}</div>
+        ${famList('pot', have, `<div class="chips">${have.map((id) => { const left = (s.crate[id] || 0) - (after[id] || 0); return `<button class="chip" data-fam="${CROPS[id].family}" data-tw="pot" data-arg="${id}" style="--c:${CROPS[id].glow}" ${pot.length < 3 && left >= T.PER_POT ? '' : 'disabled'}>${esc(CROPS[id].name)} <i>${left}</i></button>`; }).join('') || '<p class="muted">The crate’s empty. Bring Dot something.</p>'}</div>`)}
         <div class="row">${btn('cook', '', full ? 'Menu’s full' : 'Cook it', T.canPot(s, pot))}</div>
         <p class="muted">Each thing in the pot uses ${T.PER_POT} from the crate and the pot makes ${T.PLATES} plates.</p>
-        <h3>Dot’s book · ${T.MEALS.filter((x) => s.town.meals[x.id]).length} of ${T.MEALS.length}</h3>${book}`;
+        ${al.book(s)}`;
     },
     splice(s) {
       if (!T.has(s, 'bench')) return locked('bench', 'Two crops, one spark and a retired scientist with a point to prove.');
@@ -325,9 +330,10 @@ export function createTownUI(ctx) {
       return `<p class="tw-sparks"><b>✦ ${s.town.sparks}</b> spark${s.town.sparks === 1 ? '' : 's'}. Plants leave one behind now and then when you pick them.</p>
         <div class="tw-pot two">${slot(a, 0)}<span class="tw-x">×</span>${slot(b, 1)}</div><p class="tw-line${p && p.kind === 'new' ? ' hot' : ''}">${line}</p>
         <div class="row">${btn('splice', '', 'Splice', !!p && T.canSplice(s, a, b))}</div>
-        <div class="chips">${have.map((id) => { const S = s.town.strains[id] || {}; const lv = Object.values(S).reduce((x, y) => x + y, 0); return `<button class="chip${pair.includes(id) ? ' on' : ''}" data-tw="pair" data-arg="${id}" style="--c:${CROPS[id].glow}">${esc(CROPS[id].name)}${lv ? ` <i>+${lv}</i>` : ''}</button>`; }).join('') || `<p class="muted">You need ${T.PARENT_QTY} each of two crops in the crate.</p>`}</div>
+        ${a && !(p && p.kind === 'new') && al.benchLine(s, a) ? `<p class="muted">${al.benchLine(s, a)}</p>` : ''}
+        ${famList('bench', have, `<div class="chips">${have.map((id) => { const S = s.town.strains[id] || {}; const lv = Object.values(S).reduce((x, y) => x + y, 0); return `<button class="chip${pair.includes(id) ? ' on' : ''}" data-fam="${CROPS[id].family}" data-tw="pair" data-arg="${id}" style="--c:${CROPS[id].glow}">${esc(CROPS[id].name)}${lv ? ` <i>+${lv}</i>` : ''}</button>`; }).join('') || `<p class="muted">You need ${T.PARENT_QTY} each of two crops in the crate.</p>`}</div>`)}
         <p class="muted">Uses ${T.PARENT_QTY} of each from the crate. Herbs and roots teach Quick, gourds and grains teach Big, tubers and beans teach Bright. ${T.has(s, 'boots') ? '' : 'Better boots would find more sparks.'}</p>
-        <div class="row">${btn('tab', 'almanac', 'Open the almanac', true, 'ghost')}</div>`;
+        <div class="row">${btn('tab', 'almanac', 'Open the almanac', true, 'ghost')}</div><p class="muted">${al.foundLine(s)}</p>`;
     },
     pretty(s) {
       const B = T.beauty(s);
@@ -355,7 +361,7 @@ export function createTownUI(ctx) {
       if (!T.has(s, 'gate')) return locked('gate', 'Out east the soil goes strange and things do not stop growing.');
       const F = s.town.forest;
       const fall = T.windfalls(s, t);
-      const can = CROP_ORDER.filter((id) => !CROPS[id].prize && (!CROPS[id].parents || s.town.found[id]) && (s.crate[id] || 0) >= T.GIANT_FEED);
+      const can = CROP_ORDER.filter((id) => !CROPS[id].prize && known(s, id) && (s.crate[id] || 0) >= T.GIANT_FEED);
       const grown = F.filter((g) => T.giantAge(g, t) >= 1).length;
       const soon = F.filter((g) => T.giantAge(g, t) < 1).sort((a, b) => a.t - b.t)[0];
       return `<p class="tw-stars small">${F.length} of ${T.FOREST_SLOTS} giants</p>
@@ -363,26 +369,16 @@ export function createTownUI(ctx) {
         ${soon ? `<p class="muted">${grown} full grown. ${esc(CROPS[soon.crop].name)} gets there in ${formatDuration(((soon.t + T.GIANT_DAYS * DAY) - t) / HOUR)}.</p>` : ''}
         <div class="row">${btn('gather', '', fall ? `Gather ${fall * windfallBonus(s)} windfall${fall === 1 ? '' : 's'}` : 'No windfalls yet', fall > 0)}${btn('cam', 'THE FOREST', 'Look at it', true, 'ghost')}</div>
         <h3>Grow a giant · ✦ ${s.town.sparks}</h3>
-        <div class="chips">${can.map((id) => `<button class="chip" data-tw="giant" data-arg="${id}" style="--c:${CROPS[id].glow}" ${T.canGiant(s, id) ? '' : 'disabled'}>${esc(CROPS[id].name)} <i>${s.crate[id]}</i></button>`).join('') || `<p class="muted">You need ${T.GIANT_FEED} of something in the crate.</p>`}</div>`;
+        ${famList('giant', can, `<div class="chips">${can.map((id) => `<button class="chip" data-fam="${CROPS[id].family}" data-tw="giant" data-arg="${id}" style="--c:${CROPS[id].glow}" ${T.canGiant(s, id) ? '' : 'disabled'}>${esc(CROPS[id].name)} <i>${s.crate[id]}</i></button>`).join('') || `<p class="muted">You need ${T.GIANT_FEED} of something in the crate.</p>`}</div>`)}`;
     },
-    almanac(s, t) {
-      const fams = (SEASON_FAVOURS[seasonOf(t)] || []).map((f) => FAMILY[f] || f).join(' and ');
-      const cards = CROP_ORDER.filter((id) => !CROPS[id].prize).map((id) => {
-        const c = CROPS[id];
-        const known = !c.parents || s.town.found[id];
-        const S = s.town.strains[id] || {};
-        const tr = Object.keys(T.TRAITS).filter((k) => S[k]).map((k) => `<em>${T.TRAITS[k].name} ${S[k]}</em>`).join('');
-        return `<div class="tw-card${known ? '' : ' unknown'}" style="--c:${c.glow}"><span class="tw-orb"></span><b>${known ? esc(c.name) : '? ? ?'}</b><span>${known ? `${formatDuration(c.growH)} · ${money(c.price)}${c.parents ? ` · ${c.parents.map((p) => CROPS[p].name).join(' × ')}` : ''}` : esc(c.hint)}</span>${tr}</div>`;
-      }).join('');
-      return `<p><b>${SEASONS[seasonOf(t)]}:</b> ${esc(fams)} grow a quarter faster. Nothing grows slower.</p><p class="muted">${HYBRIDS.filter((id) => s.town.found[id]).length} of ${HYBRIDS.length} new crops bred.</p><div class="tw-cards">${cards}</div>`;
-    },
+    almanac: (s, t) => al.page(s, t),
   };
   function draw(force) {
     const s = st();
     const t = now();
     // Only redrawn when something on it has changed, so a button never moves from under a thumb.
     const T0 = s.town;
-    const key = JSON.stringify([tab, pot, pair, spot, s.crate, Math.floor(s.cash), T0.goodwill, T0.hands, T0.learn, T0.sparks, T0.orders.map((o) => [o.id, o.qty]), T0.menu, T0.built, T0.decor, T0.forest.length, Math.floor(t / 600000), t < T0.swapAt, s.fields.filter((p) => p.crop).length, letters.key(s)]);
+    const key = JSON.stringify([tab, al.key(), T0.clues, pot, pair, spot, s.crate, Math.floor(s.cash), T0.goodwill, T0.hands, T0.learn, T0.sparks, T0.orders.map((o) => [o.id, o.qty]), T0.menu, T0.built, T0.decor, T0.forest.length, Math.floor(t / 600000), t < T0.swapAt, s.fields.filter((p) => p.crop).length, letters.key(s)]);
     if (!force && key === lastKey) return;
     lastKey = key;
     const el = $('sheet');
@@ -413,7 +409,7 @@ export function createTownUI(ctx) {
     else if (what === 'line') ctx.works('line');
     else if (what === 'build') build(arg);
     else if (what === 'look') { const [k, id] = arg.split(':'); ctx.close(); scene.focusOn(k, id); ctx.visiting(); } else if (what === 'cam') { ctx.close(); ctx.camera(arg); } else if (what === 'pot') { if (pot.length < 3) pot.push(arg); sfx('tap'); haptic(6); draw(true); } else if (what === 'unpot') { pot.splice(+arg, 1); sfx('tap'); draw(true); } else if (what === 'cook') cook(pot);
-    else if (what === 'repeat') cook(T.MEALS.find((m) => m.id === arg).pot);
+    else if (what === 'repeat') cook(T.MEALS.find((m) => m.id === arg).pot.slice());
     else if (what === 'pair') {
       const k = pair.indexOf(arg);
       if (k >= 0) pair[k] = null; else if (!pair[0]) pair[0] = arg; else pair[1] = arg;
@@ -424,6 +420,7 @@ export function createTownUI(ctx) {
     else if (what === 'spot') { spot = spot === arg ? null : arg; sfx('tap'); draw(true); } else if (what === 'decor') { const [a, b] = arg.split(':'); decorate(a, b); } else if (what === 'clearspot') { T.clearSpot(s, arg); sfx('thud'); changed(); } else if (what === 'giant') giant(arg);
     else if (what === 'gather') gather();
     else if (letters.tap(what, arg)) draw(true);
+    else if (what === 'crop') { sfx('page'); al.crop(arg); } else if (what === 'alshow' || what === 'course') { al.set(what, arg); sfx('tap'); draw(true); }
   }
   return {
     open,

@@ -1,7 +1,7 @@
 // The farm economy (v1.1): selling, the weekly market, the kitchen, animals, deals and the fair.
 // Pure logic, no DOM, tested in Node. Every action brings the farm up to time t first.
 // Prices are whole dollars where the player sees them. Nothing here can take cash below zero.
-import { CROPS } from './crops.js';
+import { CROPS, mustFind } from './crops.js';
 import { headlinesFor } from './gazette-lines.js';
 import {
   simulate, harvest, water, plant, weekIndex, seasonOf, fairOpen, ANIMALS, INSURE_PREMIUM, TRACTOR_PRICE,
@@ -195,12 +195,12 @@ export function sellAllAtStall(s, t) {
 // ---- Seeds ----
 export function seedPrice(id, t) {
   const b = t != null ? budgetFor(t).seeds : 1;
-  return Math.max(1, Math.round(CROPS[id].price * (CROPS[id].parents ? 2 : CROPS[id].prize ? 1 : 0.8) * b));
+  return Math.max(1, Math.round(CROPS[id].price * (mustFind(id) ? 2 : CROPS[id].prize ? 1 : 0.8) * b));
 }
-// A spliced crop is only sold once this farm has bred it (s is the save; without it, never).
+// A spliced or stray crop is only sold once this farm has bred or found it (s is the save; without it, never).
 export function inShop(id, t, s) {
   const c = CROPS[id];
-  if (c && c.parents) return !!(s && s.town && s.town.found[id]);
+  if (c && mustFind(id)) return !!(s && s.town && s.town.found[id]);
   return c && (c.season == null || c.season === seasonOf(t));
 }
 export function buySeeds(s, t, id, n = 1) {

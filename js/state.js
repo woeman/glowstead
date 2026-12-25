@@ -1,11 +1,13 @@
 // Save data, the real-time simulation and player actions.
 // Pure logic: no DOM here, so it can be tested in Node.
-import { CROPS } from './crops.js';
+import { CROPS, STRAYS } from './crops.js';
 import { emptyTown, cleanTown, studyForTown, dropIn, FOCUS_PER_ANSWER } from './town-state.js';
 import { emptyWorks, cleanWorks, running, speed, bounty, glow, plateRate, plateBonus } from './works.js';
 import { spellKind } from './weather.js';
+import { circumstances, lookForStray } from './strays.js';
 import { FIELD_COUNT, FIELD_POS, FROM_LAYOUT_5, layout6Square, layout7Square, LAYOUT_7_COUNT, tileAtSquare, cleanSplits, setSplits, PADDOCKS, SPLITS } from './farmland.js';
 
+const MACHINE_EYE = 0.05;
 const FIELD_AT = new Map(FIELD_POS.map((q, i) => [`${q.c},${q.r}`, i]));
 export { FIELD_COUNT, FIELD_POS, FIELDS, PADDOCKS, SPLITS, fieldOf, tilesOf, paddockOf, paddockTiles, fieldsOf, setSplits, sections } from './farmland.js';
 
@@ -649,16 +651,24 @@ export function reap(s, i, t, where = 'fields', byMachine = false) {
   }
   s.seeds[p.crop] = (s.seeds[p.crop] || 0) + c.seedsBack;
   s.harvests += 1;
-  // Now and then a plant leaves a spark behind: what the splicing bench runs on. The very first
-  // harvest always does. Brighter strains and the boot workshop make them likelier.
-  if (s.town && !byMachine) {
+  if (s.town) {
     const T = s.town;
-    const chance = (0.04 + 0.015 * ((p.traits && p.traits.bright) || 0)) * (T.built.boots ? 2 : 1);
-    T.picked += 1;
-    // Each one found today makes the next less likely, so a full farm isn't an avalanche of them.
-    const day = Math.floor(t / DAY);
-    if (T.sparkDay !== day) { T.sparkDay = day; T.sparkN = 0; }
-    if (T.picked === 1 || hashN(T.picked * 31 + i * 7 + (Math.floor(s.created / 1000) | 0)) < chance / (1 + T.sparkN * 0.8)) { T.sparks += 1; T.sparkN += 1; got.spark = 1; }
+    if (!byMachine) T.picked += 1;
+    // Now and then a plant leaves a spark behind: what the splicing bench runs on. The very first
+    // harvest always does. Brighter strains and the boot workshop make them likelier.
+    if (!byMachine) {
+      const chance = (0.04 + 0.015 * ((p.traits && p.traits.bright) || 0)) * (T.built.boots ? 2 : 1);
+      // Each one found today makes the next less likely, so a full farm isn't an avalanche of them.
+      const day = Math.floor(t / DAY);
+      if (T.sparkDay !== day) { T.sparkDay = day; T.sparkN = 0; }
+      if (T.picked === 1 || hashN(T.picked * 31 + i * 7 + (Math.floor(s.created / 1000) | 0)) < chance / (1 + T.sparkN * 0.8)) { T.sparks += 1; T.sparkN += 1; got.spark = 1; }
+    }
+    // Strays turn up for whoever is picking, though a machine only notices one plant in twenty.
+    if (T.built.bench && (!byMachine || hashN(s.harvests * 17 + i * 13 + 5) < MACHINE_EYE) && STRAYS.some((id) => !T.found[id])) {
+      const near = neighbours(i, where).map((j) => arr[j] && arr[j].crop);
+      const stray = lookForStray(s, t, circumstances(s, p, t, { weather: spellKind(Math.floor(t / (6 * HOUR))), near }), hashN((T.picked + s.harvests) * 53 + i * 11 + 3));
+      if (stray) got.stray = stray;
+    }
   }
   const soil = soilAfter(p.soil, p.last, c.family);
   arr[i] = emptyPlot({ soil, last: c.family, lastCrop: p.crop, owned: true });

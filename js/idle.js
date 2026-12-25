@@ -2,7 +2,7 @@
 // are in works.js. Importing this file sets the machines going: it hands its worker to state.js, which
 // calls it as time passes, whether the farm is open or not.
 // Pure logic, no DOM, tested in Node (tests/idle.test.mjs). Every action simulates to t first.
-import { CROPS, CROP_ORDER } from './crops.js';
+import { CROPS, CROP_ORDER, mustFind } from './crops.js';
 import {
   simulate, setCrew, reap, emptyPlot, strainOf, isRipe, growRate, book, START_CASH, HOUR,
 } from './state.js';
@@ -34,7 +34,7 @@ function planner(s, t) {
     if (price[id] === undefined) price[id] = inShop(id, t, s) ? seedPrice(id, t) : Infinity;
     return s.cash >= price[id] * SEED_CARE;
   };
-  const ranked = CROP_ORDER.filter((id) => { const c = CROPS[id]; return !c.prize && (!c.parents || (s.town && s.town.found[id])); })
+  const ranked = CROP_ORDER.filter((id) => { const c = CROPS[id]; return !c.prize && (!mustFind(id) || (s.town && s.town.found[id])); })
     .map((id) => {
       const c = CROPS[id];
       const h = c.growH / growRate(s, { crop: id, traits: strainOf(s, id) }, t);

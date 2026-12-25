@@ -4,7 +4,10 @@
 // who looks at all of it and says what to do next.
 // Pure logic, no DOM and no 3D, tested in Node (tests/town.test.mjs). Every action simulates to t first.
 import { FIELD_POS, tileAtSquare } from './farmland.js';
-import { CROPS, CROP_ORDER, HYBRIDS } from './crops.js';
+import { CROPS, CROP_ORDER, HYBRIDS, depthOf, mustFind } from './crops.js';
+import { MEALS } from './meals.js';
+import { turnPages } from './almanac.js';
+import { lookForStray } from './strays.js';
 import { good, earn, seedPrice, inShop, buySeeds, RECIPES, canCook } from './economy.js';
 import { HAND_EVERY, townStudyLeft } from './town-state.js';
 import { glow, bounty, dollars, orderBonus, windfallBonus } from './works.js';
@@ -59,7 +62,7 @@ export const PROJECTS = [
     text: 'Twenty-five metres of cold green water and a sign about bombing. The town has wanted this since 1961.', done: 'Bruno blew the whistle once and has not stopped smiling.' },
   { id: 'hall', name: 'Picture hall', need: 520, cash: 8000, goods: { rattlebean: 120, wheat: 160 }, who: 'viv', perk: 'A fourth order on the board.',
     text: 'One screen, forty seats, a piano. Viv owns two films and is not sure about the second.', done: 'Opening night sold out. The whole town came, which is forty seats.' },
-  { id: 'station', name: 'Railway halt', need: 800, cash: 25000, goods: { lantern: 80, duskspud: 160, wheat: 240 }, who: 'stan', perk: 'Your crops reach the coast: orders pay 25% more again.',
+  { id: 'station', name: 'Railway halt', need: 1100, cash: 25000, goods: { lantern: 80, duskspud: 160, wheat: 240 }, who: 'stan', perk: 'Your crops reach the coast: orders pay 25% more again.',
     text: 'The line still runs. It just does not stop here. Stan has a flag, a whistle and a plan to change that.', done: 'The 4.10 stopped. People got off. One of them asked if this was the place with the glowing trees.' },
 ];
 export const projectById = (id) => PROJECTS.find((p) => p.id === id);
@@ -104,11 +107,15 @@ export function payBonus(s) {
 // player has a few orders behind them.
 export function orderable(s, t) {
   const d = s.town.delivered;
+  // With dozens of odd crops about, most of the board still asks for everyday ones: only one order at a
+  // time (two on a four-order board) wants something this farm bred or found.
+  const odd = s.town.orders.filter((o) => CROPS[o.good] && mustFind(o.good)).length;
+  const oddRoom = odd < (orderSlots(s) > 3 ? 2 : 1);
   const out = CROP_ORDER.filter((id) => {
     const c = CROPS[id];
     if (c.prize) return false;
     if (id === 'zipcress') return d < 25;
-    if (c.parents) return !!s.town.found[id];
+    if (mustFind(id)) return oddRoom && !!s.town.found[id];
     if (c.season != null) return d >= 4 && c.season === seasonOf(t);
     return c.growH <= 3 || (c.growH <= 24 ? d >= 1 : c.growH <= 48 ? d >= 4 : d >= 7);
   });
@@ -229,6 +236,8 @@ export const TRAITS = {
   bright: { name: 'Bright', say: 'leaves more sparks', each: 'more sparks', from: ['tuber', 'legume'] },
 };
 export const TRAIT_MAX = 5;
+// Sparks a new crop takes, by how many crosses deep it is.
+export const CROSS_COST = [0, 2, 6, 10, 15, 20];
 export const PARENT_QTY = 3; // of each crop, from the crate
 const traitFrom = (id) => Object.keys(TRAITS).find((k) => TRAITS[k].from.includes(CROPS[id].family));
 export function hybridOf(a, b) {
@@ -240,7 +249,7 @@ export function splicePlan(s, a, b) {
   if (!CROPS[a] || !CROPS[b] || a === b || CROPS[a].prize || CROPS[b].prize) return null;
   const T = s.town;
   const hy = hybridOf(a, b);
-  if (hy && !T.found[hy]) return { kind: 'new', crop: hy, cost: CROPS[hy].parents.some((p) => CROPS[p].parents) ? 6 : 2 };
+  if (hy && !T.found[hy]) return { kind: 'new', crop: hy, cost: CROSS_COST[depthOf(hy)] };
   const trait = traitFrom(b);
   const now = ((T.strains[a] || {})[trait]) || 0;
   if (now >= TRAIT_MAX) return { kind: 'full', crop: a, trait, level: now, cost: 0 };
@@ -262,6 +271,8 @@ export function splice(s, t, a, b) {
   if (p.kind === 'new') {
     T.found[p.crop] = t;
     s.seeds[p.crop] = (s.seeds[p.crop] || 0) + NEW_SEEDS;
+    delete T.clues[p.crop];
+    turnPages(s);
   } else {
     T.strains[a] = Object.assign({}, T.strains[a], { [p.trait]: p.level });
   }
@@ -269,22 +280,8 @@ export function splice(s, t, a, b) {
 }
 
 // ---------------------------------------------------------------- the Galah's kitchen
-// Three things in a pot. Some pots are famous; the rest are Paddock Surprise.
-// base is what a plate of it sells for on top of the ingredients.
-export const MEALS = [
-  { id: 'floater', name: 'Beet Floater', pot: ['sparkbeet', 'sparkbeet', 'wheat'], worth: 2.1, hint: 'Merv keeps asking for beetroot twice, on something bready.', review: '“It floated. I respect it.”', text: 'A beetroot pie, face down in more beetroot. Served with a serviette and a look.' },
-  { id: 'damper', name: 'Midnight Damper', pot: ['wheat', 'wheat', 'saltbush'], worth: 2.3, hint: 'Campfire bread with a green sprig in it.', review: '“Tasted like a story my uncle tells.”', text: 'Cooked in the coals until it glows. Do not leave it in until it stops.' },
-  { id: 'smashed', name: 'Smashed Spud on Ghost Toast', pot: ['duskspud', 'wheat', 'saltbush'], worth: 2.3, hint: 'City people pay double for a flattened vegetable on bread, with a leaf.', review: '“Nineteen dollars. I’ve told everyone.”', text: 'The toast is there. You just have to trust it.' },
-  { id: 'parma', name: 'Parmageddon', pot: ['duskspud', 'rattlebean', 'wheat'], worth: 2.4, hint: 'Pub food without the chook: spud, bean and crumb.', review: '“It hangs off both sides of the plate and one side of the table.”', text: 'Half a paddock, crumbed. The other half is the chips.' },
-  { id: 'lamington', name: 'Lantern Lamington', pot: ['lantern', 'wheat', 'wheat'], worth: 2.5, hint: 'A cake you could read by.', review: '“The coconut is a rumour. The glow is not.”', text: 'Lights the table. Also lights the person who ate it, for about an hour.' },
-  { id: 'bisque', name: 'Billabong Bisque', pot: ['lantern', 'saltbush', 'rattlebean'], worth: 2.4, hint: 'Soup the colour of a waterhole: gourd, basil, beans.', review: '“Something looked back. Five stars.”', text: 'Stirred once, clockwise. Dot will not say what happens the other way.' },
-  { id: 'salad', name: 'Fifteen-Minute Salad', pot: ['zipcress', 'zipcress', 'saltbush'], worth: 2.2, hint: 'For a customer in a hurry. All leaves, mostly quick ones.', review: '“Finished before I sat down.”', text: 'Eat it before it grows back.' },
-  { id: 'rattle', name: 'Rattle and Hum', pot: ['rattlebean', 'rattlebean', 'sparkbeet'], worth: 2.3, hint: 'Beans, beans, and something electric.', review: '“I could hear my dinner from the car park.”', text: 'A stew you serve with a warning and a spoon with a rubber handle.' },
-  { id: 'thunderstew', name: 'Thunder Down Undercooked', pot: ['thunderbeet', 'duskspud', 'zipcress'], worth: 2.8, hint: 'Needs a beet that rumbles.', review: '“The weather followed me home.”', text: 'Ready when it stops arguing.' },
-  { id: 'moonpie', name: 'Moon Pie, Actual', pot: ['moonbasil', 'toastwheat', 'lantern'], worth: 3, hint: 'Moonlight in a crust that arrives already toasted.', review: '“I wept, but in a hospitality way.”', text: 'One slice each. The tide goes out when you cut it.' },
-  { id: 'gravyboat', name: 'The Gravy Boat', pot: ['gravybean', 'gravybean', 'maracaspud'], worth: 3, hint: 'Twice the gravy, and a potato that keeps time.', review: '“All aboard.”', text: 'Seaworthy. We checked.' },
-  { id: 'lastdisco', name: 'Last Disco at the Galah', pot: ['discogourd', 'frontbar', 'staticcress'], worth: 3.4, hint: 'A dance floor, a front bar, and something clinging to your jumper.', review: '“It was 1983 for about a minute.”', text: 'Revolves on the plate. Comes with a song nobody can name.' },
-];
+// Three things in a pot. Some pots are famous (all sixty are in meals.js); the rest are Paddock Surprise.
+export { MEALS };
 export const PLATES = 6; // plates to a pot
 export function menuSlots(s) { return has(s, 'icecream') ? 3 : 2; }
 const potKey = (pot) => [...pot].sort().join('+');
@@ -317,7 +314,9 @@ export function cookPot(s, t, pot) {
   const id = m ? m.id : 'surprise';
   const isNew = !!m && !T.meals[id];
   T.meals[id] = (T.meals[id] || 0) + 1;
-  if (isNew) { T.goodwill += 5; }
+  if (isNew) { T.goodwill += 5; turnPages(s); }
+  // Now and then a Paddock Surprise leaves a bean stuck to the pan.
+  if (!m) lookForStray(s, t, ['pan'], hash(seedOf(s) + 77, T.meals[id]));
   const dish = { id, name: m ? m.name : 'Paddock Surprise', price: platePrice(pot), left: PLATES, prog: 0, plates: PLATES, needs: potNeeds(pot) };
   T.menu.push(dish);
   return { meal: m, dish, isNew };
@@ -364,6 +363,7 @@ export function gatherWindfalls(s, t) {
     got[g.crop] = (got[g.crop] || 0) + n;
     s.crate[g.crop] = (s.crate[g.crop] || 0) + n;
     g.got = t;
+    lookForStray(s, t, ['giant'], hash(seedOf(s) + g.slot, Math.floor(t / HOUR)));
   }
   return got;
 }

@@ -82,6 +82,7 @@
 .tw-meal b { display: block; font: 700 16px/1.2 var(--head); }
 .tw-meal span, .tw-meal em { display: block; font-size: 13.5px; color: var(--cream-dim); }
 .tw-meal em { color: var(--sun); }
+.tw-meal:not(.unknown) { padding-right: 78px; }
 .tw-meal .btn { position: absolute; right: 0; top: 9px; }
 .tw-meal.unknown b { opacity: 0.5; letter-spacing: 0.1em; }
 .sheet .tw-stars { margin: 6px 0; text-align: center; font-size: 31px; line-height: 1; letter-spacing: 0.08em; color: #ffd27a; }
@@ -94,16 +95,9 @@
 .tw-spot span { display: block; margin-top: 2px; font-weight: 500; font-size: 13px; color: var(--cream-dim); }
 .tw-spot.done span { color: #d8ff9a; }
 .tw-spot.on { border-color: var(--sun); }
-.tw-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.tw-card { padding: 11px; border-radius: 14px; background: var(--wash); border: 1px solid var(--line); }
-.tw-card b { display: block; margin-top: 7px; font: 700 15.5px/1.15 var(--head); }
-.tw-card span:not(.tw-orb) { font-size: 13px; line-height: 1.25; color: var(--cream-dim); }
-.tw-card em { display: inline-block; margin: 4px 4px 0 0; padding: 2px 7px; border-radius: 9px; font: 600 12px/1.3 var(--plate); color: #20160c; background: #d8ff9a; }
 .tw-orb { display: block; width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, var(--c) 50%); box-shadow: 0 0 14px var(--c); }
 .card .tw-orb { width: 74px; height: 74px; margin: 10px auto; animation: orb 2.2s ease-in-out infinite; }
 @keyframes orb { 50% { transform: scale(1.08); box-shadow: 0 0 40px var(--c); } }
-.tw-card.unknown .tw-orb { background: #2a221a; box-shadow: inset 0 0 0 1px var(--line-2); }
-.tw-card.unknown b { opacity: 0.5; }
 @media (prefers-reduced-motion: reduce) { .nell.new, .card .tw-orb { animation: none; } }
 
 /* A new place in town: the card sits low so the building stays in view behind it. */
@@ -173,3 +167,53 @@ img.tw-face { object-fit: cover; box-shadow: 0 0 0 2px rgba(182, 255, 106, 0.55)
 @media (prefers-reduced-motion: reduce) { .lt-gift { animation: none; } }
 .tab-dot { display: inline-block; width: 7px; height: 7px; margin: 0 0 6px 4px; border-radius: 50%; background: #d8ff9a; }
 .lt-say .btn.ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--soft); text-shadow: none; }
+/* Narrowing a long list to one family of crops (crop-art.js) */
+.fam-row { display: flex; gap: 6px; margin: 8px -4px; padding: 2px 4px; overflow-x: auto; scrollbar-width: none; }
+.fam-row::-webkit-scrollbar { display: none; }
+.fam-row button { flex: none; min-height: 36px; padding: 0 12px; border-radius: 18px; border: 1px solid var(--line-2); background: none; color: var(--cream-dim); font: 600 13.5px/1 var(--plate); cursor: pointer; }
+.fam-row button[aria-pressed="true"] { border-color: var(--sun); color: var(--sun); background: rgba(255, 179, 71, 0.12); }
+.fam-list[data-show="root"] [data-fam]:not([data-fam="root"]), .fam-list[data-show="tuber"] [data-fam]:not([data-fam="tuber"]), .fam-list[data-show="gourd"] [data-fam]:not([data-fam="gourd"]),
+.fam-list[data-show="herb"] [data-fam]:not([data-fam="herb"]), .fam-list[data-show="grain"] [data-fam]:not([data-fam="grain"]), .fam-list[data-show="legume"] [data-fam]:not([data-fam="legume"]) { display: none; }
+
+/* The almanac and Dot's book (almanac-ui.js) */
+.al-prog { margin: 8px 0 10px; }
+.sheet .al-prog p { margin: 0 0 5px; font-size: 15px; }
+.al-prog p b { font: 700 21px/1 var(--head); color: #d8ff9a; }
+.al-track { display: block; height: 7px; margin-bottom: 6px; border-radius: 4px; background: linear-gradient(90deg, #7fbf3f, #d8ff9a) 0 0 / var(--p) 100% no-repeat, rgba(12, 8, 5, 0.55); }
+.tw h3 small { font: 400 13px/1 var(--mono); color: var(--sun); letter-spacing: 0; }
+.sheet .al-about { margin: 0 0 7px; font-size: 13.5px; }
+.al-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; }
+.al-card { display: flex; flex-direction: column; align-items: stretch; gap: 5px; padding: 6px 6px 8px; border-radius: 14px; border: 1px solid var(--line); background: var(--wash); color: var(--cream); text-align: center; cursor: pointer; }
+.al-card b { flex: 1; font: 700 14px/1.12 var(--head); }
+.al-pic { display: block; aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: #2a1c18 center / cover; box-shadow: inset 0 0 0 1px rgba(255, 240, 210, 0.14); }
+.unknown > .al-pic { background-image: radial-gradient(circle at 50% 60%, rgba(255, 230, 190, 0.13), transparent 62%) !important; position: relative; }
+.unknown > .al-pic::after { content: '?'; position: absolute; inset: 0; display: grid; place-items: center; font: 700 30px/1 var(--head); color: rgba(255, 240, 210, 0.3); }
+.al-card.unknown { border-style: dashed; }
+.al-card.unknown b { color: var(--cream-dim); }
+.al-pips { display: flex; justify-content: center; gap: 3px; min-height: 5px; }
+.al-pips u { width: 5px; height: 5px; border-radius: 50%; background: #ffd27a; }
+.al-top { display: flex; align-items: center; gap: 14px; margin-right: 34px; }
+.al-top h2 { margin: 2px 0 6px; }
+.al-top .al-pips { justify-content: flex-start; }
+.al-pic.big { flex: none; width: 118px; box-shadow: 0 0 26px -4px var(--c); }
+.card > .al-pic.big { width: 168px; margin: 10px auto; }
+.al-facts { display: flex; flex-wrap: wrap; gap: 5px; }
+.al-facts span { padding: 4px 9px; border-radius: 9px; background: rgba(12, 8, 5, 0.4); font-size: 13.5px; }
+.al-traits em { display: inline-block; margin-right: 5px; padding: 2px 8px; border-radius: 9px; font: 600 13px/1.4 var(--plate); color: #20160c; background: #d8ff9a; }
+.al-hint { font-size: 17px; font-style: italic; }
+.al-tree { display: flex; align-items: flex-end; gap: 6px; }
+.al-tree > i, .al-up > i { flex: none; font: 700 17px/1 var(--head); color: var(--sun); }
+.al-tree > i { padding-bottom: 24px; }
+.al-half { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; }
+.al-up { display: flex; align-items: center; justify-content: center; gap: 3px; width: 100%; padding-bottom: 9px; margin-bottom: 3px; background: linear-gradient(var(--line-2), var(--line-2)) 50% 100% / 1px 9px no-repeat; }
+.al-leaf { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 0; border: 0; background: none; color: var(--cream); cursor: pointer; }
+.al-leaf .al-pic { width: 62px; }
+.al-leaf b { font: 600 13px/1.1 var(--plate); text-align: center; }
+.al-up .al-leaf { flex: 1; }
+.al-up .al-leaf .al-pic { width: 40px; border-radius: 8px; }
+.al-up .al-leaf b { font-size: 11px; }
+.al-up .unknown > .al-pic::after { font-size: 20px; }
+.al-leaf.none { justify-content: center; min-width: 62px; min-height: 62px; padding: 6px; border: 1.5px dashed var(--line-2); border-radius: 10px; color: var(--cream-dim); cursor: default; }
+.al-kids { display: flex; flex-wrap: wrap; gap: 10px; }
+.al-kids .al-leaf { width: 74px; }
+.tw-meal.far { opacity: 0.55; }

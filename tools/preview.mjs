@@ -21,7 +21,7 @@ writeFileSync(`${out}/app.css`, css);
 // Every picture, packed by the name the game asks for; big ones stand in from their phone copies.
 const walk = (d) => readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : [join(d, f)]));
 const pics = {};
-for (const f of [...walk('art/tex/sm'), ...walk('art/ads'), ...walk('art/paper'), ...walk('art/crops'), ...walk('art/map'), ...walk('art/tutorials'), 'art/nell-portrait.jpg']) if (MIME[extname(f)]) pics[f] = b64(f);
+for (const f of [...walk('art/tex/sm'), ...walk('art/ads'), ...walk('art/paper'), ...walk('art/crops'), ...walk('art/crop-models'), ...walk('art/map'), ...walk('art/tutorials'), 'art/nell-portrait.jpg']) if (MIME[extname(f)]) pics[f] = b64(f);
 const same = {};
 for (const f of walk('art/tex')) if (!f.includes('/sm/') && pics[f.replace('art/tex/', 'art/tex/sm/')]) same[f] = f.replace('art/tex/', 'art/tex/sm/');
 const packs = [{}];

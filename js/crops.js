@@ -1,5 +1,7 @@
 // Crop definitions. Times are in real hours of reactor-powered growth.
 // Player-facing text is Australian English.
+import { MORE_CROPS } from './crops-more.js';
+
 export const CROPS = {
   sparkbeet: {
     name: 'Sparkbeet',
@@ -135,7 +137,23 @@ export const CROPS = {
     blurb: 'The whole sky, on a stick. Pru cried, then asked for a cup of tea.', hint: 'Moonlight, and somewhere to dance.',
   },
 };
-// The spliced crops, in the order the almanac lists them.
-export const HYBRIDS = Object.keys(CROPS).filter((id) => CROPS[id].parents);
+Object.assign(CROPS, MORE_CROPS);
+// How many crosses deep a crop is: 0 for anything sold in the shop or found growing wild, 1 for two of
+// those crossed, and so on up to 5.
+export function depthOf(id) {
+  const c = CROPS[id];
+  return c.parents ? 1 + Math.max(...c.parents.map(depthOf)) : 0;
+}
+// What a tile of a crop should fetch for the time it takes. Slow crops pay more a harvest and less an
+// hour, and each cross is worth about a third more than the last. The first crops have hand-set prices
+// close to this; everything in crops-more.js gets its price from here.
+export function fairValue(growH, depth) { return 5 * growH ** 0.66 * 1.35 ** (Math.max(1, depth) - 1); }
+for (const id of Object.keys(MORE_CROPS)) CROPS[id].price = Math.max(1, Math.round(fairValue(CROPS[id].growH, depthOf(id)) / CROPS[id].yield));
 
-export const CROP_ORDER = ['zipcress', 'saltbush', 'sparkbeet', 'rattlebean', 'wheat', 'duskspud', 'lantern', 'prize', 'sherbetpea', 'miragemelon', 'embercorn', 'frostradish', ...HYBRIDS];
+// The spliced crops, in the order the almanac lists them, and the ones that turn up by themselves.
+export const HYBRIDS = Object.keys(CROPS).filter((id) => CROPS[id].parents).sort((a, b) => depthOf(a) - depthOf(b));
+export const STRAYS = Object.keys(CROPS).filter((id) => CROPS[id].stray);
+// Crops nobody sells until this farm has found or bred one.
+export const mustFind = (id) => !!(CROPS[id].parents || CROPS[id].stray);
+
+export const CROP_ORDER = ['zipcress', 'saltbush', 'sparkbeet', 'rattlebean', 'wheat', 'duskspud', 'lantern', 'prize', 'sherbetpea', 'miragemelon', 'embercorn', 'frostradish', ...STRAYS, ...HYBRIDS];

@@ -83,7 +83,7 @@ test('perks: the stall pays more, and the sprinkler tower doubles a watering', (
 
 test('splicing: every new crop can be bred, starting from what the shop sells', () => {
   const s = calm(); buildAll(s);
-  const can = new Set(CROP_ORDER.filter((id) => !CROPS[id].parents && CROPS[id].season == null && !CROPS[id].prize));
+  const can = new Set(CROP_ORDER.filter((id) => !CROPS[id].parents && !CROPS[id].prize));
   const pairs = new Set();
   let left = [...HYBRIDS];
   while (left.length) {
@@ -134,7 +134,7 @@ test('seasons help two families and slow nobody', () => {
   }
 });
 
-test('the kitchen: all twelve dishes are different pots, sell by the plate, and stop when they run out', () => {
+test('the kitchen: every dish is a different pot, sell by the plate, and stop when they run out', () => {
   assert.equal(new Set(T.MEALS.map((m) => [...m.pot].sort().join())).size, T.MEALS.length);
   const s = calm(); buildAll(s); s.econ.earned = 0; s.cash = 0;
   for (const m of T.MEALS) {
