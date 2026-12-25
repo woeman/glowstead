@@ -4,9 +4,15 @@
 // who looks at all of it and says what to do next.
 // Pure logic, no DOM and no 3D, tested in Node (tests/town.test.mjs). Every action simulates to t first.
 import { FIELD_POS, tileAtSquare } from './farmland.js';
-import { CROPS, CROP_ORDER, HYBRIDS } from './crops.js';
+import { CROPS, CROP_ORDER, HYBRIDS, depthOf, mustFind } from './crops.js';
+import { MEALS } from './meals.js';
+import { turnPages } from './almanac.js';
+import { lookForStray } from './strays.js';
 import { good, earn, seedPrice, inShop, buySeeds, RECIPES, canCook } from './economy.js';
 import { HAND_EVERY, townStudyLeft } from './town-state.js';
+import { glow, bounty, dollars, orderBonus, windfallBonus } from './works.js';
+import { orderLine } from './order-lines.js';
+import { storyAdvice, specialNeeds, nameOf } from './story.js';
 import {
   simulate, dayKey, plant, plantMany, isRipe, hoursLeft, growRate, favoured, book, seasonOf, SEASONS, SEASON_FAVOURS, HOUR, DAY,
 } from './state.js';
@@ -54,9 +60,9 @@ export const PROJECTS = [
     text: 'Jan has found enough pipe to do the lot. Do not ask Jan where the pipe was.', done: 'It ticks. It sprays. A magpie has claimed it.' },
   { id: 'bath', name: 'Swimming bath', need: 320, cash: 1600, goods: { duskspud: 60, lantern: 30 }, who: 'bruno', perk: 'Everyone is in a better mood: orders pay 10% more.',
     text: 'Twenty-five metres of cold green water and a sign about bombing. The town has wanted this since 1961.', done: 'Bruno blew the whistle once and has not stopped smiling.' },
-  { id: 'hall', name: 'Picture hall', need: 520, cash: 3000, goods: { rattlebean: 120, wheat: 160 }, who: 'viv', perk: 'A fourth order on the board.',
+  { id: 'hall', name: 'Picture hall', need: 520, cash: 8000, goods: { rattlebean: 120, wheat: 160 }, who: 'viv', perk: 'A fourth order on the board.',
     text: 'One screen, forty seats, a piano. Viv owns two films and is not sure about the second.', done: 'Opening night sold out. The whole town came, which is forty seats.' },
-  { id: 'station', name: 'Railway halt', need: 800, cash: 6000, goods: { lantern: 80, duskspud: 160, wheat: 240 }, who: 'stan', perk: 'Your crops reach the coast: orders pay 25% more again.',
+  { id: 'station', name: 'Railway halt', need: 1100, cash: 25000, goods: { lantern: 80, duskspud: 160, wheat: 240 }, who: 'stan', perk: 'Your crops reach the coast: orders pay 25% more again.',
     text: 'The line still runs. It just does not stop here. Stan has a flag, a whistle and a plan to change that.', done: 'The 4.10 stopped. People got off. One of them asked if this was the place with the glowing trees.' },
 ];
 export const projectById = (id) => PROJECTS.find((p) => p.id === id);
@@ -85,6 +91,8 @@ export function build(s, t, id) {
   for (const [g, n] of Object.entries(goodsFor(s, p))) s.crate[g] -= n;
   s.town.given = {};
   s.town.built[id] = t;
+  // The run at the first town down the line starts when the train does (idle.js).
+  if (id === 'station') { s.works.runFrom = s.econ.earned; s.works.runAt = t; }
   fillBoard(s, t);
   return true;
 }
@@ -93,17 +101,21 @@ export function build(s, t, id) {
 export const SWAP_H = 2; // an order can be swapped for another this often
 export function orderSlots(s) { return has(s, 'hall') ? 4 : 3; }
 export function payBonus(s) {
-  return (has(s, 'bath') ? 1.1 : 1) * (has(s, 'station') ? 1.25 : 1) * (1 + 0.04 * stars(s));
+  return (has(s, 'bath') ? 1.1 : 1) * (has(s, 'station') ? 1.25 : 1) * (1 + 0.04 * stars(s)) * orderBonus(s);
 }
 // What could be asked for: anything this farm can grow or make today. Slow crops wait until the
 // player has a few orders behind them.
 export function orderable(s, t) {
   const d = s.town.delivered;
+  // With dozens of odd crops about, most of the board still asks for everyday ones: only one order at a
+  // time (two on a four-order board) wants something this farm bred or found.
+  const odd = s.town.orders.filter((o) => CROPS[o.good] && mustFind(o.good)).length;
+  const oddRoom = odd < (orderSlots(s) > 3 ? 2 : 1);
   const out = CROP_ORDER.filter((id) => {
     const c = CROPS[id];
     if (c.prize) return false;
     if (id === 'zipcress') return d < 25;
-    if (c.parents) return !!s.town.found[id];
+    if (mustFind(id)) return oddRoom && !!s.town.found[id];
     if (c.season != null) return d >= 4 && c.season === seasonOf(t);
     return c.growH <= 3 || (c.growH <= 24 ? d >= 1 : c.growH <= 48 ? d >= 4 : d >= 7);
   });
@@ -112,17 +124,6 @@ export function orderable(s, t) {
   if (d >= 6 && s.econ.animals.chooks) out.push('bread');
   return out;
 }
-const WHY = {
-  merv: ['The stall looks bare and people have started making eye contact.', 'A bus is due. It has been due since March, but still.', 'Somebody asked if we had “anything”. I would like to say yes.', 'Stocktake. I found the stock. There was not any.'],
-  dot: ['The lunch crowd is six people and they are early.', 'Specials board says “ask”. They keep asking.', 'I have promised a pie to a man with a very long memory.', 'It’s for soup. Everything is for soup if you wait.'],
-  pru: ['For science. And tea.', 'Mine have started leaning towards the kettle. I need normal ones to compare.', 'I am proving someone wrong. He has passed on, but the principle stands.', 'I need a control group. Do not name them this time.'],
-  ilse: ['Dye. You will not believe the brown.', 'I trade boots for dinner. It has been a good week for boots.', 'My apprentice eats like a shearer. She is nine.', 'For the window display. People look at the food, then at their boots.'],
-  kev: ['New flavour. I’ll tell you after.', 'The freezer hums better when it is full.', 'Last batch set. That was the problem, it set.', 'It’s for a sundae. It’s Tuesday, but the name holds.'],
-  jan: ['The pump crew works for food. I am the pump crew.', 'I fixed the council’s pipe. They paid me in thanks.', 'Swapping it for a valve. It is a very good valve.', 'Nobody asks a plumber to lunch, so I bring my own.'],
-  bruno: ['Swim club barbecue. There are two of us, but we have ambitions.', 'You can’t dive on an empty stomach. You can’t dive on a full one. So, half.', 'Prizes for the bombing competition we do not have.', 'The kiosk needs something that is not a pie.'],
-  viv: ['Snacks for the late showing. The film has no sound, so nothing crunchy. Ignore that.', 'The critic is coming. It’s Merv. He has asked for a hat.', 'Something to throw at the villain.', 'For the interval. It’s longer than the film.'],
-  stan: ['The dining car has been running on biscuits.', 'For the coast. They have the sea, but they do not have these.', 'The driver will stop if there is lunch. That is the whole timetable.', 'Freight. I have always wanted to say freight.'],
-};
 const FIRST = [
   { good: 'saltbush', tiles: 2, who: 'merv', why: 'First thing off your farm in years. I’ll put it out the front where people can see it.' },
   { good: 'sparkbeet', tiles: 2, who: 'dot', why: 'I said I would never put beetroot on another burger. I have thought about it.' },
@@ -145,12 +146,14 @@ export function writeOrder(s, t) {
     tiles = Math.max(2, Math.min(45, Math.round((2 + level * 1.7) * (0.7 + 0.8 * h(2)))));
     const folk = ['merv', 'dot'].concat(PROJECTS.filter((p) => p.who && has(s, p.id)).map((p) => p.who));
     who = folk[Math.floor(h(3) * folk.length)];
-    why = WHY[who][Math.floor(h(4) * WHY[who].length)];
+    T.story.said[who] = (T.story.said[who] || 0) + 1;
+    why = orderLine(who, T.story.said[who], seedOf(s));
   }
   const c = CROPS[id];
   const qty = c ? tiles * c.yield : Math.max(2, Math.round(tiles / 2));
   // Orders pay well over the odds: half as much again, plus a bit for the trouble.
-  const pay = Math.round(good(id).price * qty * (1.5 + 0.3 * h(5)) + 5);
+  // Every chapter of a local's story you've seen through makes them pay 1% more.
+  const pay = Math.round((good(id).price * qty * (1.5 + 0.3 * h(5)) + 5) * (1 + 0.01 * (T.story.done[who] || 0)));
   const goodwill = Math.round(4 + Math.min(16, Math.sqrt(good(id).price * qty)));
   return { id: `o${k}`, good: id, qty, pay, goodwill, who, why, at: t };
 }
@@ -158,7 +161,8 @@ export function fillBoard(s, t) {
   while (s.town.orders.length < orderSlots(s)) s.town.orders.push(writeOrder(s, t));
   return s.town.orders;
 }
-export function orderPay(s, o) { return Math.round(o.pay * payBonus(s)); }
+// Orders keep pace with the farm: they pay by what a tile brings in and what it sells for.
+export function orderPay(s, o) { return Math.round(o.pay * payBonus(s) * glow(s) * bounty(s)); }
 export function canDeliver(s, o) { return (s.crate[o.good] || 0) >= o.qty; }
 // Hands an order over. Another goes up in its place. Every fifth order comes with a spark.
 export function deliverOrder(s, t, id) {
@@ -190,7 +194,7 @@ export function swapOrder(s, t, id) {
 }
 
 // ---------------------------------------------------------------- helping hands
-// Earned by studying (town-state.js), one for every five right answers. A hand halves what one order
+// One drops in about once a day (town-state.js), and studying brings more. A hand halves what one order
 // asks for, once an order, for the same pay; or brings a tenth of each crop the next place needs, up to
 // half of them. So study speeds the town up, and there's always some farming left to do.
 export const HAND_PLACE = 0.1;
@@ -232,6 +236,8 @@ export const TRAITS = {
   bright: { name: 'Bright', say: 'leaves more sparks', each: 'more sparks', from: ['tuber', 'legume'] },
 };
 export const TRAIT_MAX = 5;
+// Sparks a new crop takes, by how many crosses deep it is.
+export const CROSS_COST = [0, 2, 6, 10, 15, 20];
 export const PARENT_QTY = 3; // of each crop, from the crate
 const traitFrom = (id) => Object.keys(TRAITS).find((k) => TRAITS[k].from.includes(CROPS[id].family));
 export function hybridOf(a, b) {
@@ -243,7 +249,7 @@ export function splicePlan(s, a, b) {
   if (!CROPS[a] || !CROPS[b] || a === b || CROPS[a].prize || CROPS[b].prize) return null;
   const T = s.town;
   const hy = hybridOf(a, b);
-  if (hy && !T.found[hy]) return { kind: 'new', crop: hy, cost: CROPS[hy].parents.some((p) => CROPS[p].parents) ? 6 : 2 };
+  if (hy && !T.found[hy]) return { kind: 'new', crop: hy, cost: CROSS_COST[depthOf(hy)] };
   const trait = traitFrom(b);
   const now = ((T.strains[a] || {})[trait]) || 0;
   if (now >= TRAIT_MAX) return { kind: 'full', crop: a, trait, level: now, cost: 0 };
@@ -265,6 +271,8 @@ export function splice(s, t, a, b) {
   if (p.kind === 'new') {
     T.found[p.crop] = t;
     s.seeds[p.crop] = (s.seeds[p.crop] || 0) + NEW_SEEDS;
+    delete T.clues[p.crop];
+    turnPages(s);
   } else {
     T.strains[a] = Object.assign({}, T.strains[a], { [p.trait]: p.level });
   }
@@ -272,22 +280,8 @@ export function splice(s, t, a, b) {
 }
 
 // ---------------------------------------------------------------- the Galah's kitchen
-// Three things in a pot. Some pots are famous; the rest are Paddock Surprise.
-// base is what a plate of it sells for on top of the ingredients.
-export const MEALS = [
-  { id: 'floater', name: 'Beet Floater', pot: ['sparkbeet', 'sparkbeet', 'wheat'], worth: 2.1, hint: 'Merv keeps asking for beetroot twice, on something bready.', review: '“It floated. I respect it.”', text: 'A beetroot pie, face down in more beetroot. Served with a serviette and a look.' },
-  { id: 'damper', name: 'Midnight Damper', pot: ['wheat', 'wheat', 'saltbush'], worth: 2.3, hint: 'Campfire bread with a green sprig in it.', review: '“Tasted like a story my uncle tells.”', text: 'Cooked in the coals until it glows. Do not leave it in until it stops.' },
-  { id: 'smashed', name: 'Smashed Spud on Ghost Toast', pot: ['duskspud', 'wheat', 'saltbush'], worth: 2.3, hint: 'City people pay double for a flattened vegetable on bread, with a leaf.', review: '“Nineteen dollars. I’ve told everyone.”', text: 'The toast is there. You just have to trust it.' },
-  { id: 'parma', name: 'Parmageddon', pot: ['duskspud', 'rattlebean', 'wheat'], worth: 2.4, hint: 'Pub food without the chook: spud, bean and crumb.', review: '“It hangs off both sides of the plate and one side of the table.”', text: 'Half a paddock, crumbed. The other half is the chips.' },
-  { id: 'lamington', name: 'Lantern Lamington', pot: ['lantern', 'wheat', 'wheat'], worth: 2.5, hint: 'A cake you could read by.', review: '“The coconut is a rumour. The glow is not.”', text: 'Lights the table. Also lights the person who ate it, for about an hour.' },
-  { id: 'bisque', name: 'Billabong Bisque', pot: ['lantern', 'saltbush', 'rattlebean'], worth: 2.4, hint: 'Soup the colour of a waterhole: gourd, basil, beans.', review: '“Something looked back. Five stars.”', text: 'Stirred once, clockwise. Dot will not say what happens the other way.' },
-  { id: 'salad', name: 'Fifteen-Minute Salad', pot: ['zipcress', 'zipcress', 'saltbush'], worth: 2.2, hint: 'For a customer in a hurry. All leaves, mostly quick ones.', review: '“Finished before I sat down.”', text: 'Eat it before it grows back.' },
-  { id: 'rattle', name: 'Rattle and Hum', pot: ['rattlebean', 'rattlebean', 'sparkbeet'], worth: 2.3, hint: 'Beans, beans, and something electric.', review: '“I could hear my dinner from the car park.”', text: 'A stew you serve with a warning and a spoon with a rubber handle.' },
-  { id: 'thunderstew', name: 'Thunder Down Undercooked', pot: ['thunderbeet', 'duskspud', 'zipcress'], worth: 2.8, hint: 'Needs a beet that rumbles.', review: '“The weather followed me home.”', text: 'Ready when it stops arguing.' },
-  { id: 'moonpie', name: 'Moon Pie, Actual', pot: ['moonbasil', 'toastwheat', 'lantern'], worth: 3, hint: 'Moonlight in a crust that arrives already toasted.', review: '“I wept, but in a hospitality way.”', text: 'One slice each. The tide goes out when you cut it.' },
-  { id: 'gravyboat', name: 'The Gravy Boat', pot: ['gravybean', 'gravybean', 'maracaspud'], worth: 3, hint: 'Twice the gravy, and a potato that keeps time.', review: '“All aboard.”', text: 'Seaworthy. We checked.' },
-  { id: 'lastdisco', name: 'Last Disco at the Galah', pot: ['discogourd', 'frontbar', 'staticcress'], worth: 3.4, hint: 'A dance floor, a front bar, and something clinging to your jumper.', review: '“It was 1983 for about a minute.”', text: 'Revolves on the plate. Comes with a song nobody can name.' },
-];
+// Three things in a pot. Some pots are famous (all sixty are in meals.js); the rest are Paddock Surprise.
+export { MEALS };
 export const PLATES = 6; // plates to a pot
 export function menuSlots(s) { return has(s, 'icecream') ? 3 : 2; }
 const potKey = (pot) => [...pot].sort().join('+');
@@ -320,8 +314,10 @@ export function cookPot(s, t, pot) {
   const id = m ? m.id : 'surprise';
   const isNew = !!m && !T.meals[id];
   T.meals[id] = (T.meals[id] || 0) + 1;
-  if (isNew) { T.goodwill += 5; }
-  const dish = { id, name: m ? m.name : 'Paddock Surprise', price: platePrice(pot), left: PLATES, prog: 0 };
+  if (isNew) { T.goodwill += 5; turnPages(s); }
+  // Now and then a Paddock Surprise leaves a bean stuck to the pan.
+  if (!m) lookForStray(s, t, ['pan'], hash(seedOf(s) + 77, T.meals[id]));
+  const dish = { id, name: m ? m.name : 'Paddock Surprise', price: platePrice(pot), left: PLATES, prog: 0, plates: PLATES, needs: potNeeds(pot) };
   T.menu.push(dish);
   return { meal: m, dish, isNew };
 }
@@ -362,11 +358,12 @@ export function windfalls(s, t) { return s.town.forest.reduce((a, g) => a + wind
 export function gatherWindfalls(s, t) {
   const got = {};
   for (const g of s.town.forest) {
-    const n = windfallOf(g, t);
+    const n = windfallOf(g, t) * windfallBonus(s);
     if (!n) continue;
     got[g.crop] = (got[g.crop] || 0) + n;
     s.crate[g.crop] = (s.crate[g.crop] || 0) + n;
     g.got = t;
+    lookForStray(s, t, ['giant'], hash(seedOf(s) + g.slot, Math.floor(t / HOUR)));
   }
   return got;
 }
@@ -482,26 +479,39 @@ const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 export function tilesNeeded(s, o) {
   const c = CROPS[o.good];
   if (!c) return 0;
+  const each = Math.max(1, Math.floor(c.yield * bounty(s)));
   let coming = s.crate[o.good] || 0;
-  for (const p of s.fields) if (p.crop === o.good) coming += c.yield;
-  return Math.max(0, Math.ceil((o.qty - coming) / c.yield));
+  for (const p of s.fields) if (p.crop === o.good) coming += each;
+  return Math.max(0, Math.ceil((o.qty - coming) / each));
 }
+// The machines and the line have their own suggestions; idle.js, which is built on this file, hands them in.
+let foreman = null;
+export function setForeman(fn) { foreman = fn; }
 export function advice(s, t) {
+  const crew = foreman ? foreman(s, t) : {};
   const T = s.town;
   const F = s.fields;
   const out = [];
   const add = (id, say, label, act, more = {}) => out.push(Object.assign({ id, say, label, act }, more));
+  // The big moments go first, or a full crate and a full board of orders would hide them for good. Only
+  // the very first place waits its turn, because handing over the first orders is how you learn them.
   const ready = T.orders.find((o) => canDeliver(s, o));
-  if (ready) add('deliver', `${FOLK[ready.who].name}’s order is sitting in the crate. ${ready.qty} ${good(ready.good).name}, $${orderPay(s, ready)}.`, 'Deliver it', 'deliver', { order: ready.id });
   const P = nextProject(s);
-  if (P && !shortOf(s, P)) add(`build-${P.id}`, `We’ve got everything for the ${P.name.replace(/^The /, '')}. Shall we?`, 'Build it', 'build', { project: P.id });
+  const build = P && !shortOf(s, P) ? [`build-${P.id}`, `We’ve got everything for the ${P.name.replace(/^The /, '')}. Shall we?`, 'Build it', 'build', { project: P.id }] : null;
+  if (build && (!ready || T.built.stall)) add(...build);
+  if (crew.line) out.push(crew.line);
+  const post = storyAdvice(s);
+  out.push(...post.first); // letters come a few a day, so they can't crowd out the orders
+  if (ready) add('deliver', `${FOLK[ready.who].name}’s order is sitting in the crate. ${ready.qty} ${good(ready.good).name}, ${dollars(orderPay(s, ready))}.`, 'Deliver it', 'deliver', { order: ready.id });
+  if (build && ready && !T.built.stall) add(...build);
   const ripe = F.filter(isRipe).length;
-  if (ripe) add('harvest', ripe === 1 ? 'There’s one ripe out there. It’s waving.' : `${ripe} ripe and glowing. Go on, that’s the good bit.`, 'Harvest', 'harvest');
+  // With the Rustler about, a few ripe tiles are already being seen to.
+  if (ripe > (crew.picks || 0)) add('harvest', ripe === 1 ? 'There’s one ripe out there. It’s waving.' : `${ripe} ripe and glowing. Go on, that’s the good bit.`, 'Harvest', 'harvest');
   // A helping hand: finish an order with it if that does it, otherwise put it towards the next place.
   if (T.hands > 0) {
     const o = T.orders.find((x) => canHelpOrder(s, x) && (s.crate[x.good] || 0) >= Math.ceil(x.qty / 2));
-    if (o) add('hand', `You’ve earned a helping hand. It’d finish ${FOLK[o.who].name}’s order right now.`, 'Use it', 'handorder', { order: o.id });
-    else if (P && T.goodwill >= P.need && handBrings(s, P)) add('hand', `You’ve earned a helping hand. It’d bring some of the crops for the ${P.name.replace(/^The /, '')}.`, 'Use it', 'handplace');
+    if (o) add('hand', `There’s a helping hand going spare. It’d finish ${FOLK[o.who].name}’s order right now.`, 'Use it', 'handorder', { order: o.id });
+    else if (P && T.goodwill >= P.need && handBrings(s, P)) add('hand', `There’s a helping hand going spare. It’d bring some of the crops for the ${P.name.replace(/^The /, '')}.`, 'Use it', 'handplace');
     else if (T.hands >= 3) {
       const big = T.orders.filter((x) => canHelpOrder(s, x)).sort((x, y) => y.pay - x.pay)[0];
       if (big) add('hand', `There are ${T.hands} neighbours about with nothing to do. One could bring half of ${FOLK[big.who].name}’s order.`, 'Send one', 'handorder', { order: big.id });
@@ -510,7 +520,7 @@ export function advice(s, t) {
   const empties = F.filter((p) => !p.crop).length;
   if (empties) {
     // Plant for an order first: the soonest to be ready among those not already in the ground.
-    const want = T.orders.filter((o) => CROPS[o.good]).map((o) => ({ o, n: tilesNeeded(s, o) })).filter((x) => x.n > 0)
+    const want = T.orders.concat(specialNeeds(s)).filter((o) => CROPS[o.good]).map((o) => ({ o, n: tilesNeeded(s, o) })).filter((x) => x.n > 0)
       .sort((a, b) => CROPS[a.o.good].growH - CROPS[b.o.good].growH);
     for (const { o, n } of want) {
       const have = s.seeds[o.good] || 0;
@@ -518,21 +528,23 @@ export function advice(s, t) {
       const cost = buy ? seedPrice(o.good, t) * buy : 0;
       if (buy && (!inShop(o.good, t, s) || s.cash < cost)) continue;
       if (n > empties) continue;
-      add(`plant-${o.id}`, `${FOLK[o.who].name} wants ${o.qty} ${good(o.good).name}. ${plural(n, 'tile')} more would cover it.${buy ? ` Seed’s $${cost}.` : ''}`, buy ? `Buy and plant ${n}` : `Plant ${n}`, 'plantfor', { order: o.id });
+      add(`plant-${o.id}`, `${o.who === 'nell' ? 'I’d like' : `${nameOf(o.who)} wants`} ${o.qty} ${good(o.good).name}. ${plural(n, 'tile')} more would cover it.${buy ? ` Seed’s $${cost}.` : ''}`, buy ? `Buy and plant ${n}` : `Plant ${n}`, 'plantfor', { order: o.id });
       break;
     }
   }
+  if (crew.buy) out.push(crew.buy);
   const dry = F.filter((p) => p.crop && !isRipe(p) && !(p.wetUntil > t)).length;
   if (dry) add('water', `${dry === 1 ? 'One’s' : `${dry} are`} looking dry. A drink and they’ll grow half as fast again.`, 'Water all', 'water');
   const fall = windfalls(s, t);
-  if (fall >= 4) add('windfall', `The giants have been dropping things. ${fall} on the ground so far.`, 'Gather them', 'windfall');
+  if (fall >= 4 && !crew.fetches) add('windfall', `The giants have been dropping things. ${fall} on the ground so far.`, 'Gather them', 'windfall');
   if (has(s, 'kitchen') && T.menu.length === 0) {
     const m = MEALS.find((x) => T.meals[x.id] && canPot(s, x.pot));
     if (m) add('cook', `The Galah’s menu is empty and we can do a ${m.name}.`, 'Cook it', 'cook', { pot: m.pot });
     else if (CROP_ORDER.filter((id) => !CROPS[id].prize && (s.crate[id] || 0) >= PER_POT).length >= 2) add('pot', 'Dot’s grill is cold. Chuck three things in a pot and see what happens.', 'To the kitchen', 'tab', { tab: 'kitchen' });
   }
+  out.push(...post.later);
   const seeds = CROP_ORDER.reduce((a, id) => a + (s.seeds[id] || 0), 0);
-  if (empties >= 6 && seeds >= 4) add('fill', `${empties} tiles are still grass and there’s ${plural(seeds, 'seed')} in the tin.`, 'Plant more', 'plant');
+  if (empties >= 6 && empties > (crew.picks || 0) && seeds >= 4) add('fill', `${empties} tiles are still grass and there’s ${plural(seeds, 'seed')} in the tin.`, 'Plant more', 'plant');
   if (has(s, 'bench') && T.sparks >= 2) {
     const pair = HYBRIDS.map((id) => CROPS[id].parents).find(([a, b]) => { const p = splicePlan(s, a, b); return p && p.kind === 'new' && canSplice(s, a, b); });
     if (pair) add('splice', `${T.sparks} sparks in the jar, and Pru’s got that look. Something in the crate wants crossing.`, 'To the bench', 'tab', { tab: 'splice' });
@@ -546,12 +558,18 @@ export function advice(s, t) {
   if (P && T.goodwill >= P.need) {
     const S = shortOf(s, P);
     const g = S && Object.entries(S.goods)[0];
-    if (S) add('saving', `Next in town: ${P.name}. ${g ? `We’re ${g[1]} ${good(g[0]).name} short${S.cash ? ` and $${S.cash} shy` : ''}.` : `We’re $${S.cash} short.`}`, 'See the plan', 'tab', { tab: 'town' });
+    if (S) add('saving', `Next in town: ${P.name}. ${g ? `We’re ${g[1]} ${good(g[0]).name} short${S.cash ? ` and ${dollars(S.cash)} shy` : ''}.` : `We’re ${dollars(S.cash)} short.`}`, 'See the plan', 'tab', { tab: 'town' });
   }
-  // Nothing pressing: say when the next thing's ready, and point at study.
+  if (crew.ahead) out.push(crew.ahead);
+  // Nothing pressing: say when the next thing's ready. Study is only brought up with people who study
+  // (Will, Dec 25: the game stands on its own); everyone else is told to go and put the kettle on.
   let soon = null;
   for (const p of F) if (p.crop && !isRipe(p)) { const h = hoursLeft(p, t, growRate(s, p, t)); if (!soon || h < soon.h) soon = { h, id: p.crop }; }
   const lead = soon ? `All in hand. ${CROPS[soon.id].name} is next.` : 'All quiet.';
+  if (!s.study || !(s.study.tries > 0 || s.study.focusMin > 0)) {
+    add('rest', `${lead} Put the kettle on. The farm will keep.`, 'The Works', 'works', { hours: soon ? soon.h : null });
+    return out;
+  }
   const gap = P ? P.need - T.goodwill : 0;
   const ask = gap > 0 ? `${gap} more goodwill and we can start on the ${P.name.replace(/^The /, '')}. Every right answer is one.`
     : `Good time for a few questions${soon ? ' while it grows' : ''}. ${plural(HAND_EVERY - T.learn, 'right answer')} and somebody turns up to help.`;
@@ -567,11 +585,11 @@ export function snooze(s, t, id) {
   for (const [k, v] of Object.entries(s.town.snooze)) if (v < t) delete s.town.snooze[k];
   s.town.snooze[id] = t + SNOOZE_MIN * 60000;
 }
-// "Plant for this order": buys whatever seed is short and puts it in the first empty tiles, all in
+// "Plant for this order" (one on the board, or a special one from a letter): buys whatever seed is short and puts it in the first empty tiles, all in
 // the paddock with the most room so it lands in one patch.
 export function plantForOrder(s, t, id, roomiest) {
   simulate(s, t);
-  const o = s.town.orders.find((x) => x.id === id);
+  const o = s.town.orders.concat(specialNeeds(s)).find((x) => x.id === id);
   if (!o || !CROPS[o.good]) return null;
   const n = tilesNeeded(s, o);
   const empty = s.fields.map((p, i) => (p.crop ? -1 : i)).filter((i) => i >= 0);

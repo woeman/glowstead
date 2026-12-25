@@ -2,7 +2,7 @@
 
 A cosy farming game about a small farm, a fusion reactor and a town that needs feeding.
 
-Play it in a browser on a phone or a computer. A few locals with a shed and a clever computer cracked fusion. Plant glowing crops beside Mabel, the little reactor they built, and come back whenever suits you. She runs on her own, and the farm keeps growing while you're away.
+Play it in a browser on a phone or a computer. A few locals with a shed and a clever computer cracked fusion. Plant glowing crops beside Mabel, the little reactor they built, and come back whenever suits you. She runs on her own, and with a few machines from the Works the farm picks, plants and sells by itself while you're away.
 
 ## Adding art, music and words with other AIs
 
@@ -17,6 +17,7 @@ Add `?dev` to the address (http://localhost:8000/?dev) to open the time-travel t
 
 ## Tests
 - `node tests/sim.test.mjs` checks the farm's clock, fuel, growth and saving.
+- `npm test` runs every rules test, including `tests/idle.test.mjs` for the machines and the railway line.
 - `node tests/screens.cjs <folder>` plays through at phone and desktop sizes and saves screenshots (needs the game served on port 8123 and Playwright).
 
 ## Single-file preview

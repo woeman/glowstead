@@ -23,7 +23,10 @@
       "list": true,
       "ids": {
         "script": {
-          "file": "js/crops.js",
+          "file": [
+            "js/crops-more.js",
+            "js/crops.js"
+          ],
           "expr": "CROP_ORDER"
         }
       },

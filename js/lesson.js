@@ -278,8 +278,9 @@ export function openLesson(lesson, api = {}) {
         <div class="ct-medal" aria-hidden="true">${QUIZ.map((_, i) => `<i class="${i < quiz.right ? 'got' : ''}" style="--i:${i}"></i>`).join('')}</div>
         <p>${lesson.finish.line}</p>
         ${quiz.earned ? `<p class="ct-earned">+${quiz.earned} XP for the class competition, plus a study grant.</p>` : '<p class="muted">XP for this lesson is earned once, the first time through.</p>'}
-        <p>Want the full notes, with real Australian examples and more practice questions?</p>
-        <a class="btn ct-margin" href="${lesson.finish.url}" target="_blank" rel="noopener">${lesson.finish.link}</a>`;
+        <div class="ct-notes" hidden><p>Want the full notes, with real Australian examples and more practice questions?</p>
+        <a class="btn ct-margin" href="${lesson.finish.url}" target="_blank" rel="noopener">${lesson.finish.link}</a></div>`;
+      if (api.notes) api.notes().then((ok) => { const el = $('.ct-notes'); if (ok && el) el.hidden = false; });
       wirePictures(page);
       $('.ct-next').textContent = 'Back to the farm';
       $('.ct-next').disabled = false;

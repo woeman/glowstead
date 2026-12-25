@@ -1,5 +1,8 @@
 // The empty shape of everything the town keeps in a save (v1.2), and how an older save is given one.
 // Kept apart from town.js so state.js can use it without a circle of imports.
+// The locals' stories (story.js): when the next letter is due, letters waiting on the player, chapters
+// finished, when each local's last one was, what was said back, and how many order lines each has used.
+export function emptyStory() { return { next: 0, open: [], done: {}, at: {}, picks: {}, said: {} }; }
 export function emptyTown(t) {
   return {
     goodwill: 0, // what the locals think of you; opens the next thing on the town plan
@@ -18,12 +21,18 @@ export function emptyTown(t) {
     meals: {}, // dishes worked out so far: { id: times cooked }
     menu: [], // on at the Galah now: { id, name, price, left, prog }
     forest: [], // giants: { slot, crop, t }
-    hands: 0, // helping hands waiting to be used, earned by studying
+    hands: 0, // helping hands waiting to be used
+    handAt: t, // when a neighbour last dropped in (or would have)
     learn: 0, // right answers towards the next hand
     learnDay: '', // the day study last counted for the town, and how much that day
     learnN: 0,
     given: {}, // what helping hands have brought for the next place on the plan: { good: n }
+    tries: {}, // chances each stray has had to turn up (strays.js)
+    clues: {}, // parents Pru has named for crops not bred yet: { id: [parent, ...] }
+    pages: {}, // pages of the almanac and Dot's book already thanked for (almanac.js)
+    news: [], // finds waiting to be shown, however they came about
     snooze: {}, // Nell's suggestions put off for now: { id: until }
+    story: emptyStory(),
     since: t,
   };
 }
@@ -49,6 +58,20 @@ export function studyForTown(T, day, n) {
   return { goodwill: k, hands };
 }
 
+// A neighbour drops in about once a day to lend a hand, whether or not anyone is home, and three can be
+// waiting at once. So nobody has to study, or turn up daily, to have hands to use (Will, Dec 25: the
+// game stands on its own). Studying brings more. Returns how many turned up.
+export const DROP_IN_MS = 24 * 3600 * 1000;
+export const DROP_IN_MAX = 3;
+export function dropIn(T, t) {
+  const due = Math.floor((t - T.handAt) / DROP_IN_MS);
+  if (due < 1) return 0;
+  T.handAt += due * DROP_IN_MS;
+  const n = Math.max(0, Math.min(due, DROP_IN_MAX - T.hands));
+  T.hands += n;
+  return n;
+}
+
 const plain = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 // Fills in whatever a save is missing. A farm from before the town gets two sparks for its trouble.
 export function cleanTown(old, t) {
@@ -59,6 +82,10 @@ export function cleanTown(old, t) {
     if (Array.isArray(v) && !Array.isArray(out[k])) out[k] = v;
     else if (plain(v) && !plain(out[k])) out[k] = v;
     else if (typeof v === 'number' && !Number.isFinite(out[k])) out[k] = v;
+  }
+  out.story = Object.assign(emptyStory(), out.story);
+  for (const [k, v] of Object.entries(emptyStory())) {
+    if (Array.isArray(v) ? !Array.isArray(out.story[k]) : plain(v) ? !plain(out.story[k]) : !Number.isFinite(out.story[k])) out.story[k] = v;
   }
   return out;
 }
