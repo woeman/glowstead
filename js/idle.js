@@ -7,6 +7,7 @@ import {
   simulate, setCrew, reap, emptyPlot, strainOf, isRipe, growRate, book, START_CASH, HOUR,
 } from './state.js';
 import { good, earn, stallShare, glut, inShop, seedPrice } from './economy.js';
+import { specialNeeds } from './story.js';
 import { has, nextProject, goodsFor, tilesNeeded, gatherWindfalls, setForeman } from './town.js';
 import {
   WORKS, WORK_IDS, level, running, maxed, workCost, roverRate, vanRate, glow, bounty, plateRate, plateBonus, emptyWorks, startLevels, stopNeeds, stopAt, dollars,
@@ -42,7 +43,7 @@ function planner(s, t) {
     }).sort((a, b) => b.score - a.score);
   const want = {};
   if (s.town) {
-    for (const o of s.town.orders) if (CROPS[o.good]) want[o.good] = Math.max(want[o.good] || 0, tilesNeeded(s, o));
+    for (const o of s.town.orders.concat(specialNeeds(s))) if (CROPS[o.good]) want[o.good] = Math.max(want[o.good] || 0, tilesNeeded(s, o));
     const P = nextProject(s);
     if (P) for (const [id, n] of Object.entries(goodsFor(s, P))) if (CROPS[id]) want[id] = Math.max(want[id] || 0, tilesNeeded(s, { good: id, qty: n }));
   }
@@ -113,7 +114,7 @@ export const HOLD = 30;
 export function holdBack(s) {
   const keep = {};
   if (s.town) {
-    for (const o of s.town.orders) keep[o.good] = (keep[o.good] || 0) + o.qty;
+    for (const o of s.town.orders.concat(specialNeeds(s))) keep[o.good] = (keep[o.good] || 0) + o.qty;
     const P = nextProject(s);
     if (P) for (const [id, n] of Object.entries(goodsFor(s, P))) keep[id] = (keep[id] || 0) + n;
   }

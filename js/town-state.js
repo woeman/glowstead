@@ -1,5 +1,8 @@
 // The empty shape of everything the town keeps in a save (v1.2), and how an older save is given one.
 // Kept apart from town.js so state.js can use it without a circle of imports.
+// The locals' stories (story.js): when the next letter is due, letters waiting on the player, chapters
+// finished, when each local's last one was, what was said back, and how many order lines each has used.
+export function emptyStory() { return { next: 0, open: [], done: {}, at: {}, picks: {}, said: {} }; }
 export function emptyTown(t) {
   return {
     goodwill: 0, // what the locals think of you; opens the next thing on the town plan
@@ -25,6 +28,7 @@ export function emptyTown(t) {
     learnN: 0,
     given: {}, // what helping hands have brought for the next place on the plan: { good: n }
     snooze: {}, // Nell's suggestions put off for now: { id: until }
+    story: emptyStory(),
     since: t,
   };
 }
@@ -74,6 +78,10 @@ export function cleanTown(old, t) {
     if (Array.isArray(v) && !Array.isArray(out[k])) out[k] = v;
     else if (plain(v) && !plain(out[k])) out[k] = v;
     else if (typeof v === 'number' && !Number.isFinite(out[k])) out[k] = v;
+  }
+  out.story = Object.assign(emptyStory(), out.story);
+  for (const [k, v] of Object.entries(emptyStory())) {
+    if (Array.isArray(v) ? !Array.isArray(out.story[k]) : plain(v) ? !plain(out.story[k]) : !Number.isFinite(out.story[k])) out.story[k] = v;
   }
   return out;
 }

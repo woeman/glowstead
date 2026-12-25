@@ -52,6 +52,6 @@ let html = readFileSync('index.html', 'utf8')
   .replace(/<script type="importmap">[\s\S]*?<\/script>\s*/, '')
   .replace(/<script type="module" src="js\/main.js"><\/script>/, () => loader)
   .replace(/<link rel="preload"[^>]*woff2[^>]*>\s*/g, '')
-  .replace(/<title>[^<]*<\/title>/, '<title>Glowstead v1.4 preview</title>\n<meta name="claude:search" content="A private preview of Glowstead, a cosy 3D farming game set in inland Australia. Pick and plant glowing crops, fill orders, build up a small town, cook odd meals, splice seeds and grow giant plants.">\n<link rel="stylesheet" href="app.css">');
+  .replace(/<title>[^<]*<\/title>/, '<title>Glowstead preview</title>\n<meta name="claude:search" content="A private preview of Glowstead, a cosy 3D farming game set in inland Australia. Pick and plant glowing crops, fill orders, build up a small town, cook odd meals, splice seeds and grow giant plants.">\n<link rel="stylesheet" href="app.css">');
 writeFileSync(`${out}/index.html`, html);
 console.log(walk(out).map((f) => `${(statSync(f).size / 1e6).toFixed(2)} ${f}`).join('\n'));
