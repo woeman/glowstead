@@ -18,7 +18,8 @@ export function emptyTown(t) {
     meals: {}, // dishes worked out so far: { id: times cooked }
     menu: [], // on at the Galah now: { id, name, price, left, prog }
     forest: [], // giants: { slot, crop, t }
-    hands: 0, // helping hands waiting to be used, earned by studying
+    hands: 0, // helping hands waiting to be used
+    handAt: t, // when a neighbour last dropped in (or would have)
     learn: 0, // right answers towards the next hand
     learnDay: '', // the day study last counted for the town, and how much that day
     learnN: 0,
@@ -47,6 +48,20 @@ export function studyForTown(T, day, n) {
   T.learn -= hands * HAND_EVERY;
   T.hands += hands;
   return { goodwill: k, hands };
+}
+
+// A neighbour drops in about once a day to lend a hand, whether or not anyone is home, and three can be
+// waiting at once. So nobody has to study, or turn up daily, to have hands to use (Will, Dec 25: the
+// game stands on its own). Studying brings more. Returns how many turned up.
+export const DROP_IN_MS = 24 * 3600 * 1000;
+export const DROP_IN_MAX = 3;
+export function dropIn(T, t) {
+  const due = Math.floor((t - T.handAt) / DROP_IN_MS);
+  if (due < 1) return 0;
+  T.handAt += due * DROP_IN_MS;
+  const n = Math.max(0, Math.min(due, DROP_IN_MAX - T.hands));
+  T.hands += n;
+  return n;
 }
 
 const plain = (v) => !!v && typeof v === 'object' && !Array.isArray(v);

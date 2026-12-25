@@ -6,20 +6,21 @@ import {
   isRipe, isDormant, hoursLeft, growRate, loadLocal, saveLocal, clearLocal, serialise, parseSave,
   formatDuration, answer, startFocus, finishFocus, focusLeftMin, studyDays, dayKey,
   XP_RIGHT, XP_TRY, GRANT_RIGHT, GRANT_TRY, GRANT_FOCUS_PER_MIN,
-  SEASONS, seasonOf, weekIndex, fairOpen, nextFair, HANDS, ANIMALS, INSURE_PREMIUM, INSURE_PAYOUT, TRACTOR_PRICE,
+  SEASONS, seasonOf, weekIndex, fairOpen, nextFair, ANIMALS, INSURE_PREMIUM, INSURE_PAYOUT, TRACTOR_PRICE,
   soilWord, neighbours, yieldOf, list, loanRate, INCOME, COSTS, FIELD_POS, FIELDS, PADDOCKS, SPLITS,
   tilesOf, fieldOf, plantMany, waterMany, harvestMany, clearMany, splitPaddock,
 } from './state.js';
 import { spanOf, tileAtSquare, fieldBox, GRID } from './farmland.js';
 import { LANES, LANE_W } from './world/lanes.js';
 import {
-  good, sell, quote, demand, sellAllAtStall, stallValue, runnerSells, seedPrice, inShop, buySeeds, RECIPES, canCook, cook,
-  animalCount, buyAnimal, offers, acceptContract, deliver, insure, buyTractor, repay, hire, PRIZES, rivals, enterFair,
+  good, sell, quote, demand, sellAllAtStall, stallValue, seedPrice, inShop, buySeeds, RECIPES, canCook, cook,
+  animalCount, buyAnimal, offers, acceptContract, deliver, insure, buyTractor, repay, contractPay, PRIZES, rivals, enterFair,
   miseWants, miseRoom, supplyMise, MISE_PREMIUM, netWorth, totalXP, profile, gazette, outlook, glut, plantedShare,
   books, cashDays, balance, WHENS, THENS, MAX_RULES, ruleCode, checkRule, addRule, runRules,
   challengeFor, challengeDone, tryChallenge, querySQL, runQuery, QUERY_AGGS, QUERY_KINDS, CHALLENGE_XP,
 } from './economy.js';
 import { loadBank, decks, nextQuestion } from './study.js';
+import { shedDecks } from './shed-quiz.js';
 import { isOpen as lessonOpen } from './lesson.js';
 import { openCreditTutorial } from './tutorial-credit.js';
 import { openRiskTutorial } from './tutorial-risk.js';
@@ -28,6 +29,9 @@ import { randomBulletin } from './gags.js';
 import { musicOn, toggleMusic } from './music.js';
 import { sfx, sfxOn, toggleSfx } from './sfx.js';
 import { createTownUI } from './town-ui.js';
+import { createWorksUI } from './works-ui.js';
+import { glow, dollars, level, running } from './works.js';
+import { hourly } from './idle.js';
 import {
   fillBoard, starterPatch, nextProject, shortOf, handBrings, townStudyLeft, HAND_EVERY, TOWN_STUDY_DAY, FOCUS_PER_ANSWER,
 } from './town.js';
@@ -117,11 +121,10 @@ function save() {
   try { store.setItem('glowstead-profile', JSON.stringify(profile(state, state.lastVisit))); } catch (e) { /* fine */ }
 }
 
-// Bring the farm up to now. The market runner, if hired, sells in good weeks.
+// Bring the farm up to now, machines and all, then run the shed computer's rules.
 function tick() {
   const t = now(state);
   const r = simulate(state, t);
-  r.runner = runnerSells(state, t);
   r.rules = runRules(state, t);
   return r;
 }
@@ -278,7 +281,8 @@ function localHour(t) {
 
 // Keep the farm ticking while the page is open.
 setInterval(() => {
-  simulate(state, now(state));
+  const r = simulate(state, now(state));
+  if (r.hours < 0.05) showRound(r);
   updateHUD();
   if (sheetFor) refreshSheet();
 }, 1000);
@@ -295,7 +299,11 @@ function updateHUD() {
   $('fuelFill').classList.toggle('low', fuelFrac < 0.2);
   const dormant = isDormant(state);
   $('fuelBtn').classList.toggle('dormant', dormant);
-  $('fuelText').textContent = window.innerWidth < 600 ? 'On' : 'Running';
+  const rate = hourly(state, t);
+  $('fuelText').textContent = rate >= 1 ? `${dollars(rate)}/h` : window.innerWidth < 600 ? 'On' : 'Running';
+  $('worksDue').hidden = !worksUI.ready();
+  worksUI.tick();
+  $('studyBtn').hidden = !studyShown();
   const d = new Date(t);
   const time = d.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' });
   const wx = scene.weather();
@@ -319,8 +327,8 @@ function updateHUD() {
   const due = townUI.ready();
   $('townDue').hidden = !due;
   $('townDue').textContent = due;
-  $('officeCash').textContent = `$${Math.round(state.cash)}`;
-  $('actOffice').setAttribute('aria-label', `Farm office. Cash $${Math.round(state.cash)}`);
+  $('officeCash').textContent = dollars(state.cash);
+  $('actOffice').setAttribute('aria-label', `Farm office. Cash ${dollars(state.cash)}`);
   if (!$('dev').hidden) updateDev();
 }
 
@@ -588,21 +596,22 @@ function seedButtons(onPick, plot) {
 // Re-draws the open sheet. Skips if nothing changed, so buttons stay put.
 let lastSheetKey = '';
 function refreshSheet(force) {
-  if (!sheetFor || sheetFor.kind === 'plantAll' || sheetFor.kind === 'study' || sheetFor.kind === 'office' || sheetFor.kind === 'town' || sheetFor.kind === 'pick') return;
+  if (!sheetFor || sheetFor.kind === 'plantAll' || sheetFor.kind === 'study' || sheetFor.kind === 'office' || sheetFor.kind === 'town' || sheetFor.kind === 'works' || sheetFor.kind === 'pick') return;
   if (sheetFor.kind === 'field') { drawField(force); return; }
   const t = now(state);
   if (sheetFor.kind === 'reactor') {
-    const key = `r${Math.floor(state.fuel * 6)}`;
+    const key = `r${Math.floor(t / 20000)}`;
     if (!force && key === lastSheetKey) return;
     lastSheetKey = key;
     const dormant = isDormant(state);
     showSheet(`<h2>Mabel, the farm reactor</h2>
       <div class="bar fuelbar"><span style="width:${(state.fuel / FUEL_MAX_H) * 100}%"></span></div>
       <p><b>Running.</b> She looks after herself now: the farm grows day and night, whether you're here or not.</p>
-      <p class="muted">Study is still here, for you: every right answer earns XP and a small study grant from the co-op.</p>
+      <p>The farm is earning about <b>${dollars(hourly(state, t))} an hour</b> by itself, and what it sells is worth <b>×${glow(state).toFixed(2)}</b> the usual.</p>
+      <p class="muted">Tuning her, lighting towns down the line and a good name with the locals all push that up.</p>
       <p class="quip">A fusion reactor the size of a water tank, built in a shed. Hums when she's happy, which is most of the time.</p>
-      <div class="row"><button class="btn" id="sheetRefuel">Study</button></div>`);
-    $('sheetRefuel').onclick = openStudy;
+      <div class="row"><button class="btn" id="sheetWorks">The Works</button></div>`);
+    $('sheetWorks').onclick = () => worksUI.open('works');
     return;
   }
   const i = sheetFor.i;
@@ -741,45 +750,53 @@ function studyLine() {
   return `<b>${st.xp.toLocaleString('en-AU')} XP</b> · $${(st.grant || 0).toFixed(2)} in study grants · studied on ${studyDays(state)} day${studyDays(state) === 1 ? '' : 's'}`;
 }
 
+// Margin's course questions if they can be reached, and the shed quiz always. Nothing waits on Margin.
 function drawStudy() {
   if (studyTab === 'f') { drawFocus(); return; }
   if (!studyBank) {
-    showSheet(`${studyHead()}<p class="muted" id="stLoad">Fetching the course questions…</p>`);
+    showSheet(`${studyHead()}<p class="muted" id="stLoad">Fetching the questions…</p>`);
     wireStudyTabs();
-    loadBank().then((b) => {
-      studyBank = { b, decks: decks(b) };
-      if (sheetFor && sheetFor.kind === 'study' && studyTab === 'q') drawStudy();
-    }).catch(() => {
-      const el = $('stLoad');
-      if (el) el.innerHTML = "Couldn't reach the course questions. Check you're online, then try again. <button class=\"btn ghost small\" id=\"stRetry\">Try again</button>";
-      const r = $('stRetry');
-      if (r) r.onclick = drawStudy;
-    });
+    loadBank().then((b) => ({ margin: true, decks: decks(b).map((d) => Object.assign(d, { bank: b })).concat(shedDecks()) }))
+      .catch(() => ({ margin: false, decks: shedDecks() }))
+      .then((bank) => {
+        studyBank = bank;
+        if (sheetFor && sheetFor.kind === 'study' && studyTab === 'q') drawStudy();
+      });
     return;
   }
   const ds = studyBank.decks;
-  const pickId = state.study.deck && ds.some((d) => d.id === state.study.deck) ? state.study.deck : ds[0] && ds[0].id;
+  const pickId = ds.some((d) => d.id === state.study.deck) ? state.study.deck : ds[0].id;
   const groups = {};
   for (const d of ds) (groups[d.subject] = groups[d.subject] || []).push(d);
   const select = `<label class="st-deck"><span>Questions from</span><select id="stDeck">${Object.entries(groups).map(([g, list]) => `<optgroup label="${esc(g)}">${list.map((d) => `<option value="${esc(d.id)}" ${d.id === pickId ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</optgroup>`).join('')}</select></label>`;
   showSheet(`${studyHead()}${select}
     <div id="stQ" class="st-q"></div>
-    <p class="muted st-sit" id="stSit">${sittingLine()}</p>`);
+    <p class="muted st-sit" id="stSit">${sittingLine()}</p>
+    ${studyBank.margin ? '<div class="row"><button class="btn ghost small" id="stTour">Economics tour in Margin (inflation and jobs)</button></div>'
+    : '<p class="muted">The course questions come from Margin, which can’t be reached just now, so this is the shed quiz. <button class="btn ghost small" id="stRetry">Try Margin again</button></p>'}`);
   wireStudyTabs();
   $('stDeck').onchange = (e) => { state.study.deck = e.target.value; save(); askQuestion(); };
-  state.study.deck = pickId;
+  if ($('stRetry')) $('stRetry').onclick = () => { studyBank = null; drawStudy(); };
+  // Margin's guided macro tour (AD/AS told through Glowstead and Mise); #tour-glowstead makes its back link return here.
+  if ($('stTour')) $('stTour').onclick = () => {
+    location.href = location.hostname === 'woeman.github.io'
+      ? new URL('../margin/#tour-glowstead', location.href).href
+      : 'https://woeman.github.io/margin/#tour-glowstead';
+  };
   if (studyQ && studyQ.deck === pickId && !studyQ.done) showQuestion();
   else askQuestion();
 }
 
+// Grants grow with what the farm's goods sell for (glow), so they never stop being worth having.
+function grantText(n) { const v = n * glow(state); return v < 100 ? `$${v % 1 ? v.toFixed(2) : v}` : dollars(v); }
 function sittingLine() {
-  if (!sitting.tries) return `Each right answer: +${XP_RIGHT} XP, a $${GRANT_RIGHT} study grant and a point of goodwill in town. A wrong one still earns ${XP_TRY} XP and $${GRANT_TRY.toFixed(2)}.`;
+  if (!sitting.tries) return `Each right answer: +${XP_RIGHT} XP, a ${grantText(GRANT_RIGHT)} study grant and a point of goodwill in town. A wrong one still earns ${XP_TRY} XP and ${grantText(GRANT_TRY)}.`;
   return `This sitting: ${sitting.right} of ${sitting.tries} right, +${sitting.xp} XP, +$${sitting.cash.toFixed(2)} in grants.`;
 }
 
 function askQuestion() {
   const deck = studyBank.decks.find((d) => d.id === state.study.deck) || studyBank.decks[0];
-  const q = nextQuestion(studyBank.b, deck);
+  const q = nextQuestion(deck.bank, deck);
   studyQ = q ? { ...q, deck: deck.id, done: false, picked: -1 } : null;
   showQuestion();
 }
@@ -789,7 +806,7 @@ function showQuestion() {
   if (!el) return;
   const Q = studyQ;
   if (!Q) { el.innerHTML = '<p class="muted">No questions in this deck yet.</p>'; return; }
-  // Margin's questions are written as HTML (bold, fractions and the like), so they go in as they are.
+  // The questions are written as HTML (bold, fractions and the like), so they go in as they are.
   el.innerHTML = `<div class="st-topic">${esc(Q.title)}</div><div class="st-qq">${Q.q}</div>
     ${Q.o.map((o, i) => `<button class="opt${Q.done ? (i === Q.a ? ' right' : i === Q.picked ? ' wrong' : '') : ''}" data-i="${i}" ${Q.done ? 'disabled' : ''}><span class="k">${'ABCD'[i] || ''}</span><span>${o}</span></button>`).join('')}
     ${Q.done ? `<div class="st-x"><b>${Q.picked === Q.a ? 'Correct.' : 'Not quite.'}</b> ${Q.x || ''}</div><div class="row"><button class="btn" id="stNext">Next question</button></div>` : ''}`;
@@ -827,7 +844,7 @@ function drawFocus() {
   if (!f) {
     showSheet(`${studyHead()}
       <p>Put the phone down and study from your notes, the textbook or the tutorial sheet. Come back when the time is up.</p>
-      <p class="muted">Every minute is 1 XP and ${Math.round(GRANT_FOCUS_PER_MIN * 100)}c of study grant, up to two hours a day, and every ${FOCUS_PER_ANSWER} minutes counts as one right answer for the town. Answers earn more, because they show what you know.</p>
+      <p class="muted">Every minute is 1 XP and ${grantText(GRANT_FOCUS_PER_MIN)} of study grant, up to two hours a day, and every ${FOCUS_PER_ANSWER} minutes counts as one right answer for the town. Answers earn more, because they show what you know.</p>
       <div class="row st-mins">${[10, 25, 45].map((m) => `<button class="btn ghost" data-min="${m}">${m} min</button>`).join('')}</div>`);
     wireStudyTabs();
     $('sheet').querySelectorAll('[data-min]').forEach((b) => {
@@ -909,7 +926,8 @@ function doHarvestOne(i) {
   }
 }
 
-$('actRefuel').onclick = openStudy;
+$('actWorks').onclick = () => worksUI.open('works');
+$('studyBtn').onclick = openStudy;
 $('fuelBtn').onclick = openReactor;
 
 // The bottom bar works on the whole farm at once: every paddock.
@@ -1147,7 +1165,10 @@ const townUI = createTownUI({
   water: () => $('actWater').onclick(),
   plant: () => $('actPlant').onclick(),
   study: openStudy,
-  coins: (n) => { lively = performance.now() + 1200; const r = $('actOffice').getBoundingClientRect(); const el = document.createElement('div'); el.className = 'float'; el.textContent = `+$${n}`; el.style.left = `${r.left + r.width / 2}px`; el.style.top = `${r.top}px`; el.style.setProperty('--glow', '#ffd27a'); $('floats').appendChild(el); setTimeout(() => el.remove(), 1800); },
+  works: (tab) => worksUI.open(tab),
+  buyWork: (k) => worksUI.buy(k),
+  office: (tab) => openOffice(tab),
+  coins: (n) => { lively = performance.now() + 1200; const r = $('actOffice').getBoundingClientRect(); const el = document.createElement('div'); el.className = 'float'; el.textContent = `+${dollars(n)}`; el.style.left = `${r.left + r.width / 2}px`; el.style.top = `${r.top}px`; el.style.setProperty('--glow', '#ffd27a'); $('floats').appendChild(el); setTimeout(() => el.remove(), 1800); },
   planted: (r) => { splash(r.tiles, 'plant'); persistOnce(); },
   // The empty tiles of the paddock with the most room, so an order goes in as one patch.
   roomiest: (n) => {
@@ -1155,6 +1176,37 @@ const townUI = createTownUI({
     return best && best.length >= n ? best.slice(0, n) : null;
   },
 });
+// ---------- the Works: the machines and the line ----------
+const worksUI = createWorksUI({
+  esc, toast, haptic,
+  state: () => state,
+  now: () => now(state),
+  save, updateHUD,
+  isOpen: () => !!(sheetFor && sheetFor.kind === 'works'),
+  openSheet: () => { if (sheetFor && sheetFor.kind !== 'works') closeSheet(); if (showcase) setShowcase(false); selected = -1; sheetFor = { kind: 'works' }; },
+  show: showSheet,
+  close: closeSheet,
+  modal: showModal,
+  closeModal,
+  town: () => townUI.open('town'),
+});
+// What the machines just did, while you're watching: a few of the picked crops fly home and the
+// van's money floats up. Nothing to tap and nothing to read.
+function showRound(r) {
+  if (document.hidden || calm || picking || !$('modal').hidden || !$('paper').hidden || lessonOpen()) return;
+  for (const [i, id] of (r.tiles || []).slice(0, 5)) flyHome(i, CROPS[id].glow);
+  if (r.vanPaid >= 1 && !sheetFor) {
+    const at = $('actOffice').getBoundingClientRect();
+    const el = document.createElement('div');
+    el.className = 'float';
+    el.textContent = `+${dollars(r.vanPaid)}`;
+    el.style.left = `${at.left + at.width / 2}px`;
+    el.style.top = `${at.top}px`;
+    el.style.setProperty('--glow', '#ffd27a');
+    $('floats').appendChild(el);
+    setTimeout(() => el.remove(), 1800);
+  }
+}
 // When everything ripe is in one or two paddocks, Nell hands you the picking; a whole farm of it sweeps in.
 function bestToPick() {
   const n = FIELDS.map((F) => [F.f, tilesOf(F.f).filter((i) => isRipe(state.fields[i])).length]).filter((x) => x[1]);
@@ -1396,7 +1448,7 @@ function wireFieldActions(ids, fs, redraw) {
 // ---------- the farm office: selling, the shop, the kitchen, animals, deals and the fair ----------
 // Every part is a short list of rows with one or two buttons. Nothing here needs typing.
 let officeTab = 'fields';
-const money = (n) => `$${Math.round(n).toLocaleString('en-AU')}`;
+const money = dollars;
 function openOffice(tab) {
   haptic(8);
   fieldPlanting = false;
@@ -1420,7 +1472,7 @@ function drawOffice() {
   const E = state.econ;
   const tabs = [['fields', 'Fields'], ['sell', 'Market'], ['shop', 'Shop'], ['kitchen', 'Kitchen'], ['animals', 'Animals'], ['deals', 'Deals'], ['fair', 'Fair'], ['books', 'Books'], ['computer', 'Computer']];
   const head = `<h2>Farm office</h2>
-    <p class="of-sum"><span>Cash <b>${money(state.cash)}</b></span><span>Worth <b>${money(netWorth(state))}</b></span><span>XP <b>${totalXP(state)}</b></span></p>
+    <p class="of-sum"><span>Cash <b>${money(state.cash)}</b></span><span>Worth <b>${money(netWorth(state))}</b></span><span>Earning <b>${money(hourly(state, t))}/h</b></span>${state.study.xp ? `<span>XP <b>${totalXP(state)}</b></span>` : ''}</p>
     <p class="muted of-season">${SEASONS[seasonOf(t)]}, week ${((weekIndex(t) % 2) + 2) % 2 + 1} of 2.${fairOpen(t) ? ' <b>The county fair is on.</b>' : ''}</p>
     <div class="seg of-tabs">${tabs.map(([k, n]) => `<button data-t="${k}" aria-pressed="${officeTab === k}">${n}</button>`).join('')}</div>`;
   const body = { fields: officeFields, sell: officeSell, shop: officeShop, kitchen: officeKitchen, animals: officeAnimals, deals: officeDeals, fair: officeFair, books: officeBooks, computer: officeComputer }[officeTab](t, E);
@@ -1588,7 +1640,7 @@ function officeSell(t) {
     <p>The cash rate is reviewed ${O.reviewIn === 1 ? 'next week' : `in ${O.reviewIn} weeks`}. ${O.rateMove === 'hold' ? 'Economists expect it to hold.' : `Economists expect it to go ${O.rateMove}.`}</p>
     <p>Blake's restaurant will want ${O.blake.map((id) => esc(good(id).name)).join(', ')} next week.</p></div></div>`;
   const prices = CROP_ORDER.filter((id) => !CROPS[id].prize && knownCrop(id)).concat(['egg', 'milk', 'pear', 'flour', 'bread', 'cheese', 'soup'])
-    .map((id) => `<span class="pr"><b>${esc(good(id).name)}</b> ${money(good(id).price * demand(t, id) * glut(state, id))} ${trend(demand(t, id))}</span>`).join('');
+    .map((id) => `<span class="pr"><b>${esc(good(id).name)}</b> ${money(good(id).price * demand(t, id) * glut(state, id) * glow(state))} ${trend(demand(t, id))}</span>`).join('');
   const items = Object.entries(state.crate).filter(([, n]) => n > 0);
   const wants = miseWants(t);
   const rows = items.map(([id, n]) => {
@@ -1597,7 +1649,7 @@ function officeSell(t) {
     const bq = Math.min(n, miseRoom(state, t, id));
     return row(`${esc(g.name)} <span class="of-n">×${n}</span>`, `Market this week ${trend(demand(t, id))}`,
       ob('stall', id, `Stall ${money(quote(state, t, id, n, 'stall'))}`) + ob('market', id, `Market ${money(quote(state, t, id, n, 'market'))}`)
-      + (blake ? ob('blake', id, `Blake ${money(Math.round(g.price * MISE_PREMIUM * bq))}`, true, 'of-blake') : ''));
+      + (blake ? ob('blake', id, `Blake ${money(Math.round(g.price * MISE_PREMIUM * glow(state) * bq))}`, true, 'of-blake') : ''));
   }).join('');
   const pk = state.econ.pumpkins.length ? `<p class="muted">${state.econ.pumpkins.length} prize pumpkin${state.econ.pumpkins.length > 1 ? 's' : ''} waiting for the fair (heaviest ${Math.max(...state.econ.pumpkins)} kg).</p>` : '';
   return {
@@ -1617,7 +1669,7 @@ function officeShop(t, E) {
   const rows = ids.map((id) => {
     const c = CROPS[id];
     const odd = c.season != null ? ' <span class="of-tag">this season only</span>' : '';
-    return row(`${cropArt(id)}${esc(c.name)}${odd}`, `${formatDuration(c.growH)} · sells ~${money(c.price)} · you have ${state.seeds[id] || 0}`,
+    return row(`${cropArt(id)}${esc(c.name)}${odd}`, `${formatDuration(c.growH)} · sells ~${money(c.price * glow(state))} · you have ${state.seeds[id] || 0}`,
       ob('seed', `${id}:1`, `1 for ${money(seedPrice(id, t))}`, state.cash >= seedPrice(id, t)) + ob('seed', `${id}:5`, `5 for ${money(seedPrice(id, t) * 5)}`, state.cash >= seedPrice(id, t) * 5)
       + (cardFor(id) ? ob('card', id, 'Crop card', true, 'ghost') : ''));
   }).join('');
@@ -1639,7 +1691,7 @@ function officeShop(t, E) {
 function officeKitchen() {
   const rows = Object.entries(RECIPES).map(([rid, R]) => {
     const needs = Object.entries(R.needs).map(([id, n]) => `${n} ${esc(good(id).name)} (${state.crate[id] || 0})`).join(' + ');
-    return row(`${esc(R.name)}`, `${needs} → 1 ${esc(good(R.makes).name)}, worth ~${money(good(R.makes).price)}`, ob('cook', rid, 'Make', canCook(state, rid)) + ob('cookAll', rid, 'All', canCook(state, rid)));
+    return row(`${esc(R.name)}`, `${needs} → 1 ${esc(good(R.makes).name)}, worth ~${money(good(R.makes).price * glow(state))}`, ob('cook', rid, 'Make', canCook(state, rid)) + ob('cookAll', rid, 'All', canCook(state, rid)));
   }).join('');
   return {
     html: `${rows}<p class="muted">Turning raw crops into food is worth more than selling them raw. Eggs and milk come from the animals.</p>`,
@@ -1666,10 +1718,9 @@ function officeAnimals(t, E) {
 function officeDeals(t, E) {
   const open = E.contracts.filter((c) => !c.done);
   const taken = new Set(E.contracts.map((c) => c.id));
-  const offerRows = offers(t).filter((o) => !taken.has(o.id)).map((o) => row(`${o.qty} ${esc(good(o.good).name)} for ${money(o.price)}`, `Deliver by Sunday night. Miss it and the fee is ${money(o.price * 0.1)}.`, ob('accept', o.id, 'Accept'))).join('');
-  const openRows = open.map((c) => row(`${c.qty} ${esc(good(c.good).name)} for ${money(c.price)}`, `You have ${state.crate[c.good] || 0}. Due ${c.week === weekIndex(t) ? 'Sunday night' : 'now'}.`, ob('deliver', c.id, 'Deliver', (state.crate[c.good] || 0) >= c.qty))).join('');
+  const offerRows = offers(t).filter((o) => !taken.has(o.id)).map((o) => row(`${o.qty} ${esc(good(o.good).name)} for ${money(contractPay(state, o))}`, `Deliver by Sunday night. Miss it and the fee is ${money(o.price * 0.1)}.`, ob('accept', o.id, 'Accept'))).join('');
+  const openRows = open.map((c) => row(`${c.qty} ${esc(good(c.good).name)} for ${money(contractPay(state, c))}`, `You have ${state.crate[c.good] || 0}. Due ${c.week === weekIndex(t) ? 'Sunday night' : 'now'}.`, ob('deliver', c.id, 'Deliver', (state.crate[c.good] || 0) >= c.qty))).join('');
   const covered = E.insured === weekIndex(t);
-  const hands = Object.entries(HANDS).map(([k, H]) => row(esc(H.name), `${money(H.wage)} a week. ${esc(H.blurb)}`, E.hands[k] ? ob('fire', k, 'Let go', true, 'ghost') : ob('hire', k, 'Hire', state.cash >= H.wage))).join('');
   return {
     html: `<h3>Forward contracts</h3>${openRows}${offerRows || (openRows ? '' : '<p class="muted">No more offers this week.</p>')}
       <p class="muted">A fixed price now, whatever the market does.</p>
@@ -1682,7 +1733,7 @@ function officeDeals(t, E) {
         E.loan > 0 ? ob('repay', '50', 'Repay $50', state.cash >= 1) + ob('repay', 'all', 'Repay all', state.cash >= 1) : '')
         : row(`Tractor ${money(TRACTOR_PRICE)}`, `One more crop from every harvest. Pay cash, or borrow at ${(loanRate(t) * 100).toFixed(1)}% a week.`, ob('tractor', 'cash', 'Pay cash', state.cash >= TRACTOR_PRICE) + ob('tractor', 'loan', 'Borrow'))}
       ${row('Lesson: paying for a harvester', `Consumer credit, week 9. 0% deals, loans, cards and saving, in 10 short cards.${lessonsDone('credit') ? ' Done.' : ''}`, ob('lesson', 'credit', lessonsDone('credit') ? 'Again' : 'Start'))}
-      <h3>Farmhands</h3>${hands}`,
+      <p class="muted">The picker and the market runner have hung up their hats. The machines in the Works do their jobs now, and they don’t want wages.</p>`,
     act: {
       accept: (id) => { const o = offers(now(state)).find((x) => x.id === id); if (o && acceptContract(state, now(state), o)) officeAct('Contract signed with the co-op.'); },
       deliver: (id) => { if (deliver(state, now(state), id)) officeAct('Delivered. The co-op paid up.'); },
@@ -1691,8 +1742,6 @@ function officeDeals(t, E) {
       tractor: (how) => { if (buyTractor(state, now(state), how === 'loan')) officeAct(how === 'loan' ? 'Tractor bought on a loan.' : 'Tractor bought outright.'); },
       repay: (v) => { const d = repay(state, now(state), v === 'all' ? Infinity : 50); if (d) officeAct(`Repaid ${money(d)}.`); },
       lesson: (id) => startLesson(id, () => drawOffice()),
-      hire: (k) => { if (hire(state, now(state), k, true)) officeAct(`Hired a ${HANDS[k].name.toLowerCase()}. First week paid.`); },
-      fire: (k) => { hire(state, now(state), k, false); officeAct(`Your ${HANDS[k].name.toLowerCase()} is off to another farm.`); },
     },
   };
 }
@@ -1710,7 +1759,7 @@ function officeFair(t, E) {
     <p class="muted">${best ? `Your heaviest pumpkin so far is ${best} kg.` : 'A Prize Pumpkin takes a week to grow. Rich soil and watering make it heavier.'}</p>`;
   const rib = E.ribbons.length ? `<h3>Ribbons</h3><p>${E.ribbons.map((r) => `${esc(r.ribbon)} (${r.kg} kg)`).join(', ')}</p>` : '';
   return {
-    html: `${html}<p class="muted">Prizes: ${PRIZES.map(money).join(', ')} for first, second and third.</p>${rib}`,
+    html: `${html}<p class="muted">Prizes: ${PRIZES.map((p) => money(p * glow(state))).join(', ')} for first, second and third.</p>${rib}`,
     act: { enter: () => { const r = enterFair(state, now(state)); if (r) officeAct(r.ribbon ? `${r.ribbon}! ${money(r.prize)} for a ${r.kg} kg pumpkin.` : `${r.kg} kg wasn't quite enough this time.`); } },
   };
 }
@@ -1828,40 +1877,61 @@ function welcomeBack(awayH, result) {
   const t = now(state);
   const lines = [];
   const ripe = state.plots.concat(state.fields).filter(isRipe).length;
-  if (result.ripened.length) lines.push(`${result.ripened.length} crop${result.ripened.length > 1 ? 's' : ''} ripened while you were gone.`);
+  if (running(state, 'rover')) { if (ripe) lines.push(`${ripe} crop${ripe > 1 ? 's are' : ' is'} ripe and waiting.`); } else if (result.ripened.length) lines.push(`${result.ripened.length} crop${result.ripened.length > 1 ? 's' : ''} ripened while you were gone.`);
   else if (ripe) lines.push(`${ripe} crop${ripe > 1 ? 's are' : ' is'} ripe and waiting.`);
-  const picked = Object.entries(result.picked || {}).map(([id, n]) => `${n} ${CROPS[id].name}`);
-  if (picked.length) lines.push(`Your picker brought in ${picked.join(', ')} and replanted.`);
+  const count = (n, one) => `${n.toLocaleString('en-AU')} ${one}${n === 1 ? '' : 's'}`;
+  const picked = Object.entries(result.picked || {}).sort((a, b) => b[1] - a[1]);
+  if (picked.length) lines.push(`The Rustler picked and replanted: ${picked.slice(0, 3).map(([id, n]) => `${n.toLocaleString('en-AU')} ${CROPS[id].name}`).join(', ')}${picked.length > 3 ? ` and ${count(picked.length - 3, 'other crop')}` : ''}.`);
+  if (result.sown) lines.push(`It also planted ${count(result.sown, 'bare tile')}.`);
+  if (result.vanPaid) lines.push(`The van sold ${count(result.vanSold, 'thing')} for ${money(result.vanPaid)}.`);
+  if (result.fell) lines.push(`The kelpie brought in ${count(result.fell, 'windfall')}.`);
+  if (result.dropIns) lines.push(result.dropIns === 1 ? 'A neighbour dropped in to lend a hand.' : `${result.dropIns} neighbours dropped in to lend a hand.`);
   const made = Object.entries(result.made || {}).map(([id, n]) => `${n} ${good(id).name.toLowerCase()}`);
   if (made.length) lines.push(`The animals and trees gave ${made.join(', ')}.`);
   if (result.storms) lines.push(`${result.storms} dust storm${result.storms > 1 ? 's' : ''} slowed things down${result.paid ? `, and storm cover paid $${result.paid}` : ''}.`);
   const rd = result.rules || {};
   if (rd.harvest || rd.water || rd.plant) lines.push(`Your shed computer's rules harvested ${rd.harvest}, watered ${rd.water} and planted ${rd.plant} tiles.`);
-  if (result.plates) lines.push(`The Galah sold ${result.plates} plate${result.plates > 1 ? 's' : ''} of your cooking for $${Math.round(result.platesPaid)}.`);
-  if (result.runner) lines.push(`Your market runner sold $${result.runner} worth in a good week.`);
+  if (result.plates) lines.push(`The Galah sold ${result.plates} plate${result.plates > 1 ? 's' : ''} of your cooking for ${money(result.platesPaid)}.`);
   for (const n of result.notes || []) lines.push(n);
   lines.push('Mabel hummed along the whole time.');
   // One-tap choices: sell or keep, replant, study.
-  const value = stallValue(state);
+  // With the van running, only what's ready to go counts as spare; the rest is held for orders.
+  const value = running(state, 'van') ? 0 : stallValue(state);
   const replantable = state.plots.concat(state.fields).filter((p) => !p.crop && p.owned !== false && p.lastCrop && (state.seeds[p.lastCrop] || 0) > 0).length;
   const choices = [];
-  if (value > 0) choices.push(`<button class="btn ghost" id="wbSell">Sell the crate at the stall ($${value})</button>`, '<button class="btn ghost" id="wbMarket">Check the market first</button>');
+  if (value > 0) choices.push(`<button class="btn ghost" id="wbSell">Sell the crate at the stall (${money(value)})</button>`, '<button class="btn ghost" id="wbMarket">Check the market first</button>');
   if (replantable) choices.push(`<button class="btn ghost" id="wbReplant">Replant ${replantable} empty tile${replantable > 1 ? 's' : ''}</button>`);
   // Orders and the town plan want what's in the crate, so carrying on is the main choice, not selling.
   choices.unshift('<button class="btn" id="wbOk">Back to it</button>');
+  const earned = (result.vanPaid || 0) + (result.platesPaid || 0);
+  if (worksUI.ready()) choices.splice(1, 0, '<button class="btn ghost" id="wbWorks">Spend some in the Works</button>');
   const quip = awayH > 72 ? 'The paddock kept busy. It did not write.' : 'The kettle is where you left it.';
   showModal(`<h2>While you were away</h2>
     <p>You were away ${formatDuration(awayH)}.</p>
+    ${earned ? `<p class="wb-earned"><b id="wbCount">${money(earned)}</b><span>earned while you were out</span></p>` : ''}
     <ul>${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>
     <p class="quip">${quip}</p>
     <div class="wb-choices">${choices.join('')}</div>`);
   const on = (id, fn) => { const el = $(id); if (el) el.onclick = fn; };
   const hide = (id) => { const el = $(id); if (el) el.hidden = true; };
-  on('wbWake', () => { closeModal(); openStudy(); });
+  on('wbWorks', () => { closeModal(); worksUI.open('works'); });
+  if (earned) countUp($('wbCount'), earned);
   on('wbOk', closeModal);
-  on('wbSell', () => { const d = sellAllAtStall(state, now(state)); save(); updateHUD(); toast(`Sold the crate at the stall for $${d}.`); hide('wbSell'); hide('wbMarket'); });
+  on('wbSell', () => { const d = sellAllAtStall(state, now(state)); save(); updateHUD(); toast(`Sold the crate at the stall for ${money(d)}.`); hide('wbSell'); hide('wbMarket'); });
   on('wbMarket', () => { closeModal(); openOffice('sell'); });
   on('wbReplant', () => { const n = replantEmpty('fields'); save(); updateHUD(); toast(`Replanted ${n}.`); hide('wbReplant'); });
+}
+
+// Runs a figure up from nothing, for the good news.
+function countUp(el, to) {
+  if (!el || calm) return;
+  const from = performance.now();
+  const go = () => {
+    const k = Math.min(1, (performance.now() - from) / 1100);
+    el.textContent = money(to * (1 - (1 - k) ** 3));
+    if (k < 1 && el.isConnected) requestAnimationFrame(go);
+  };
+  go();
 }
 
 // First visit: a short welcome over the farm. The full explanation lives in the Field guide.
@@ -1883,8 +1953,11 @@ function fieldGuide(fromWelcome) {
     <p>A sleepy country town where a few locals with a shed full of tools and a clever computer cracked fusion. Now the town runs off-grid on Mabel, the little fusion reactor out the back, and her glow grows crops nobody has seen before. Bigger, faster, and a bit luminous.</p>
     <p>That patch of green round the farm is their work too. They bioengineered the soil, and within reach of the homestead the dust has turned back into ground that grows things again. Every bit of it can be planted.</p>
     <ul>
-      <li>Mabel runs on her own, day and night. Each right answer in Study earns ${XP_RIGHT} XP, a $${GRANT_RIGHT} study grant and a point of goodwill.</li>
-      <li><b>Helping hands:</b> every ${HAND_EVERY} right answers, a neighbour turns up. Use them on an order, where they bring half, or on the next place in town.</li>
+      <li>Mabel runs on her own, day and night, and nothing here ever needs you in a hurry.</li>
+      <li><b>The Works</b> has the machines. The Rustler picks and replants, the van sells, and both keep going while you’re away. Spend what they earn on making them better.</li>
+      <li><b>The line:</b> once the town has its Railway halt, send the machines down the track to light up the next town. You start the machines again, and everything you sell is worth more for good.</li>
+      <li><b>Helping hands:</b> a neighbour drops in about once a day. Use them on an order, where they bring half, or on the next place in town.</li>
+      <li><b>Study</b> is an extra, never a chore. Each right answer earns XP, a small grant and a point of goodwill, and every ${HAND_EVERY} bring another helping hand. If it’s not for you, hide it from the menu.</li>
       <li><b>To plant:</b> tap Plant all on the bottom bar and pick a crop. Tap Water all to speed it up, and Harvest all when it’s ripe. To work one paddock, tap it on the farm. The Farm office has the market and the rest.</li>
       <li>Grow a mix. One crop everywhere floods the market and tires the soil.</li>
       <li>Nothing dies, and the farm keeps growing while you're away.</li>
@@ -2046,9 +2119,14 @@ function startLesson(id, after) {
       updateHUD();
       return r;
     },
+    // The notes at the end of a lesson are in Margin, so the link only shows if Margin is there.
+    notes: () => loadBank().then(() => true, () => false),
     onClose() { save(); updateHUD(); if (after) after(); },
   });
 }
+
+// Study is an extra. Its button on the farm can be put away from the menu.
+function studyShown() { return !state.seen.noStudyKey; }
 
 // ---------- menu ----------
 $('menuBtn').onclick = () => {
@@ -2060,17 +2138,18 @@ $('menuBtn').onclick = () => {
     <h3>In the crate</h3><p>${crate.length ? esc(crate.join(', ')) : 'Nothing yet. The crate lives in hope.'}</p>
     <p class="muted">Sell it in the Farm office.</p>
     <h3>Seeds</h3><p>${esc(seeds.join(', ') || 'None. The shop has more.')}</p>
-    <h3>Class competition</h3>
+    ${pf.studyXP ? `<h3>Class competition</h3>
     <p>XP <b>${pf.xp}</b> (study ${pf.studyXP}, farm ${pf.farmXP}) · ${pf.studyDays} day${pf.studyDays === 1 ? '' : 's'} studied · ${pf.right} right answers</p>
     <p>Check code for ${esc(pf.date)}: <span class="code">${pf.code}</span></p>
-    <p class="muted">If your class runs a competition, show your XP and this code. It stays on this phone; nothing is sent anywhere.</p>
+    <p class="muted">If your class runs a competition, show your XP and this code. It stays on this phone; nothing is sent anywhere.</p>` : ''}
     <div class="list">
+      <button class="btn ghost" id="mStudy">Study</button>
+      <button class="btn ghost" id="mStudyKey">Study button on the farm: ${studyShown() ? 'on' : 'off'}</button>
       <button class="btn ghost" id="mHowPlant">Show me how to plant</button>
       <button class="btn ghost" id="mGuide">Field guide</button>
       <button class="btn ghost" id="mLesson">Lesson: paying for a harvester (credit)</button>
       <button class="btn ghost" id="mLessonRisk">Lesson: what should Nell plant? (risk and return)</button>
       <button class="btn ghost" id="mPaper">Read the paper</button>
-      <button class="btn ghost" id="mTour">Economics tour in Margin (inflation and jobs)</button>
       <button class="btn ghost" id="mWireless">Tune the wireless</button>
       <button class="btn ghost" id="mMusic">Music: ${musicOn() ? 'on' : 'off'}</button>
       <button class="btn ghost" id="mSfx">Farm sounds: ${sfxOn() ? 'on' : 'off'}</button>
@@ -2093,12 +2172,8 @@ $('menuBtn').onclick = () => {
   $('mMusic').onclick = () => { $('mMusic').textContent = 'Music: ' + (toggleMusic() ? 'on' : 'off'); };
   $('mSfx').onclick = () => { $('mSfx').textContent = 'Farm sounds: ' + (toggleSfx() ? 'on' : 'off'); };
   $('mPaper').onclick = () => { closeModal(); openPaper(); };
-  // Margin's guided macro tour (AD/AS told through Glowstead and Mise); #tour-glowstead makes its back link return here.
-  $('mTour').onclick = () => {
-    location.href = location.hostname === 'woeman.github.io'
-      ? new URL('../margin/#tour-glowstead', location.href).href
-      : 'https://woeman.github.io/margin/#tour-glowstead';
-  };
+  $('mStudy').onclick = () => { closeModal(); openStudy(); };
+  $('mStudyKey').onclick = () => { state.seen.noStudyKey = studyShown(); save(); updateHUD(); $('mStudyKey').textContent = `Study button on the farm: ${studyShown() ? 'on' : 'off'}`; };
   $('mInstall').onclick = installHelp;
   $('mExport').onclick = exportSave;
   $('mImport').onclick = () => $('importFile').click();

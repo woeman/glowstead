@@ -4,9 +4,10 @@
 import { CROPS } from './crops.js';
 import { headlinesFor } from './gazette-lines.js';
 import {
-  simulate, harvest, water, plant, weekIndex, seasonOf, fairOpen, HANDS, ANIMALS, INSURE_PREMIUM, TRACTOR_PRICE,
+  simulate, harvest, water, plant, weekIndex, seasonOf, fairOpen, ANIMALS, INSURE_PREMIUM, TRACTOR_PRICE,
   emptyEcon, dayKey, studyDays, cashRate, loanRate, pestFamily, PESTS, SEASONS, book, INCOME, COSTS, WEEK, weekStart, isRipe,
 } from './state.js';
+import { glow } from './works.js';
 
 // Everything that can sit in the crate, with its usual price.
 const MADE = {
@@ -145,23 +146,23 @@ function soldThisWeek(s, t) {
 // The market price of the next one, after what you've already sold this week.
 export function marketPrice(s, t, id) {
   const n = soldThisWeek(s, t)[id] || 0;
-  return good(id).price * demand(t, id) * glut(s, id) / (1 + n / MARKET_DEPTH);
+  return good(id).price * demand(t, id) * glut(s, id) * glow(s) / (1 + n / MARKET_DEPTH);
 }
 // The farm-gate stall in town pays a little better once it has a proper roof on it.
 export function stallShare(s) {
   return s.town && s.town.built.stall ? 0.9 : STALL_SHARE;
 }
 export function quote(s, t, id, qty, where) {
-  if (where === 'stall') return Math.round(good(id).price * stallShare(s) * glut(s, id) * qty);
+  if (where === 'stall') return Math.round(good(id).price * stallShare(s) * glut(s, id) * glow(s) * qty);
   const done = soldThisWeek(s, t)[id] || 0;
   let total = 0;
   for (let k = 0; k < qty; k++) total += good(id).price * demand(t, id) * glut(s, id) / (1 + (done + k) / MARKET_DEPTH);
-  return Math.round(total);
+  return Math.round(total * glow(s));
 }
 
-export function earn(s, dollars, t, kind = 'sales', what = 'Sales') {
+export function earn(s, dollars, t, kind = 'sales', what = 'Sales', auto = false) {
   const E = s.econ;
-  book(s, t, dollars, kind, what);
+  book(s, t, dollars, kind, what, false, auto);
   const before = Math.floor(E.earned / 100);
   s.cash += dollars;
   E.earned += dollars;
@@ -183,19 +184,11 @@ export function sell(s, t, id, qty, where) {
 
 // Sell the whole crate at the stall in one tap (the "while you were away" choice). Prize pumpkins stay.
 export function stallValue(s) {
-  return Object.entries(s.crate).reduce((sum, [id, n]) => sum + (n > 0 ? Math.round(good(id).price * stallShare(s) * glut(s, id) * n) : 0), 0);
+  return Object.entries(s.crate).reduce((sum, [id, n]) => sum + (n > 0 ? Math.round(good(id).price * stallShare(s) * glut(s, id) * glow(s) * n) : 0), 0);
 }
 export function sellAllAtStall(s, t) {
   let total = 0;
   for (const [id, n] of Object.entries(s.crate)) if (n > 0) total += sell(s, t, id, n, 'stall');
-  return total;
-}
-
-// The market runner sells what is in a good week (demand at least 1.1x).
-export function runnerSells(s, t) {
-  if (!s.econ.hands.runner) return 0;
-  let total = 0;
-  for (const [id, n] of Object.entries(s.crate)) if (n > 0 && demand(t, id) >= 1.1) total += sell(s, t, id, n, 'market');
   return total;
 }
 
@@ -249,7 +242,7 @@ export function buyAnimal(s, t, k) {
   return true;
 }
 
-// ---- Deals: contracts, storm cover, the tractor and the hands ----
+// ---- Deals: contracts, storm cover and the tractor ----
 // Two contract offers a week, the same for everyone: a fixed price now for goods by Sunday.
 export function offers(t) {
   const w = weekIndex(t);
@@ -268,13 +261,14 @@ export function acceptContract(s, t, offer) {
   E.contracts.push(Object.assign({}, offer, { done: null }));
   return true;
 }
+export function contractPay(s, c) { return Math.round(c.price * glow(s)); }
 export function deliver(s, t, id) {
   simulate(s, t);
   const c = s.econ.contracts.find((x) => x.id === id && !x.done);
   if (!c || (s.crate[c.good] || 0) < c.qty) return false;
   s.crate[c.good] -= c.qty;
   c.done = 'delivered';
-  earn(s, c.price, t, 'contract', `Contract: ${c.qty} ${good(c.good).name}`);
+  earn(s, contractPay(s, c), t, 'contract', `Contract: ${c.qty} ${good(c.good).name}`);
   s.econ.farmXP += 10;
   return true;
 }
@@ -315,19 +309,6 @@ export function repay(s, t, dollars) {
   return pay;
 }
 
-export function hire(s, t, k, on) {
-  simulate(s, t);
-  const H = HANDS[k];
-  if (!H) return false;
-  if (on && !s.econ.hands[k]) {
-    if (s.cash < H.wage) return false;
-    s.cash -= H.wage; // the first week's wage up front
-    book(s, t, -H.wage, 'wages', `${H.name}'s wage`);
-  }
-  s.econ.hands[k] = !!on;
-  return true;
-}
-
 // ---- The county fair ----
 export const PRIZES = [150, 80, 40];
 export const RIBBONS = ['Blue ribbon', 'Red ribbon', 'Yellow ribbon'];
@@ -346,6 +327,7 @@ export function enterFair(s, t) {
   const place = rivals(t).filter((r) => r > kg).length; // 0 is first
   const out = { kg, place, prize: PRIZES[place] || 0, ribbon: RIBBONS[place] || null };
   E.fairs[w] = out;
+  out.prize = Math.round(out.prize * glow(s));
   if (out.prize) earn(s, out.prize, t, 'prize', `${out.ribbon} at the fair`);
   if (out.ribbon) { E.ribbons.push({ week: w, ribbon: out.ribbon, kg }); E.farmXP += [40, 25, 15][place]; }
   return out;
@@ -376,7 +358,7 @@ export function supplyMise(s, t, id, qty) {
   if (!miseWants(t).includes(id)) return 0;
   qty = Math.min(qty, s.crate[id] || 0, miseRoom(s, t, id));
   if (qty <= 0) return 0;
-  const dollars = Math.round(good(id).price * MISE_PREMIUM * qty);
+  const dollars = Math.round(good(id).price * MISE_PREMIUM * glow(s) * qty);
   s.crate[id] -= qty;
   s.econ.mise.n[id] = (s.econ.mise.n[id] || 0) + qty;
   earn(s, dollars, t, 'sales', `${qty} ${good(id).name} to Blake's kitchen`);
@@ -387,7 +369,7 @@ export function supplyMise(s, t, id, qty) {
 export function netWorth(s) {
   const E = s.econ || emptyEcon(0);
   let v = s.cash || 0;
-  for (const [id, n] of Object.entries(s.crate)) if (n > 0) v += good(id).price * n;
+  for (const [id, n] of Object.entries(s.crate)) if (n > 0) v += good(id).price * n * glow(s);
   v += E.pumpkins.length * 30;
   if (E.tractor) v += 300;
   v += E.animals.chooks * 25 + E.animals.goats * 60 + E.animals.trees.length * 45;
@@ -455,13 +437,13 @@ export function cashDays(s, t) {
 export function balance(s) {
   const E = s.econ;
   let stock = 0;
-  for (const [id, n] of Object.entries(s.crate)) if (n > 0) stock += good(id).price * n;
+  for (const [id, n] of Object.entries(s.crate)) if (n > 0) stock += good(id).price * n * glow(s);
   stock += E.pumpkins.length * 30;
   let growing = 0;
   for (const p of s.plots.concat(s.fields || [])) {
     if (!p.crop) continue;
     const c = CROPS[p.crop];
-    growing += c.price * c.yield * Math.min(1, p.growth / c.growH);
+    growing += c.price * c.yield * glow(s) * Math.min(1, p.growth / c.growH);
   }
   const kit = (E.tractor ? 300 : 0) + E.animals.chooks * 25 + E.animals.goats * 60 + E.animals.trees.length * 45;
   const assets = s.cash + stock + growing + kit;
@@ -572,6 +554,7 @@ export function tryChallenge(s, t, attempt) {
   if (!ok) return false;
   E.challenges[C.week] = true;
   E.farmXP += CHALLENGE_XP;
+  if (s.town) s.town.hands += 1; // and somebody comes round to see how you did it
   return true;
 }
 export function challengeDone(s, t) {

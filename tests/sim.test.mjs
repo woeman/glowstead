@@ -9,12 +9,12 @@ import {
   newState, simulate, plant, water, harvest, refuel, isRipe, isDormant,
   hoursLeft, parseSave, serialise, HOUR, DAY, FUEL_MAX_H,
   START_FUEL_H, FUEL_RIGHT_H, FUEL_TRY_H, XP_RIGHT, XP_TRY, answer, startFocus, finishFocus, focusLeftMin, studyDays, dayKey,
-  FIELD_POS, FIELDS, PADDOCKS, SPLITS, tilesOf, splitPaddock, sections, fieldsOf, paddockTiles, MOVED_FROM_642, MOVED_FROM_760, MOVED_FROM_1014, TILE_LAYOUT, FIELD_COUNT, weekIndex, seasonOf, fairOpen, nextFair, soilAfter, yieldOf, neighbours, WEEK, LOAN_RATE, loanRate, cashRate, pestFamily, clearTile, plantMany, harvestMany, waterMany, clearMany, INSURE_PREMIUM, INSURE_PAYOUT, HANDS,
+  FIELD_POS, FIELDS, PADDOCKS, SPLITS, tilesOf, splitPaddock, sections, fieldsOf, paddockTiles, MOVED_FROM_642, MOVED_FROM_760, MOVED_FROM_1014, TILE_LAYOUT, FIELD_COUNT, weekIndex, seasonOf, fairOpen, nextFair, soilAfter, yieldOf, neighbours, WEEK, LOAN_RATE, loanRate, cashRate, pestFamily, clearTile, plantMany, harvestMany, waterMany, clearMany, INSURE_PREMIUM, INSURE_PAYOUT,
 } from '../js/state.js';
 import { FROM_LAYOUT_5, tileAtPoint, tileAtSquare, layout6Square, layout7Square, LAYOUT_7_COUNT, fieldOf, spanOf, setSplits } from '../js/farmland.js';
 import {
   sell, quote, demand, marketPrice, sellAllAtStall, buySeeds, inShop, cook, buyAnimal, offers, acceptContract, deliver,
-  insure, buyTractor, repay, hire, enterFair, rivals, supplyMise, miseWants, netWorth, totalXP, profile, good, glut, plantedShare, tipFor, gazette, outlook, budgetFor, BUDGETS, books, balance, cashDays, addRule, runRules, checkRule, ruleCode, challengeFor, tryChallenge, runQuery, challengeDone,
+  insure, buyTractor, repay, enterFair, rivals, supplyMise, miseWants, netWorth, totalXP, profile, good, glut, plantedShare, tipFor, gazette, outlook, budgetFor, BUDGETS, books, balance, cashDays, addRule, runRules, checkRule, ruleCode, challengeFor, tryChallenge, runQuery, challengeDone,
 } from '../js/economy.js';
 
 let passed = 0;
@@ -380,21 +380,6 @@ test('the tractor on a loan adds a crop per harvest, and interest is 3% a week',
   s.cash = 1000;
   repay(s, T0 + 8 * DAY, 1000);
   assert.equal(s.econ.loan, 0);
-});
-
-test('a picker harvests and replants while you are away, and leaves if the wage cannot be paid', () => {
-  const s = calm(T0);
-  refuel(s, T0);
-  plant(s, T0, 0, 'sparkbeet');
-  assert.ok(hire(s, T0, 'picker', true));
-  simulate(s, T0 + 13 * HOUR);
-  assert.ok(s.crate.sparkbeet >= (pestFamily(T0) === 'root' ? 4 : 6));
-  assert.equal(s.fields[0].crop, 'sparkbeet');
-  s.cash = 0;
-  const r = simulate(s, T0 + 9 * DAY);
-  assert.equal(s.econ.hands.picker, false);
-  assert.ok(r.notes.length);
-  assert.equal(s.cash, 0);
 });
 
 test('the fair weighs your heaviest pumpkin against the other growers', () => {

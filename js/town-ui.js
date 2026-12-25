@@ -7,6 +7,7 @@ import { good } from './economy.js';
 import { formatDuration, HOUR, DAY, SEASONS, seasonOf, SEASON_FAVOURS } from './state.js';
 import * as T from './town.js';
 import { sfx } from './sfx.js';
+import { glow, dollars, plateBonus, windfallBonus } from './works.js';
 
 const $ = (id) => document.getElementById(id);
 const NELL = 'art/nell-portrait.jpg';
@@ -21,7 +22,8 @@ export function createTownUI(ctx) {
   let pair = [null, null];
   let spot = null;
   let lastKey = '';
-  const money = (n) => `$${Math.round(n).toLocaleString('en-AU')}`;
+  const money = dollars;
+  const plate = (p) => money(p * glow(st()) * plateBonus(st())); // what a plate sells for now
   const dot = (id) => `<i class="cdot" style="--c:${CROPS[id] ? CROPS[id].glow : '#e8d8b0'}"></i>`;
   const face = (who, big = '') => `<span class="tw-face ${big}" style="--c:${T.FOLK[who].colour}" aria-hidden="true">${T.FOLK[who].name[0]}</span>`;
   const nm = (id) => esc(good(id).name);
@@ -56,7 +58,7 @@ export function createTownUI(ctx) {
     if (quiet || performance.now() < hold) return;
     step = T.nextStep(st(), now());
     let line = step.say;
-    if (step.act === 'study' && step.hours) line = line.replace(' is next.', ` is ready in ${formatDuration(step.hours)}.`);
+    if (step.id === 'rest' && step.hours) line = line.replace(' is next.', ` is ready in ${formatDuration(step.hours)}.`);
     const key = `${step.id}|${line}|${step.label}`;
     if (key === stepKey) return;
     stepKey = key;
@@ -77,6 +79,10 @@ export function createTownUI(ctx) {
     else if (a.act === 'water') ctx.water();
     else if (a.act === 'plant') ctx.plant();
     else if (a.act === 'study') ctx.study();
+    else if (a.act === 'works') ctx.works('works');
+    else if (a.act === 'line') ctx.works('line');
+    else if (a.act === 'buywork') ctx.buyWork(a.work);
+    else if (a.act === 'office') ctx.office(a.tab);
     else if (a.act === 'tab') open(a.tab);
     else if (a.act === 'decor') decorate(a.spot, a.item);
     else if (a.act === 'handorder') helpOrder(a.order);
@@ -168,9 +174,9 @@ export function createTownUI(ctx) {
     changed();
     if (r.isNew) {
       ctx.modal(`<p class="tw-new">New on the menu</p><h2>${esc(r.meal.name)}</h2><p>${esc(r.meal.text)}</p><p class="quip">${esc(r.meal.review)}</p>
-        <p class="muted">${T.PLATES} plates at ${money(r.dish.price)}, selling one an hour whether you’re here or not. Goodwill +5.</p><div class="row"><button class="btn" id="twOk">Order up</button></div>`);
+        <p class="muted">${T.PLATES} plates at ${plate(r.dish.price)}, selling one an hour whether you’re here or not. Goodwill +5.</p><div class="row"><button class="btn" id="twOk">Order up</button></div>`);
       $('twOk').onclick = ctx.closeModal;
-    } else toast(`${r.dish.name} is on. ${T.PLATES} plates at ${money(r.dish.price)}.`);
+    } else toast(`${r.dish.name} is on. ${T.PLATES} plates at ${plate(r.dish.price)}.`);
   }
   function splice(a, b) {
     const r = T.splice(st(), now(), a, b);
@@ -181,7 +187,7 @@ export function createTownUI(ctx) {
     if (r.kind === 'new') {
       const c = CROPS[r.crop];
       ctx.modal(`<p class="tw-new">Something new</p><div class="tw-orb" style="--c:${c.glow}"></div><h2>${esc(c.name)}</h2><p>${esc(c.blurb)}</p>
-        <p class="muted">${T.NEW_SEEDS} seeds in the tin. Ripe in ${formatDuration(c.growH)}, worth about ${money(c.price)} each. The shop will stock it now too.</p>
+        <p class="muted">${T.NEW_SEEDS} seeds in the tin. Ripe in ${formatDuration(c.growH)}, worth about ${money(c.price * glow(st()))} each. The shop will stock it now too.</p>
         <div class="row"><button class="btn" id="twOk">Plant it</button><button class="btn ghost" id="twNo">Back to the bench</button></div>`);
       $('twOk').onclick = () => { ctx.closeModal(); ctx.close(); ctx.plant(); };
       $('twNo').onclick = ctx.closeModal;
@@ -221,11 +227,12 @@ export function createTownUI(ctx) {
     const p = T.projectById(id);
     return `<div class="tw-lock"><p>${line}</p><p class="muted">Build the <b>${esc(p.name)}</b> on the town plan first${T.nextProject(st()).id === id ? '. It’s next' : ''}.</p>${btn('tab', 'town', 'See the town plan')}</div>`;
   };
-  // How studying helps, with a way there, wherever hands can be used.
+  // Where helping hands come from, wherever they can be used. Studying only comes up with people who study.
   const handsNote = (s) => {
+    const studies = s.study.tries > 0 || s.study.focusMin > 0;
     const n = s.town.hands;
     const left = T.HAND_EVERY - s.town.learn;
-    return `<div class="tw-hand tw-study"><span><b>${n ? `${n} helping hand${n === 1 ? '' : 's'} waiting.` : 'Studying helps the town.'}</b> Each right answer is a point of goodwill, and every fifth brings a helping hand. ${left === 1 ? 'One more' : `${left} more`} to the next.</span>${btn('study', '', 'Study', true, 'ghost')}</div>`;
+    return `<div class="tw-hand tw-study"><span><b>${n ? `${n} helping hand${n === 1 ? '' : 's'} waiting.` : 'No helping hands just now.'}</b> A neighbour drops in about once a day.${studies ? ` Studying brings more: ${left === 1 ? 'one more right answer' : `${left} more right answers`} to the next.` : ''}</span>${studies ? btn('study', '', 'Study', true, 'ghost') : ''}</div>`;
   };
   const DRAW = {
     orders(s, t) {
@@ -258,7 +265,7 @@ export function createTownUI(ctx) {
           ${Object.entries(T.goodsFor(s, next)).map(([id, n]) => need(`${dot(id)}${nm(id)}`, s.crate[id] || 0, n)).join('')}
           ${s.town.hands > 0 && brings ? `<div class="tw-hand"><span>The neighbours could bring ${Object.entries(brings).map(([id, n]) => `${n} ${nm(id)}`).join(' and ')}.</span>${btn('handplace', '', 'Use a hand', true, 'ghost')}</div>` : ''}
           <div class="row">${btn('build', next.id, S ? 'Not yet' : 'Build it', !S)}${btn('look', `site:${next.id}`, 'See the spot', true, 'ghost')}</div></article>`;
-      } else html += '<article class="tw-next"><h3>The town is finished</h3><p>Ten places, nine people and one good boot. Nell says it needs a bin.</p></article>';
+      } else html += '<article class="tw-next"><h3>The town is finished</h3><p>Ten places, nine people and one good boot. Nell says it needs a bin. The railway runs on past here, though.</p><div class="row"><button class="btn small" data-tw="line">See the line</button></div></article>';
       if (next) html += handsNote(s);
       html += T.PROJECTS.map((p) => {
         const up = !!s.town.built[p.id];
@@ -272,14 +279,14 @@ export function createTownUI(ctx) {
       const slots = T.menuSlots(s);
       const menu = Array.from({ length: slots }, (_, k) => {
         const d = s.town.menu[k];
-        return d ? `<div class="tw-dish"><b>${esc(d.name)}</b><span>${money(d.price)} a plate · ${d.left} left</span><i style="--p:${(d.left / T.PLATES) * 100}%"></i></div>` : '<div class="tw-dish empty"><b>Nothing on</b><span>Cook something below</span></div>';
+        return d ? `<div class="tw-dish"><b>${esc(d.name)}</b><span>${plate(d.price)} a plate · ${d.left ? `${d.left} left` : `waiting for ${Object.entries(d.needs || {}).filter(([id, n]) => (s.crate[id] || 0) < n).map(([id]) => nm(id)).join(' and ') || 'the grill'}`}</span><i style="--p:${(d.left / T.PLATES) * 100}%"></i>${d.needs && s.works.lv.grill ? `<button class="tw-off" data-tw="offmenu" data-arg="${k}">Take it off</button>` : ''}</div>` : '<div class="tw-dish empty"><b>Nothing on</b><span>Cook something below</span></div>';
       }).join('');
       const have = CROP_ORDER.filter((id) => !CROPS[id].prize && (s.crate[id] || 0) >= T.PER_POT);
       const pots = [0, 1, 2].map((k) => (pot[k] ? `<button class="tw-slot full" data-tw="unpot" data-arg="${k}" style="--c:${CROPS[pot[k]].glow}">${esc(CROPS[pot[k]].name)}</button>` : '<span class="tw-slot">?</span>')).join('');
       const m = pot.length === 3 ? T.mealFor(pot) : null;
       const known = m && s.town.meals[m.id];
       const after = T.potNeeds(pot);
-      const guess = pot.length < 3 ? 'Pick three. The same thing twice is allowed, and sometimes wise.' : known ? `${m.name}, ${money(T.platePrice(pot))} a plate.` : 'Dot has not seen this one before.';
+      const guess = pot.length < 3 ? 'Pick three. The same thing twice is allowed, and sometimes wise.' : known ? `${m.name}, ${plate(T.platePrice(pot))} a plate.` : 'Dot has not seen this one before.';
       const full = s.town.menu.length >= slots;
       const book = T.MEALS.map((x) => {
         const done = s.town.meals[x.id];
@@ -342,7 +349,7 @@ export function createTownUI(ctx) {
       return `<p class="tw-stars small">${F.length} of ${T.FOREST_SLOTS} giants</p>
         <p>Feed one plant ${T.GIANT_FEED} of its own kind and ${T.GIANT_SPARKS} sparks, and it won’t stop until it’s taller than the pub. They take a week, then drop windfalls for good.</p>
         ${soon ? `<p class="muted">${grown} full grown. ${esc(CROPS[soon.crop].name)} gets there in ${formatDuration(((soon.t + T.GIANT_DAYS * DAY) - t) / HOUR)}.</p>` : ''}
-        <div class="row">${btn('gather', '', fall ? `Gather ${fall} windfall${fall === 1 ? '' : 's'}` : 'No windfalls yet', fall > 0)}${btn('cam', 'THE FOREST', 'Look at it', true, 'ghost')}</div>
+        <div class="row">${btn('gather', '', fall ? `Gather ${fall * windfallBonus(s)} windfall${fall === 1 ? '' : 's'}` : 'No windfalls yet', fall > 0)}${btn('cam', 'THE FOREST', 'Look at it', true, 'ghost')}</div>
         <h3>Grow a giant · ✦ ${s.town.sparks}</h3>
         <div class="chips">${can.map((id) => `<button class="chip" data-tw="giant" data-arg="${id}" style="--c:${CROPS[id].glow}" ${T.canGiant(s, id) ? '' : 'disabled'}>${esc(CROPS[id].name)} <i>${s.crate[id]}</i></button>`).join('') || `<p class="muted">You need ${T.GIANT_FEED} of something in the crate.</p>`}</div>`;
     },
@@ -389,7 +396,9 @@ export function createTownUI(ctx) {
     else if (what === 'swap') { if (T.swapOrder(s, now(), arg)) { sfx('page'); changed(); } } else if (what === 'plantfor') act({ act: 'plantfor', order: arg });
     else if (what === 'handorder') helpOrder(arg);
     else if (what === 'handplace') helpPlace();
+    else if (what === 'offmenu') { s.town.menu.splice(+arg, 1); sfx('thud'); changed(); }
     else if (what === 'study') ctx.study();
+    else if (what === 'line') ctx.works('line');
     else if (what === 'build') build(arg);
     else if (what === 'look') { const [k, id] = arg.split(':'); ctx.close(); scene.focusOn(k, id); ctx.visiting(); } else if (what === 'cam') { ctx.close(); ctx.camera(arg); } else if (what === 'pot') { if (pot.length < 3) pot.push(arg); sfx('tap'); haptic(6); draw(true); } else if (what === 'unpot') { pot.splice(+arg, 1); sfx('tap'); draw(true); } else if (what === 'cook') cook(pot);
     else if (what === 'repeat') cook(T.MEALS.find((m) => m.id === arg).pot);

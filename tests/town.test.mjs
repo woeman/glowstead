@@ -4,6 +4,7 @@ import { CROPS, HYBRIDS, CROP_ORDER } from '../js/crops.js';
 import { newState, simulate, plant, harvest, harvestMany, water, serialise, parseSave, hoursLeft, growRate, isRipe, seasonOf, answer, startFocus, finishFocus, favoured, HOUR, DAY } from '../js/state.js';
 import { sell, inShop, buySeeds, good, cashDays } from '../js/economy.js';
 import * as T from '../js/town.js';
+import { buyWork, lightStop } from '../js/idle.js';
 
 let n = 0;
 const test = (name, fn) => { fn(); n++; console.log('ok -', name); };
@@ -143,6 +144,7 @@ test('the kitchen: all twelve dishes are different pots, sell by the plate, and 
     assert.ok(r.dish.price * T.PLATES > m.pot.reduce((a, id) => a + good(id).price * 2, 0), `${m.id} beats selling raw`);
   }
   s.town.menu = [];
+  s.town.goodwill = 0; // a good name lifts what plates sell for, and this counts exact dollars
   assert.equal(T.cookPot(s, T0, ['saltbush', 'saltbush', 'saltbush']).dish.name, 'Paddock Surprise');
   const price = s.town.menu[0].price;
   const r = simulate(s, T0 + 2.5 * HOUR);
@@ -203,7 +205,9 @@ function follow(gaps, limit, study = 0, start = T0) {
         else if (a.act === 'handplace') assert.ok(T.helpPlace(s));
         else if (a.act === 'cook') assert.ok(T.cookPot(s, t, a.pot));
         else if (a.act === 'windfall') T.gatherWindfalls(s, t);
-        else if (a.act === 'study') break;
+        else if (a.act === 'buywork') assert.ok(buyWork(s, t, a.work));
+        else if (a.act === 'line') { if (a.id !== 'line-ahead') assert.ok(lightStop(s, t)); else T.snooze(s, t, a.id); }
+        else if (a.id === 'rest') break;
         else T.snooze(s, t, a.id);
       }
       // Tops up Mabel, as studying would.
