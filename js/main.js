@@ -22,8 +22,7 @@ import {
 import { loadBank, decks, nextQuestion } from './study.js';
 import { shedDecks } from './shed-quiz.js';
 import { isOpen as lessonOpen } from './lesson.js';
-import { openCreditTutorial } from './tutorial-credit.js';
-import { openRiskTutorial } from './tutorial-risk.js';
+import { LESSONS, lessonById, topicFor } from './lessons.js';
 import { createScene } from './scene3d.js';
 import { randomBulletin } from './gags.js';
 import { musicOn, toggleMusic } from './music.js';
@@ -771,10 +770,12 @@ function drawStudy() {
   showSheet(`${studyHead()}${select}
     <div id="stQ" class="st-q"></div>
     <p class="muted st-sit" id="stSit">${sittingLine()}</p>
+    <div class="row"><button class="btn ghost small" id="stCourse">Finance course: ${LESSONS.length} lessons</button></div>
     ${studyBank.margin ? '<div class="row"><button class="btn ghost small" id="stTour">Economics tour in Margin (inflation and jobs)</button></div>'
     : '<p class="muted">The course questions come from Margin, which can’t be reached just now, so this is the shed quiz. <button class="btn ghost small" id="stRetry">Try Margin again</button></p>'}`);
   wireStudyTabs();
   $('stDeck').onchange = (e) => { state.study.deck = e.target.value; save(); askQuestion(); };
+  $('stCourse').onclick = openCourse;
   if ($('stRetry')) $('stRetry').onclick = () => { studyBank = null; drawStudy(); };
   // Margin's guided macro tour (AD/AS told through Glowstead and Mise); #tour-glowstead makes its back link return here.
   if ($('stTour')) $('stTour').onclick = () => {
@@ -1726,12 +1727,12 @@ function officeDeals(t, E) {
       <h3>Storm cover</h3>
       ${row(covered ? 'Covered this week' : 'Not covered', `${money(INSURE_PREMIUM)} a week. Pays ${money(INSURE_PAYOUT)} for each dust storm while crops grow. Storms halve growth.`,
         covered ? ob('renew', E.renew ? '0' : '1', E.renew ? 'Stop renewing' : 'Renew weekly', true, 'ghost') : ob('insure', '1', `Cover ${money(INSURE_PREMIUM)}`, state.cash >= INSURE_PREMIUM))}
-      ${row('Lesson: what should Nell plant?', `Risk and return, week 8. Expected return, spreading your bets, beta and CAPM, in 10 short cards.${lessonsDone('risk') ? ' Done.' : ''}`, ob('lesson', 'risk', lessonsDone('risk') ? 'Again' : 'Start'))}
+      ${officeLessons('cover')}
       <h3>Tractor</h3>
       ${E.tractor ? row(E.loan > 0 ? `Loan ${money(E.loan)}` : 'Tractor paid off', E.loan > 0 ? `${(loanRate(t) * 100).toFixed(1)}% interest a week, set by the cash rate. One more crop from every harvest.` : 'One more crop from every harvest.',
         E.loan > 0 ? ob('repay', '50', 'Repay $50', state.cash >= 1) + ob('repay', 'all', 'Repay all', state.cash >= 1) : '')
         : row(`Tractor ${money(TRACTOR_PRICE)}`, `One more crop from every harvest. Pay cash, or borrow at ${(loanRate(t) * 100).toFixed(1)}% a week.`, ob('tractor', 'cash', 'Pay cash', state.cash >= TRACTOR_PRICE) + ob('tractor', 'loan', 'Borrow'))}
-      ${row('Lesson: paying for a harvester', `Consumer credit, week 9. 0% deals, loans, cards and saving, in 10 short cards.${lessonsDone('credit') ? ' Done.' : ''}`, ob('lesson', 'credit', lessonsDone('credit') ? 'Again' : 'Start'))}
+      ${officeLessons('tractor')}
       <p class="muted">The picker and the market runner have hung up their hats. The machines in the Works do their jobs now, and they don’t want wages.</p>`,
     act: {
       accept: (id) => { const o = offers(now(state)).find((x) => x.id === id); if (o && acceptContract(state, now(state), o)) officeAct('Contract signed with the co-op.'); },
@@ -2098,17 +2099,43 @@ function coachCheck() {
 // Picture-card lessons for Will's finance course (js/tutorial-*.js). Their check questions
 // count as study through answer(), like any question, but only the first time through on this
 // phone: state.study.lessons.<id> keeps which questions have been credited.
-const LESSON_LIST = {
-  credit: { open: openCreditTutorial, topic: 'fcc' },
-  risk: { open: openRiskTutorial, topic: 'f8' },
-};
 function lessonsDone(id) {
   const L = state.study && state.study.lessons;
   return !!(L && L[id] && L[id].done);
 }
-function startLesson(id, after) {
+const lessonRow = (l) => row(`${esc(l.title)}`, `Week ${l.week}. ${esc(l.sub)}${lessonsDone(l.id) ? ' <b class="done">Done.</b>' : ''}`, ob('lesson', l.id, lessonsDone(l.id) ? 'Again' : 'Start', true, lessonsDone(l.id) ? 'ghost' : ''));
+function officeLessons(spot) {
+  return LESSONS.filter((l) => l.office === spot).map((l) => lessonRow({ ...l, title: `Lesson: ${l.title}` })).join('');
+}
+// The whole course on one card, week by week. Opened from the Menu and from Study.
+function openCourse() {
+  const done = LESSONS.filter((l) => lessonsDone(l.id)).length;
+  showModal(`<button class="sheet-close" id="cClose" aria-label="Close">×</button>
+    <h2>Finance course</h2>
+    <p>One lesson a week, each about something on the farm. Ten or so short cards, then three questions.</p>
+    <p class="muted">${done ? `${done} of ${LESSONS.length} done. ` : ''}Take them in any order. The farm carries on without you.</p>
+    <div class="course">${LESSONS.map(lessonRow).join('')}</div>`);
+  $('cClose').onclick = closeModal;
+  $('modalCard').scrollTop = 0;
+  $('modalCard').querySelectorAll('[data-do="lesson"]').forEach((b) => { b.onclick = () => startLesson(b.dataset.arg, openCourse); });
+}
+let lessonLoading = false; // a second tap while a lesson is being fetched does nothing
+async function startLesson(id, after) {
+  if (lessonLoading || lessonOpen()) return;
+  const lesson = lessonById(id);
+  if (!lesson) return;
   haptic(8);
-  LESSON_LIST[id].open({
+  lessonLoading = true;
+  let open;
+  try {
+    ({ open } = await lesson.load());
+  } catch (e) {
+    toast('That lesson would not load. Check the connection and try again.');
+    return;
+  } finally {
+    lessonLoading = false;
+  }
+  open({
     credit(k, right) {
       const st = state.study;
       const L = st.lessons || (st.lessons = {});
@@ -2116,7 +2143,7 @@ function startLesson(id, after) {
       if (rec.asked[k] != null) return null;
       rec.asked[k] = right ? 1 : 0;
       if (rec.asked.filter((x) => x != null).length >= 3) rec.done = true;
-      const r = answer(state, now(state), LESSON_LIST[id].topic, right);
+      const r = answer(state, now(state), topicFor(lesson, k), right);
       save();
       updateHUD();
       return r;
@@ -2149,8 +2176,7 @@ $('menuBtn').onclick = () => {
       <button class="btn ghost" id="mStudyKey">Study button on the farm: ${studyShown() ? 'on' : 'off'}</button>
       <button class="btn ghost" id="mHowPlant">Show me how to plant</button>
       <button class="btn ghost" id="mGuide">Field guide</button>
-      <button class="btn ghost" id="mLesson">Lesson: paying for a harvester (credit)</button>
-      <button class="btn ghost" id="mLessonRisk">Lesson: what should Nell plant? (risk and return)</button>
+      <button class="btn ghost" id="mCourse">Finance course (${LESSONS.length} lessons)</button>
       <button class="btn ghost" id="mPaper">Read the paper</button>
       <button class="btn ghost" id="mWireless">Tune the wireless</button>
       <button class="btn ghost" id="mMusic">Music: ${musicOn() ? 'on' : 'off'}</button>
@@ -2166,8 +2192,7 @@ $('menuBtn').onclick = () => {
   $('mClose').onclick = closeModal;
   $('mGuide').onclick = () => fieldGuide(false);
   $('mHowPlant').onclick = () => { closeModal(); startCoach(); };
-  $('mLesson').onclick = () => { closeModal(); startLesson('credit'); };
-  $('mLessonRisk').onclick = () => { closeModal(); startLesson('risk'); };
+  $('mCourse').onclick = openCourse;
   $('mShowcase').onclick = () => { closeModal(); setShowcase(!showcase); };
   $('mVerandah').onclick = () => { closeModal(); startVerandah(); };
   $('mWireless').onclick = wireless;
@@ -2364,10 +2389,10 @@ function start() {
   else if (awayH > 0.5 || isDormant(state)) welcomeBack(awayH, result);
   save();
   if (new URLSearchParams(location.search).has('dev')) openDev();
-  // A link from Margin (?lesson=credit or ?lesson=risk) opens that lesson straight away. The query is
+  // A link from Margin (?lesson=credit, or any id in js/lessons.js) opens that lesson straight away. The query is
   // dropped from the address so a reload goes back to the farm.
   const wanted = new URLSearchParams(location.search).get('lesson');
-  if (Object.hasOwn(LESSON_LIST, wanted || '')) {
+  if (lessonById(wanted)) {
     history.replaceState(null, '', location.pathname + location.hash);
     setTimeout(() => { if (!lessonOpen()) startLesson(wanted); }, 300);
   }

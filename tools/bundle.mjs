@@ -14,7 +14,9 @@ const ours = [...readdirSync(new URL('../js/', import.meta.url)).filter((f) => f
   ...readdirSync(new URL('../js/world/', import.meta.url)).filter((f) => f.endsWith('.js')).map((f) => `js/world/${f}`)];
 const imports = {};
 for (const f of ours) {
-  const text = read(f).replace(/from\s+'(\.\.?\/[^']+)'/g, (_, rel) => `from 'gs/${posix.normalize(posix.join(posix.dirname(f), rel))}'`);
+  const text = read(f).replace(/from\s+'(\.\.?\/[^']+)'/g, (_, rel) => `from 'gs/${posix.normalize(posix.join(posix.dirname(f), rel))}'`)
+    // Lessons are fetched when opened, with import('./x.js').
+    .replace(/import\('(\.\.?\/[^']+)'\)/g, (_, rel) => `import('gs/${posix.normalize(posix.join(posix.dirname(f), rel))}')`);
   imports[`gs/${f}`] = dataUrl(text);
 }
 imports.three = dataUrl(read('vendor/three.module.min.js'));

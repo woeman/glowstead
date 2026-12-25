@@ -256,7 +256,7 @@ const CHOICES = {
   save: (F) => `No debt, no interest, nothing on her credit report. Waiting costs ${money(F.saveCost)} in contractor fees and a year without the harvester, and one poor harvest makes the wait longer.`,
 };
 
-const QUIZ = [
+const ASK = [
   {
     q: (F) => `Two loans for the same $6,000. ${F.dust.name}: ${pct(F.dust.rate)} interest, ${pct(F.dust.comparison)} comparison rate. ${F.coop.name}: ${pct(F.coop.rate)} interest, ${pct(F.coop.comparison)} comparison rate. Which is likely to cost less?`,
     o: (F) => [F.dust.name, F.coop.name, 'They cost the same', "You can't tell"],
@@ -276,6 +276,8 @@ const QUIZ = [
     x: 'Repayment history stays for 2 years. If the debt goes on to a default, that stays for 5 years.',
   },
 ];
+
+export const QUIZ = ASK.map((Q) => ({ ...Q, q: Q.q(figures()), o: Q.o(figures()) }));
 
 function cards(F) {
   const tight = PRICE / 12 + DEALER.monthly;
@@ -645,11 +647,11 @@ function wire({ page, $, $$, later, stopLive, tween, kick, coins, floatText, mem
   };
 }
 
-export function openCreditTutorial(api = {}) {
+export function open(api = {}) {
   const F = figures();
   openLesson({
     cards: cards(F), pics: PICS, wire,
-    quiz: QUIZ.map((Q) => ({ ...Q, q: Q.q(F), o: Q.o(F) })),
+    quiz: QUIZ,
     finish: { pic: 'done', line: 'Nell gets her harvester, and the farm gets its harvests in on time.', url: MARGIN_URL, link: 'Open week 9 in Margin' },
   }, api);
 }

@@ -243,3 +243,7 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
   cursor: pointer;
 }
 .showcase-btn.on { border-color: rgba(182, 255, 106, 0.55); color: #e9ffd0; }
+
+/* The finance course's list of lessons (js/lessons.js). */
+.course .of-row:last-child { border-bottom: 0; }
+.of-what .done { display: inline; color: var(--glow, #b6ff6a); font-weight: 700; }

@@ -1,0 +1,130 @@
+/* Hands-on panels for the lessons on weeks 1 to 5 of the finance course (js/lesson-kit.js and
+   js/tutorial-system, -banks, -rates, -time and -compound). The shared look is in tutorial.css. */
+.le-slide { display: grid; gap: 2px; margin: 8px 0; font-size: 15px; }
+.le-slide b { font-family: var(--mono); }
+.le-slide input { width: 100%; height: 38px; margin: 0; accent-color: #ee9327; cursor: pointer; touch-action: pan-y; }
+.le-say { min-height: 2.8em; font-size: 14px; }
+.ct-page .le-say b { font-weight: 700; }
+.le-meters b.good { color: var(--glow, #b6ff6a) !important; }
+.le-meters b.bad { color: #ff8a5a !important; }
+.le-meters.two { grid-template-columns: 1fr 1fr; }
+.ct-widget .ct-seg + .le-bar, .ct-widget .ct-seg + .le-slide { margin-top: 12px; }
+.ct-seg + .ct-small, .ct-small + .ct-seg { margin-top: 8px !important; }
+
+.le-bar { display: grid; grid-template-columns: 104px 1fr 74px; align-items: center; gap: 10px; margin: 9px 0; font-size: 14px; }
+.le-bar .nm { color: var(--cream-dim, #cdb894); line-height: 1.2; }
+.le-bar .vl { text-align: right; font: 14px var(--mono); color: var(--amber, #ffb347); }
+.le-bar .tr { height: 15px; border-radius: 7px; }
+.le-bar .tr .fl { border-radius: 7px; transform: scaleX(0); }
+.le-bar.good .fl { background: linear-gradient(90deg, #6aa83a, var(--glow, #b6ff6a)); }
+.le-bar.good .vl { color: var(--glow, #b6ff6a); }
+.le-bar.bad .fl { background: linear-gradient(90deg, #8a2414, #ff6a4a); }
+.le-bar.bad .vl { color: #ff8a5a; }
+
+.le-chart .ax { fill: none; stroke: rgba(255, 240, 220, 0.35); }
+.le-chart polyline { fill: none; stroke: #ee9327; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.le-chart polyline.b { stroke: var(--glow, #b6ff6a); }
+.le-chart polyline.faint { stroke: rgba(255, 240, 220, 0.4); stroke-width: 1.5; stroke-dasharray: 4 4; }
+.le-chart circle { fill: var(--sun, #ffd27a); }
+.le-chart circle.b { fill: var(--glow, #b6ff6a); }
+.ct-chart.le-chart text { font-size: 12px; }
+.ct-chart.le-chart text.s { text-anchor: start; }
+.ct-chart.le-chart text.e { text-anchor: end; }
+.ct-page .le-formula { padding: 10px 6px; text-align: center; font: 700 20px/1.35 var(--plate); color: var(--sun, #ffd27a); }
+.le-formula sup, .ct-page sup { font-size: 0.68em; line-height: 0; }
+.le-work { margin: 8px 0 0 !important; padding: 9px 12px; border-radius: 12px; background: rgba(10, 6, 3, 0.6); font: 14px/1.5 var(--mono); color: var(--amber, #ffb347); }
+.ct-page .le-work b { color: var(--glow, #b6ff6a); font-weight: 400; }
+
+/* Rows to sort or ask: a name, a line about them, and buttons or an answer on the right. */
+.le-sort, .le-turns { margin-top: 9px; }
+.le-sort { display: grid; gap: 7px; }
+.le-sort > div { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 10px; padding: 9px 11px; border-radius: 12px; background: rgba(10, 6, 3, 0.55); font-size: 14.5px; line-height: 1.3; }
+.le-sort small { display: block; font-size: 13px; color: var(--cream-dim, #cdb894); }
+.le-sort .pk { display: flex; gap: 5px; }
+.le-sort .pk button { min-height: 38px; min-width: 52px; padding: 4px 9px; border: 1px solid var(--line-2, rgba(255, 226, 180, 0.24)); border-radius: 10px; background: rgba(255, 240, 220, 0.06); color: var(--cream, #fbf1df); font: 700 13.5px/1.1 var(--plate); cursor: pointer; }
+.le-sort .pk button:disabled { opacity: 0.4; cursor: default; }
+.le-sort .pk button.hit { opacity: 1; border-color: var(--glow, #b6ff6a); background: rgba(150, 230, 80, 0.16); color: var(--glow, #b6ff6a); }
+.le-sort .pk button.miss { opacity: 1; border-color: #d8452a; background: rgba(216, 69, 42, 0.2); }
+.le-sort .why { grid-column: 1 / -1; font-size: 13.5px; color: var(--cream-dim, #cdb894); }
+.le-sort .why:not(:empty) { animation: ct-rise 0.35s both; }
+
+/* Money moving between two sides. */
+.le-flow { display: grid; grid-template-columns: 1fr 34px 1fr 34px 1fr; align-items: center; gap: 4px; margin: 12px 0; text-align: center; }
+.le-flow .who { min-height: 74px; display: grid; align-content: center; gap: 2px; padding: 8px 4px; border-radius: 12px; background: rgba(10, 6, 3, 0.6); box-shadow: inset 0 0 0 1px var(--line, rgba(255, 226, 180, 0.14)); font-weight: 700; font-size: 14px; line-height: 1.2; transition: box-shadow 0.3s, opacity 0.3s; }
+.le-flow .who span { font: 400 13px/1.25 var(--mono); color: var(--amber, #ffb347); }
+.le-flow .who.hurt { box-shadow: inset 0 0 0 2px #d8452a; }
+.le-flow .who.hurt span { color: #ff8a5a; }
+.le-flow .who.safe { box-shadow: inset 0 0 0 2px var(--glow, #b6ff6a); }
+.le-flow .who.safe span { color: var(--glow, #b6ff6a); }
+.le-flow .ar { position: relative; height: 4px; border-radius: 2px; background: rgba(255, 210, 122, 0.3); overflow: visible; }
+.le-flow .ar::after { content: ''; position: absolute; top: -5px; left: 0; width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff3c4, #ffd27a 35%, #c98d22 75%, #8a5a10); animation: le-pay 1.5s linear infinite; }
+.le-flow .ar + .who + .ar::after { animation-delay: 0.7s; }
+.le-flow.direct { grid-template-columns: 1fr 1fr 1fr; }
+.le-flow.direct .mid { min-height: 0; background: none; box-shadow: none; }
+.le-flow.direct .ar:last-of-type { display: none; }
+.le-flow.direct .ar { grid-column: 2; grid-row: 1; }
+.le-flow.direct .mid { display: none; }
+.le-flow.direct .ar::after { animation-name: le-pay-far; }
+.le-flow.stop .ar::after { animation: none; opacity: 0.35; }
+@keyframes le-pay { from { transform: translateX(-4px); opacity: 0; } 20%, 80% { opacity: 1; } to { transform: translateX(24px); opacity: 0; } }
+@keyframes le-pay-far { from { transform: translateX(-4px); opacity: 0; } 20%, 80% { opacity: 1; } to { transform: translateX(80px); opacity: 0; } }
+
+/* Before and after, flipped by a tap. */
+.le-turns { display: grid; gap: 7px; }
+.le-turns button { display: grid; grid-template-columns: 84px 1fr; gap: 10px; align-items: center; min-height: 58px; padding: 8px 12px; border: 0; border-radius: 12px; background: rgba(10, 6, 3, 0.55); color: var(--cream, #fbf1df); font: 500 14.5px/1.3 var(--plate); text-align: left; cursor: pointer; box-shadow: inset 0 0 0 1px var(--line, rgba(255, 226, 180, 0.14)); transition: background 0.3s, box-shadow 0.3s; }
+.le-turns button b { color: var(--sun, #ffd27a); }
+.le-turns button[aria-pressed='true'] { background: rgba(150, 230, 80, 0.12); box-shadow: inset 0 0 0 1px rgba(182, 255, 106, 0.5); }
+.le-io { display: grid; grid-template-columns: 82px 1fr; gap: 9px 10px; min-height: 9.4em; margin: 12px 2px 2px; font-size: 15px; line-height: 1.35; align-content: start; }
+.le-io dt { color: var(--sun, #ffd27a); font-weight: 700; }
+.le-io dd { margin: 0; }
+.le-io.flip, .le-turns .flip { animation: ct-rise 0.35s both; }
+
+/* A town of farms, one dot each. */
+.le-farms { display: grid; grid-template-columns: repeat(20, 1fr); gap: 4px; margin: 10px 0; }
+.le-farms i { aspect-ratio: 1; border-radius: 3px; background: #6aa83a; transition: background 0.3s, transform 0.3s; }
+.le-farms i.hit { background: #ff6a4a; transform: scale(1.25); }
+.le-farms i.le-mine { box-shadow: 0 0 0 2px var(--sun, #ffd27a); }
+
+/* A chain of steps that light up one after another. */
+.le-chain { margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.le-chain li { position: relative; padding: 8px 12px 8px 34px; border-radius: 10px; background: rgba(10, 6, 3, 0.5); font-size: 14.5px; line-height: 1.3; opacity: 0.35; transition: opacity 0.35s, background 0.35s; }
+.le-chain li::before { content: ''; position: absolute; left: 12px; top: 13px; width: 11px; height: 11px; border-radius: 50%; background: rgba(255, 240, 220, 0.25); transition: background 0.35s, box-shadow 0.35s; }
+.le-chain li.lit { opacity: 1; background: rgba(238, 147, 39, 0.13); }
+.le-chain li.lit::before { background: #ffb347; box-shadow: 0 0 8px rgba(255, 179, 71, 0.8); }
+
+/* The parts of a loan's interest rate, stacked. */
+.le-stack { display: flex; height: 34px; margin: 14px 0 8px; border-radius: 8px; overflow: hidden; background: rgba(255, 240, 220, 0.08); }
+.le-stack div { height: 100%; flex: 0 0 auto; width: 0; transition: width 0.5s cubic-bezier(0.3, 0.8, 0.3, 1); }
+.le-stack .c1, .le-key .c1 { background: #c9781e; }
+.le-stack .c2, .le-key .c2 { background: #ffd27a; }
+.le-stack .c3, .le-key .c3 { background: #d8452a; }
+.le-stack .c4, .le-key .c4 { background: #7a9a5a; }
+.le-key { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; font-size: 13.5px; color: var(--cream-dim, #cdb894); }
+.le-key i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; }
+.le-key b { font-family: var(--mono); }
+
+/* Twelve months to tap. */
+.le-months { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 10px 0; }
+.le-months button { min-height: 44px; border: 0; border-radius: 10px; background: rgba(150, 230, 80, 0.16); color: var(--glow, #b6ff6a); font: 700 13.5px/1.1 var(--plate); cursor: pointer; box-shadow: inset 0 0 0 1px rgba(182, 255, 106, 0.4); transition: background 0.25s, color 0.25s; }
+.le-months button[aria-pressed='true'] { background: rgba(216, 69, 42, 0.2); color: #ff8a5a; box-shadow: inset 0 0 0 1px rgba(216, 69, 42, 0.7); }
+.le-months small { display: block; font-weight: 500; font-size: 11px; }
+
+/* Side-by-side tables whose last column is a figure, not words. */
+.ct-table.cmp.le-cmp td:last-child { font-family: var(--mono); color: var(--amber, #ffb347); white-space: nowrap; }
+.ct-table.cmp.le-cmp td.good { color: var(--glow, #b6ff6a); }
+.ct-table.cmp.le-cmp td.bad { color: #ff8a5a; }
+
+@media (max-width: 380px) {
+  .le-bar { grid-template-columns: 88px 1fr 68px; gap: 7px; }
+  .le-farms { gap: 3px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .le-flow .ar::after { opacity: 1; transform: translateX(10px); }
+}
+
+/* narrow phones: seven-figure sums still have to fit three across */
+@media (max-width: 380px) {
+  .le-meters { grid-template-columns: 1.15fr 1fr 1fr; }
+  .le-meters div { padding: 8px 7px; }
+  .le-meters b { font-size: 15px !important; }
+}
