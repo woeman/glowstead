@@ -2,5 +2,5 @@
   "name": "glowstead",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node tests/sim.test.mjs && node tests/town.test.mjs && node tests/credit.test.mjs && node --import ./tests/three-hook.mjs tests/layout.test.mjs" }
+  "scripts": { "test": "node tests/sim.test.mjs && node tests/town.test.mjs && node tests/credit.test.mjs && node tests/risk.test.mjs && node --import ./tests/three-hook.mjs tests/layout.test.mjs" }
 }
