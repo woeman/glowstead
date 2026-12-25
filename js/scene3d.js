@@ -25,6 +25,9 @@ import { createPond } from './world/pond.js';
 import { createTracks } from './world/tracks.js';
 import { createGarden } from './world/garden.js';
 import { createTown, SITES, SPOT_AT, FOREST } from './world/town.js';
+import { GUEST_AT, SHOW_AT } from './world/visitors.js';
+import { createOddSky } from './world/oddsky.js';
+import { ODD } from './weeks/odd.js';
 import { giantAge } from './town.js';
 import { swapPair, underpaint, streakUnder } from './world/phototex.js';
 import { heightAt, BACK_POND, GUMS } from './world/ground.js';
@@ -104,6 +107,7 @@ LAYOUT.field.spots.near = FIELD_POS.length;
 const ROOM = { station: 13, bath: 10 };
 LAYOUT.keepOff = [
   ...Object.entries(SITES).map(([id, [x, z]]) => [x, z, ROOM[id] || 6]), ...Object.values(SPOT_AT).map(([x, z]) => [x, z, 2.6]),
+  [GUEST_AT[0], GUEST_AT[1], 5], [SHOW_AT[0], SHOW_AT[1], 10],
   [FOREST.x, FOREST.z, 13], [FOREST.x, FOREST.z - 9, 9], [FOREST.x, FOREST.z + 9, 9],
 ];
 
@@ -312,6 +316,8 @@ export function createScene(canvas) {
   // Storm dust: streaks of red grit blowing through, only when the wind brings dust.
   const grit = makePoints(700, { x: 2, z: 0, w: 60, d: 40, h: 7 }, '#d88a5a', 0.16);
   grit.mat.blending = THREE.NormalBlending;
+
+  const oddSky = createOddSky(scene);
 
   // Steam from Mabel's chimney while she runs.
   const puffs = [];
@@ -726,11 +732,13 @@ export function createScene(canvas) {
     hemi.intensity = L.hemiI * (1 + w.sunDim * 0.45);
     dustCol.copy(cA.set('#c8703e')).lerp(L.fog, 0.35).multiplyScalar(1 - night * 0.75);
     scene.fog.color.copy(L.fog).lerp(cB.set('#b8b2ac').multiplyScalar(1 - night * 0.8), w.cloudDark * 0.35).lerp(dustCol, w.dust * 0.8);
+    if (w.odd) scene.fog.color.lerp(cA.set(ODD[w.odd.id].look.sky).multiplyScalar(1 - night * 0.8), w.odd.k * ODD[w.odd.id].look.k * 1.2);
     if (dormant) scene.fog.color.lerp(cA.set('#b89a7a'), 0.4);
     scene.fog.near = dormant ? 22 : 30 - w.haze * 18;
     scene.fog.far = 420 - w.haze * 300 - w.dust * 60;
     groundCol.copy(L.hemiG);
     sky.update({ dir, night, sunCol: L.sun, time: t, camera, groundCol, weather: w, dustCol, now: info.now });
+    oddSky.update({ t, weather: w, camera, target: controls.target, night, height: vh * renderer.getPixelRatio(), now: info.now });
     distance.update({ horizon: scene.fog.color, night, sun: L.sun, t, dust: w.dust });
     const high = camera.position.y > (highUp ? 15 : 17); // a little slack, so it never flickers between the two
     if (high !== highUp) { highUp = high; ground.setFar(high); beds.setFar(high); }

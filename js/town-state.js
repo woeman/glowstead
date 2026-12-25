@@ -3,6 +3,11 @@
 // The locals' stories (story.js): when the next letter is due, letters waiting on the player, chapters
 // finished, when each local's last one was, what was said back, and how many order lines each has used.
 export function emptyStory() { return { next: 0, open: [], done: {}, at: {}, picks: {}, said: {} }; }
+// The week's goings-on (weeks.js): travellers in town and how many times each has called, parcels, the
+// Show, and the kinds of odd weather in Nell's rain book. Numbers count weeks or shows already seen to.
+export function emptyWeeks() {
+  return { on: false, week: 0, odd: 0, show: 0, looked: -1, guests: [], calls: {}, step: 0, opened: 0, parcelAt: 0, entries: {}, results: [], rosettes: {}, rain: {} };
+}
 export function emptyTown(t) {
   return {
     goodwill: 0, // what the locals think of you; opens the next thing on the town plan
@@ -33,6 +38,7 @@ export function emptyTown(t) {
     news: [], // finds waiting to be shown, however they came about
     snooze: {}, // Nell's suggestions put off for now: { id: until }
     story: emptyStory(),
+    wk: emptyWeeks(),
     since: t,
   };
 }
@@ -73,6 +79,14 @@ export function dropIn(T, t) {
 }
 
 const plain = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+// old laid over base, keeping only what's the right sort of thing.
+function mended(base, old) {
+  const out = Object.assign({}, base, old);
+  for (const [k, v] of Object.entries(base)) {
+    if (Array.isArray(v) ? !Array.isArray(out[k]) : plain(v) ? !plain(out[k]) : typeof v === 'number' ? !Number.isFinite(out[k]) : typeof out[k] !== typeof v) out[k] = v;
+  }
+  return out;
+}
 // Fills in whatever a save is missing. A farm from before the town gets two sparks for its trouble.
 export function cleanTown(old, t) {
   const base = emptyTown(t);
@@ -83,9 +97,7 @@ export function cleanTown(old, t) {
     else if (plain(v) && !plain(out[k])) out[k] = v;
     else if (typeof v === 'number' && !Number.isFinite(out[k])) out[k] = v;
   }
-  out.story = Object.assign(emptyStory(), out.story);
-  for (const [k, v] of Object.entries(emptyStory())) {
-    if (Array.isArray(v) ? !Array.isArray(out.story[k]) : plain(v) ? !plain(out.story[k]) : !Number.isFinite(out.story[k])) out.story[k] = v;
-  }
+  out.story = mended(emptyStory(), out.story);
+  out.wk = mended(emptyWeeks(), out.wk);
   return out;
 }

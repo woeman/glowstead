@@ -10,7 +10,7 @@ import { good, earn, stallShare, glut, inShop, seedPrice } from './economy.js';
 import { specialNeeds } from './story.js';
 import { has, nextProject, goodsFor, tilesNeeded, gatherWindfalls, setForeman } from './town.js';
 import {
-  WORKS, WORK_IDS, level, running, maxed, workCost, roverRate, vanRate, glow, bounty, plateRate, plateBonus, emptyWorks, startLevels, stopNeeds, stopAt, dollars,
+  WORKS, WORK_IDS, level, running, maxed, workCost, roverRate, vanRate, glow, bounty, plateRate, plateBonus, fx, emptyWorks, startLevels, stopNeeds, stopAt, dollars,
 } from './works.js';
 
 const round2 = (n) => Math.round(n * 100) / 100;
@@ -195,7 +195,7 @@ export function hourly(s, t, bump = null, by = 1) {
   }
   let out = 0;
   if (running(s, 'van') && units) out += value * Math.min(1, vanRate(s) / units) * stallShare(s) * glow(s);
-  if (s.town) for (const d of s.town.menu) if (d.left > 0) out += d.price * (running(s, 'grill') ? plateRate(s) : 1) * glow(s) * plateBonus(s);
+  if (s.town) for (const d of s.town.menu) if (d.left > 0) out += d.price * (running(s, 'grill') ? plateRate(s) : fx(s, 'plates')) * glow(s) * plateBonus(s);
   return out;
 }
 // What's holding the farm up, in a word: 'rover' (more is ripe than it can pick), 'van' (more is picked

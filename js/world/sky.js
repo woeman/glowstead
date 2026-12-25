@@ -2,6 +2,7 @@
 // a night sky with the Milky Way, a sun halo, a dust veil for storms, and a reflection map
 // made from the sky so metal and glass pick up its colours.
 import * as THREE from 'three';
+import { ODD } from '../weeks/odd.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { rng } from './util.js';
 import { PHONE } from './quality.js';
@@ -370,10 +371,21 @@ export function createSky(scene, renderer, T) {
       lit.lerp(dustCol, w.dust * 0.6);
       cloudMat.uniforms.shadeCol.value.lerp(cTmp.copy(dustCol).multiplyScalar(0.6), w.dust * 0.7);
     }
+    // Odd weather leans on the colours (js/weeks/odd.js): the clouds, and a wash over the whole sky.
+    const odd = w.odd && ODD[w.odd.id].look;
+    if (odd) {
+      lit.lerp(cTmp.set(odd.cloud).multiplyScalar(1 - n * 0.8), w.odd.k * 0.75);
+      cloudMat.uniforms.shadeCol.value.lerp(cTmp.set(odd.cloud).multiplyScalar(0.62 * (1 - n * 0.8)), w.odd.k * 0.6);
+    }
     cloudMat.uniforms.rimCol.value.copy(sunCol).multiplyScalar((1 - n) * (0.5 + low));
 
     veilMat.uniforms.amount.value = w.dust * 0.9;
     veilMat.uniforms.col.value.copy(dustCol).multiplyScalar(1 - n * 0.8);
+    if (odd) {
+      const a = w.odd.k * odd.k * (1 - n * 0.4);
+      veilMat.uniforms.col.value.lerp(cTmp.set(odd.sky).multiplyScalar(1 - n * 0.8), w.dust > 0.2 ? 0.5 : 1);
+      veilMat.uniforms.amount.value = Math.max(veilMat.uniforms.amount.value, a);
+    }
     veilMat.uniforms.time.value = time;
 
     envGround.material.color.copy(groundCol);

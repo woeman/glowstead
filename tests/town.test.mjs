@@ -5,6 +5,7 @@ import { newState, simulate, plant, harvest, harvestMany, water, serialise, pars
 import { sell, inShop, buySeeds, good, cashDays } from '../js/economy.js';
 import * as T from '../js/town.js';
 import { buyWork, lightStop } from '../js/idle.js';
+import { turnWeeks, openParcel, meet, treat, enterShow, enterable, nextShow } from '../js/weeks.js';
 
 let n = 0;
 const test = (name, fn) => { fn(); n++; console.log('ok -', name); };
@@ -184,6 +185,7 @@ function follow(gaps, limit, study = 0, start = T0) {
   for (let day = 0; day < limit && T.nextProject(s); day++) {
     for (const h of gaps) {
       simulate(s, t); // the game keeps the farm up to date as it runs
+      turnWeeks(s, t);
       for (let k = 0; k < study; k++) answer(s, t, 'e1', true);
       for (let k = 0; k < 60; k++) {
         const a = T.nextStep(s, t);
@@ -207,6 +209,11 @@ function follow(gaps, limit, study = 0, start = T0) {
         else if (a.act === 'windfall') T.gatherWindfalls(s, t);
         else if (a.act === 'buywork') assert.ok(buyWork(s, t, a.work));
         else if (a.act === 'line') { if (a.id !== 'line-ahead') assert.ok(lightStop(s, t)); else T.snooze(s, t, a.id); }
+        else if (a.act === 'parcel') assert.ok(openParcel(s, t));
+        else if (a.act === 'guest') assert.ok(meet(s, a.guest).goods);
+        else if (a.act === 'treat') assert.ok(treat(s, t, a.guest));
+        else if (a.act === 'showcard') s.town.wk.results.forEach((r) => { r.read = true; });
+        else if (a.id.startsWith('enter-')) for (const c of nextShow(t).classes) { const [id] = enterable(s, c); if (id) assert.ok(enterShow(s, t, c, id)); }
         else if (a.id === 'rest') break;
         else T.snooze(s, t, a.id);
       }
