@@ -16,7 +16,7 @@ const FILES = [
   'art/crops/sparkbeet.jpg', 'art/crops/duskspud.jpg', 'art/crops/lantern.jpg', 'art/crops/wheat.jpg', 'art/crops/sherbetpea.jpg', 'art/crops/prize.jpg', 'art/crops/miragemelon.jpg', 'art/crops/embercorn.jpg', 'art/crops/frostradish.jpg',
   'art/map/stage-1.jpg', 'art/map/stage-2.jpg', 'art/map/stage-3.jpg', 'art/map/stage-4.jpg',
   'art/tex/wear.jpg', 'art/tex/paper.jpg', 'art/tex/paper-grey.jpg',
-  'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/monochrome-512.png',
+  'icons/favicon-32.png', 'icons/favicon-48.png', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/monochrome-512.png',
 ];
 
 self.addEventListener('install', (e) => {
