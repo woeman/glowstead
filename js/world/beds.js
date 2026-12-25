@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { CROPS, mustFind } from '../crops.js';
 import { MORE_CROPS } from '../crops-more.js';
 import { isRipe } from '../state.js';
-import { rng, contactShadow, bakeGroup, canvasTex, thinned } from './util.js';
+import { rng, contactShadow, bakeGroup, canvasTex, thinned, coarse } from './util.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 import { heightAt, fieldSpot } from './ground.js';
@@ -191,7 +191,7 @@ export function createBeds(scene, T, positions, field = null) {
   const FIELD_N = field && field.spots ? field.spots.length : 0;
   const fieldSoilGeo = (() => {
     const S = field ? field.size : 1;
-    const g = new THREE.PlaneGeometry(S, S, 16, 16);
+    const g = new THREE.PlaneGeometry(S, S, PHONE ? 10 : 16, PHONE ? 10 : 16);
     g.rotateX(-Math.PI / 2);
     const p = g.attributes.position;
     for (let i = 0; i < p.count; i++) {
@@ -219,6 +219,7 @@ export function createBeds(scene, T, positions, field = null) {
     const ry = (((i * 7919) % 100) / 100 - 0.5) * 0.05;
     return new THREE.Matrix4().compose(new THREE.Vector3(x, heightAt(x, z), z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry), new THREE.Vector3(1, 1, 1));
   });
+  const fieldSoilFar = coarse(fieldSoilGeo, 5);
   const fieldSoil = new THREE.InstancedMesh(fieldSoilGeo, fieldDry, Math.max(1, FIELD_N));
   fieldSoil.receiveShadow = true;
   fieldSoil.count = 0;
@@ -1173,7 +1174,7 @@ export function createBeds(scene, T, positions, field = null) {
       freePlants(new THREE.Group()); // fills the set of shared shapes
       show.group.traverse((o) => {
         if (!o.isInstancedMesh) return;
-        if (o.geometry !== fieldSoilGeo && !shared.has(o.geometry)) o.geometry.dispose();
+        if (o.geometry !== fieldSoilGeo && o.geometry !== fieldSoilFar && !shared.has(o.geometry)) o.geometry.dispose();
         o.dispose();
       });
     }
@@ -1364,28 +1365,64 @@ export function createBeds(scene, T, positions, field = null) {
   }
   // How much of a crop's leaf to draw: all of it for a small patch close up, less when there are
   // hundreds of tiles of it or the camera is high up, where every leaf is a dot.
+  // The whole farm has a limit as well as each crop, since machines keep every tile planted. When
+  // leaving leaves out isn't enough from high up, the shapes themselves get rougher.
   let farOff = false;
   const LEAF_NEAR = PHONE ? 260000 : 900000;
   const LEAF_FAR = PHONE ? 90000 : 300000;
-  function setLeaf(b) {
-    for (const m of b.meshes) {
-      const tris = ((m.full.index || m.full.attributes.position).count / 3) * m.im.count;
-      const want = tris ? Math.min(1, (farOff ? LEAF_FAR : LEAF_NEAR) / tris) : 1;
+  const FARM_NEAR = PHONE ? 1400000 : 5000000;
+  const FARM_FAR = PHONE ? 700000 : 1800000;
+  const trisOf = (g) => (g.index || g.attributes.position).count / 3;
+  function setLeaves() {
+    const all = [];
+    let total = 0;
+    for (const [, b] of buckets) for (const m of b.meshes) if (m.im.count) { all.push(m); total += trisOf(m.full) * m.im.count; }
+    const room = Math.min(1, (farOff ? FARM_FAR : FARM_NEAR) / Math.max(1, total));
+    for (const m of all) {
+      const each = trisOf(m.full);
+      const want = Math.min(room, (farOff ? LEAF_FAR : LEAF_NEAR) / (each * m.im.count));
       const step = want >= 1 ? 1 : want > 0.5 ? 0.5 : want > 0.25 ? 0.25 : 0.12;
-      if (step === m.step) continue;
-      m.step = step;
+      const key = farOff ? -step : step;
+      if (key === m.step) { due.delete(m); continue; }
+      if (m.kept && m.kept[key]) { m.im.geometry = m.kept[key]; m.step = key; due.delete(m); } else due.set(m, { key, step });
+    }
+  }
+  // Making the lighter shapes is spread over frames, so gliding in or out never stops the picture.
+  const due = new Map();
+  let trimmed = 0;
+  function trimLeaves() {
+    const start = performance.now();
+    const until = start + Math.min(25, Math.max(5, (start - trimmed) / 4)); // up to a quarter of a frame
+    trimmed = start;
+    for (const [m, { key, step }] of due) {
+      due.delete(m);
       m.kept = m.kept || {};
-      m.im.geometry = m.kept[step] || (m.kept[step] = thinned(m.full, step));
+      const each = trisOf(m.full);
+      let g = thinned(m.full, step);
+      // A dozen triangles is plenty for something a few pixels tall, so small shapes are left be.
+      // Close up on a phone, only rounded shapes with far more triangles than they need are eased.
+      for (const cells of key < 0 ? [12, 8, 5] : PHONE && step < 1 ? [28, 18] : []) {
+        if (trisOf(g) <= Math.max(12, each * step * 1.2)) break;
+        const rough = coarse(g, cells);
+        if (g !== m.full && rough !== g) g.dispose();
+        g = rough;
+      }
+      m.kept[key] = g;
+      m.step = key;
+      m.im.geometry = g;
+      if (performance.now() > until) return;
     }
   }
   function setFar(on) {
     if (on === farOff) return;
     farOff = on;
-    for (const [, b] of buckets) setLeaf(b);
+    fieldSoil.geometry = on ? fieldSoilFar : fieldSoilGeo;
+    setLeaves();
   }
   function dropBucket(key) {
     const b = buckets.get(key);
     if (!b) return;
+    for (const m of b.meshes) due.delete(m);
     for (const m of b.meshes) for (const g of Object.values(m.kept || {})) if (g !== m.full) g.dispose();
     for (const { im } of b.meshes) { fieldGroup.remove(im); im.dispose(); }
     freePlants(b.plant);
@@ -1448,8 +1485,8 @@ export function createBeds(scene, T, positions, field = null) {
         im.count = mats.length;
         im.instanceMatrix.needsUpdate = true;
       }
-      setLeaf(b);
     }
+    setLeaves();
   }
   // Which tile each soil instance is, for the watered colour.
   const soilOf = new Int32Array(Math.max(1, FIELD_N));
@@ -1471,6 +1508,7 @@ export function createBeds(scene, T, positions, field = null) {
 
   function update(t, { state, now, night, dormant, selected, fieldSel = null, wind, showcase = false, camera = null }) {
     sync(state, showcase);
+    trimLeaves();
     if (showcase) cullShowcase(camera);
     state.plots.forEach((p, i) => {
       const bg = beds[i];
