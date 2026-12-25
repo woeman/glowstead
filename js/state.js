@@ -845,8 +845,9 @@ export function formatDuration(h) {
   if (h < 1 / 60) return 'moments';
   if (h < 1) return `${Math.round(h * 60)} min`;
   if (h < 24) {
-    const hh = Math.floor(h);
-    const mm = Math.round((h - hh) * 60);
+    const all = Math.round(h * 60); // whole minutes first, so 7.999 hours is 8 h and not 7 h 60 min
+    const hh = Math.floor(all / 60);
+    const mm = all % 60;
     return mm && hh < 10 ? `${hh} h ${mm} min` : `${Math.round(h)} h`;
   }
   const totalH = Math.round(h);

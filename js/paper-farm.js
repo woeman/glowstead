@@ -11,6 +11,7 @@ import { DAY } from './paper-util.js';
 import { CROPS } from './crops.js';
 import { good, RECIPES } from './economy.js';
 import { PADDOCKS, paddockOf } from './farmland.js';
+import { areaStories } from './paper-areas.js';
 import { PROJECTS, projectById, MEALS, DECOR, SPOTS, GIANT_DAYS, stars } from './town.js';
 
 const dayOf = (t) => Math.floor(t / DAY);
@@ -458,6 +459,7 @@ export function farmNews(s, t) {
       ...Object.entries(s.town.found).map(([id, when]) => bredStory(id, when)),
       ...s.town.forest.flatMap((g) => giantStories(g, t)),
       ...ledgerStories(s.econ),
+      ...areaStories(s),
     ].filter(Boolean).sort((a, b) => a.day - b.day);
     return { dated: worded(dated), standing: standing(s, t) };
   } catch (e) {

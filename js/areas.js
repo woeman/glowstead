@@ -1,15 +1,15 @@
 // Further out (v1.5): opening the three places, growing and picking there, their buildings and their
 // secrets, and what Nell says about them. The words are in areas-data.js, the save in areas-state.js.
 // Pure logic, no DOM and no 3D, tested in tests/areas.test.mjs. Every action simulates to t first.
-import { AREAS, AREA_IDS, AREA_CROPS, AREA_CROP_IDS, FURTHER_FOLK, KEEPS, buildOf, secretOf } from './areas-data.js';
+import { AREAS, AREA_IDS, AREA_CROPS, AREA_CROP_IDS, FURTHER_FOLK, KEEPS, START_BEDS, buildOf, secretOf } from './areas-data.js';
 import { isOpen, hasBuilt, bedCount, canGrow, foundIn, foundAll, lotsOn, lotSize, bringHome } from './areas-state.js';
 import { simulate, book, HOUR } from './state.js';
 import { LINE_GLOW, bounty, dollars } from './works.js';
 import { good } from './economy.js';
 import { spellKind } from './weather.js';
 
-export { AREAS, AREA_IDS, AREA_CROPS, AREA_CROP_IDS, FURTHER_FOLK, KEEPS, buildOf, secretOf };
-export { isOpen, hasBuilt, bedCount, canGrow, foundIn, foundAll, lotsOn };
+export { AREAS, AREA_IDS, AREA_CROPS, AREA_CROP_IDS, FURTHER_FOLK, KEEPS, START_BEDS, buildOf, secretOf };
+export { isOpen, hasBuilt, bedCount, canGrow, foundIn, foundAll, lotsOn, lotSize };
 const round2 = (n) => Math.round(n * 100) / 100;
 
 // ---------------------------------------------------------------- what things cost

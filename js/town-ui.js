@@ -9,9 +9,9 @@ import * as T from './town.js';
 import { createLetters } from './story-ui.js';
 import { sfx } from './sfx.js';
 import { glow, dollars, plateBonus, windfallBonus } from './works.js';
-import { known } from './almanac.js';
+import { known, furtherKnown } from './almanac.js';
 import { createAlmanacUI } from './almanac-ui.js';
-import { famList } from './crop-art.js';
+import { famList, cropInfo } from './crop-art.js';
 
 const $ = (id) => document.getElementById(id);
 const NELL = 'art/nell-portrait.jpg';
@@ -27,7 +27,7 @@ export function createTownUI(ctx) {
   let lastKey = '';
   const money = dollars;
   const plate = (p) => money(p * glow(st()) * plateBonus(st())); // what a plate sells for now
-  const dot = (id) => `<i class="cdot" style="--c:${CROPS[id] ? CROPS[id].glow : '#e8d8b0'}"></i>`;
+  const dot = (id) => `<i class="cdot" style="--c:${(cropInfo(id) || { glow: '#e8d8b0' }).glow}"></i>`;
   const face = (who, big = '') => `<span class="tw-face ${big}" style="--c:${T.FOLK[who].colour}" aria-hidden="true">${T.FOLK[who].name[0]}</span>`;
   const nm = (id) => esc(good(id).name);
   const btn = (act, arg, label, on = true, cls = '') => `<button class="btn small ${cls}" data-tw="${act}" data-arg="${esc(String(arg))}" ${on ? '' : 'disabled'}>${label}</button>`;
@@ -97,6 +97,8 @@ export function createTownUI(ctx) {
     else if (a.act === 'study') ctx.study();
     else if (a.act === 'works') ctx.works('works');
     else if (a.act === 'line') ctx.works('line');
+    else if (a.act === 'areas') ctx.areas();
+    else if (a.act === 'area') ctx.areas(a.area, a.tab);
     else if (a.act === 'buywork') ctx.buyWork(a.work);
     else if (a.act === 'office') ctx.office(a.tab);
     else if (a.act === 'tab') open(a.tab);
@@ -302,8 +304,8 @@ export function createTownUI(ctx) {
         const d = s.town.menu[k];
         return d ? `<div class="tw-dish"><b>${esc(d.name)}</b><span>${plate(d.price)} a plate · ${d.left ? `${d.left} left` : `waiting for ${Object.entries(d.needs || {}).filter(([id, n]) => (s.crate[id] || 0) < n).map(([id]) => nm(id)).join(' and ') || 'the grill'}`}</span><i style="--p:${(d.left / T.PLATES) * 100}%"></i>${d.needs && s.works.lv.grill ? `<button class="tw-off" data-tw="offmenu" data-arg="${k}">Take it off</button>` : ''}</div>` : '<div class="tw-dish empty"><b>Nothing on</b><span>Cook something below</span></div>';
       }).join('');
-      const have = CROP_ORDER.filter((id) => !CROPS[id].prize && (s.crate[id] || 0) >= T.PER_POT);
-      const pots = [0, 1, 2].map((k) => (pot[k] ? `<button class="tw-slot full" data-tw="unpot" data-arg="${k}" style="--c:${CROPS[pot[k]].glow}">${esc(CROPS[pot[k]].name)}</button>` : '<span class="tw-slot">?</span>')).join('');
+      const have = [...CROP_ORDER.filter((id) => !CROPS[id].prize), ...furtherKnown(s)].filter((id) => (s.crate[id] || 0) >= T.PER_POT);
+      const pots = [0, 1, 2].map((k) => (pot[k] ? `<button class="tw-slot full" data-tw="unpot" data-arg="${k}" style="--c:${cropInfo(pot[k]).glow}">${nm(pot[k])}</button>` : '<span class="tw-slot">?</span>')).join('');
       const m = pot.length === 3 ? T.mealFor(pot) : null;
       const known = m && s.town.meals[m.id];
       const after = T.potNeeds(pot);
@@ -311,7 +313,7 @@ export function createTownUI(ctx) {
       const full = s.town.menu.length >= slots;
       return `<div class="tw-menu">${menu}</div>
         <h3>In the pot</h3><div class="tw-pot">${pots}</div><p class="muted">${guess}</p>
-        ${famList('pot', have, `<div class="chips">${have.map((id) => { const left = (s.crate[id] || 0) - (after[id] || 0); return `<button class="chip" data-fam="${CROPS[id].family}" data-tw="pot" data-arg="${id}" style="--c:${CROPS[id].glow}" ${pot.length < 3 && left >= T.PER_POT ? '' : 'disabled'}>${esc(CROPS[id].name)} <i>${left}</i></button>`; }).join('') || '<p class="muted">The crate’s empty. Bring Dot something.</p>'}</div>`)}
+        ${famList('pot', have, `<div class="chips">${have.map((id) => { const left = (s.crate[id] || 0) - (after[id] || 0); return `<button class="chip" data-fam="${cropInfo(id).family}" data-tw="pot" data-arg="${id}" style="--c:${cropInfo(id).glow}" ${pot.length < 3 && left >= T.PER_POT ? '' : 'disabled'}>${nm(id)} <i>${left}</i></button>`; }).join('') || '<p class="muted">The crate’s empty. Bring Dot something.</p>'}</div>`)}
         <div class="row">${btn('cook', '', full ? 'Menu’s full' : 'Cook it', T.canPot(s, pot))}</div>
         <p class="muted">Each thing in the pot uses ${T.PER_POT} from the crate and the pot makes ${T.PLATES} plates.</p>
         ${al.book(s)}`;

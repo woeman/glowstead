@@ -526,10 +526,24 @@ export function createScene(canvas) {
     if (!focused) back = { t: controls.target.clone(), p: camera.position.clone() };
     focused = { kind, i };
     controls.minDistance = 2.5;
-    const dist = p.size * (home.portrait ? 2.5 : 1.75) * (p.back || 1);
+    const dist = p.size * (home.portrait ? (area && kind === 'bed' ? 3.2 : 2.5) : area && kind === 'bed' ? 2.6 : 1.75) * (p.back || 1);
     const a = p.ry + (p.turn === undefined ? 0.42 : p.turn);
     const toT = new THREE.Vector3(p.x, Math.min(BOUND.y1, p.y + p.size * (home.portrait ? 0.02 : 0.3)), p.z);
     const toP = new THREE.Vector3(p.x + Math.sin(a) * dist * 0.94, p.y + dist * (p.lift || 0.32), p.z + Math.cos(a) * dist * 0.94);
+    // A bed's sheet covers the bottom half of the screen, so aim in front of it until it sits above that.
+    if (area && kind === 'bed') {
+      const probe = camera.clone();
+      const side = new THREE.Vector3(Math.sin(a), 0, Math.cos(a));
+      const at = new THREE.Vector3(p.x, p.y + 0.3, p.z);
+      for (let k = 0; k < 6; k++) {
+        probe.position.copy(toP);
+        probe.lookAt(toT);
+        probe.updateMatrixWorld();
+        toT.addScaledVector(side, (0.5 - at.clone().project(probe).y) * 1.2);
+      }
+      toT.x = THREE.MathUtils.clamp(toT.x, BOUND.x0, BOUND.x1);
+      toT.z = THREE.MathUtils.clamp(toT.z, BOUND.z0, BOUND.z1);
+    }
     glideTo(toT, toP, 1.1);
   }
   function unfocus() {

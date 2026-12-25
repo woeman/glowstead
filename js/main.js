@@ -29,11 +29,12 @@ import { musicOn, toggleMusic } from './music.js';
 import { sfx, sfxOn, toggleSfx } from './sfx.js';
 import { createTownUI } from './town-ui.js';
 import { createWorksUI } from './works-ui.js';
+import { createAreasUI } from './areas-ui.js';
 import { glow, dollars, level, running } from './works.js';
 import { hourly } from './idle.js';
 import { radioFor } from './story.js';
-import { known } from './almanac.js';
-import { cropArt, famList } from './crop-art.js';
+import { known, furtherKnown } from './almanac.js';
+import { cropArt, cropInfo, famList } from './crop-art.js';
 import {
   fillBoard, starterPatch, nextProject, shortOf, handBrings, townStudyLeft, HAND_EVERY, TOWN_STUDY_DAY, FOCUS_PER_ANSWER,
 } from './town.js';
@@ -89,6 +90,7 @@ function flatScene() {
   let dragMode = 'move';
   let forced = null;
   const nothing = () => {};
+  let place = null;
   return {
     setDragMode: (m) => { dragMode = m; }, dragMode: () => dragMode, goHome: nothing,
     resize: nothing, render: nothing, pick: () => null,
@@ -99,6 +101,7 @@ function flatScene() {
     focusOn: nothing, zoomAt: nothing, unfocus: nothing,
     project: () => ({ x: 0, y: 0, on: false, d: 0 }),
     burst: nothing, burstTile: nothing, burstAt: nothing, burstPlace: nothing, placeAt: () => null, camNamed: () => -1,
+    visit: async (id) => { place = id; return true; }, leave: () => { place = null; }, place: () => place, burstThere: nothing,
     setWeather: (kind) => { forced = kind || null; },
   };
 }
@@ -185,6 +188,7 @@ canvas.addEventListener('pointerup', (e) => {
   }
   if (moved > 10 || !quick) return;
   const hit = scene.pick(e.clientX, e.clientY);
+  if (scene.place()) { if (!areasUI.pick(hit)) closeSheet(); return; }
   if (!hit && scene.camMode() === 'fixed') {
     down = null;
     closeSheet();
@@ -306,6 +310,7 @@ function updateHUD() {
   $('fuelText').textContent = rate >= 1 ? `${dollars(rate)}/h` : window.innerWidth < 600 ? 'On' : 'Running';
   $('worksDue').hidden = !worksUI.ready();
   worksUI.tick();
+  areasUI.tick();
   $('studyBtn').hidden = !studyShown();
   const d = new Date(t);
   const time = d.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' });
@@ -558,7 +563,8 @@ function placeTag(tg, show, at) {
   }
 }
 function placeTags() {
-  const hide = !!verandah;
+  const hide = !!verandah || areasUI.away();
+  areasUI.placeTags(!!verandah || !$('modal').hidden);
   const taken = [];
   for (const tg of tags) {
     const at = scene.project(tg.kind, tg.i);
@@ -593,7 +599,7 @@ function seedButtons(onPick, plot) {
 // Re-draws the open sheet. Skips if nothing changed, so buttons stay put.
 let lastSheetKey = '';
 function refreshSheet(force) {
-  if (!sheetFor || sheetFor.kind === 'plantAll' || sheetFor.kind === 'study' || sheetFor.kind === 'office' || sheetFor.kind === 'town' || sheetFor.kind === 'works' || sheetFor.kind === 'pick') return;
+  if (!sheetFor || sheetFor.kind === 'plantAll' || sheetFor.kind === 'study' || sheetFor.kind === 'office' || sheetFor.kind === 'town' || sheetFor.kind === 'works' || sheetFor.kind === 'areas' || sheetFor.kind === 'pick') return;
   if (sheetFor.kind === 'field') { drawField(force); return; }
   const t = now(state);
   if (sheetFor.kind === 'reactor') {
@@ -1151,7 +1157,7 @@ const townUI = createTownUI({
   now: () => now(state),
   save, updateHUD,
   // Nell keeps out of the way of anything else that's open.
-  quiet: () => !!(sheetFor || coach || verandah || showcase || visitingPlace || waving || !bootGone || !$('modal').hidden || !$('paper').hidden || !$('installTip').hidden || lessonOpen()),
+  quiet: () => !!(sheetFor || areasUI.away() || coach || verandah || showcase || visitingPlace || waving || !bootGone || !$('modal').hidden || !$('paper').hidden || !$('installTip').hidden || lessonOpen()),
   isOpen: () => !!(sheetFor && sheetFor.kind === 'town'),
   openSheet: () => { if (sheetFor && sheetFor.kind !== 'town') closeSheet(); if (showcase) setShowcase(false); selected = -1; sheetFor = { kind: 'town' }; },
   show: showSheet,
@@ -1165,6 +1171,7 @@ const townUI = createTownUI({
   plant: () => $('actPlant').onclick(),
   study: openStudy,
   works: (tab) => worksUI.open(tab),
+  areas: (id, tab) => (id ? areasUI.go(id, tab) : areasUI.openMap()),
   buyWork: (k) => worksUI.buy(k),
   office: (tab) => openOffice(tab),
   coins: (n) => { lively = performance.now() + 1200; const r = $('actOffice').getBoundingClientRect(); const el = document.createElement('div'); el.className = 'float'; el.textContent = `+${dollars(n)}`; el.style.left = `${r.left + r.width / 2}px`; el.style.top = `${r.top}px`; el.style.setProperty('--glow', '#ffd27a'); $('floats').appendChild(el); setTimeout(() => el.remove(), 1800); },
@@ -1188,6 +1195,33 @@ const worksUI = createWorksUI({
   modal: showModal,
   closeModal,
   town: () => townUI.open('town'),
+});
+// ---------- further out: the creek, the mine and the salt lake ----------
+const areasUI = createAreasUI({
+  esc, scene, toast, haptic,
+  state: () => state,
+  now: () => now(state),
+  hour: () => localHour(now(state)),
+  save, updateHUD,
+  flat: () => no3D,
+  isOpen: () => !!(sheetFor && sheetFor.kind === 'areas'),
+  openSheet: () => { if (sheetFor && sheetFor.kind !== 'areas') closeSheet(); if (showcase) setShowcase(false); selected = -1; sheetFor = { kind: 'areas' }; },
+  show: showSheet,
+  close: closeSheet,
+  modal: showModal,
+  closeModal,
+  float: floatText,
+  lively: (ms) => { lively = Math.max(lively, performance.now() + ms); },
+  pointing: () => { visitingPlace = true; },
+  // Free look is only for the farm: places further out have their own cameras.
+  moved: () => {
+    const free = scene.camMode() === 'free';
+    $('camFree').setAttribute('aria-pressed', String(free));
+    $('camTurn').hidden = !free;
+    $('camHome').hidden = !free;
+    document.body.classList.toggle('free-look', free);
+    camLabel();
+  },
 });
 // What the machines just did, while you're watching: a few of the picked crops fly home and the
 // van's money floats up. Nothing to tap and nothing to read.
@@ -1638,8 +1672,9 @@ function officeSell(t) {
     <p>${O.newSeason ? `${esc(O.season)} starts next week. The talk in Canberra: ${esc(O.budget.head.toLowerCase())}. ${esc(O.budget.text.replace('this season', 'next season'))}` : `This season's budget holds for one more week.`}</p>
     <p>The cash rate is reviewed ${O.reviewIn === 1 ? 'next week' : `in ${O.reviewIn} weeks`}. ${O.rateMove === 'hold' ? 'Economists expect it to hold.' : `Economists expect it to go ${O.rateMove}.`}</p>
     <p>Blake's restaurant will want ${O.blake.map((id) => esc(good(id).name)).join(', ')} next week.</p></div></div>`;
-  const prices = CROP_ORDER.filter((id) => !CROPS[id].prize && knownCrop(id)).concat(['egg', 'milk', 'pear', 'flour', 'bread', 'cheese', 'soup'])
-    .map((id) => `<span class="pr" data-fam="${CROPS[id] ? CROPS[id].family : ''}"><b>${esc(good(id).name)}</b> ${money(good(id).price * demand(t, id) * glut(state, id) * glow(state))} ${trend(demand(t, id))}</span>`).join('');
+  const priced = CROP_ORDER.filter((id) => !CROPS[id].prize && knownCrop(id)).concat(furtherKnown(state));
+  const prices = priced.concat(['egg', 'milk', 'pear', 'flour', 'bread', 'cheese', 'soup'])
+    .map((id) => `<span class="pr" data-fam="${cropInfo(id) ? cropInfo(id).family : ''}"><b>${esc(good(id).name)}</b> ${money(good(id).price * demand(t, id) * glut(state, id) * glow(state))} ${trend(demand(t, id))}</span>`).join('');
   const items = Object.entries(state.crate).filter(([, n]) => n > 0);
   const wants = miseWants(t);
   const rows = items.map(([id, n]) => {
@@ -1653,7 +1688,7 @@ function officeSell(t) {
   const pk = state.econ.pumpkins.length ? `<p class="muted">${state.econ.pumpkins.length} prize pumpkin${state.econ.pumpkins.length > 1 ? 's' : ''} waiting for the fair (heaviest ${Math.max(...state.econ.pumpkins)} kg).</p>` : '';
   return {
     html: `${paper}<h3>Your crate</h3>${items.length ? rows : '<p>The crate is empty. Harvest something first.</p>'}${pk}
-      <h3>Today's prices</h3>${famList('prices', CROP_ORDER.filter((id) => !CROPS[id].prize && knownCrop(id)), `<div class="prices">${prices}</div>`)}
+      <h3>Today's prices</h3>${famList('prices', priced, `<div class="prices">${prices}</div>`)}
       <p class="muted">The stall pays a steady ${state.town.built.stall ? '90%, thanks to Merv' : '80%'}. The market pays this week's price, and it drops the more you sell. Nothing spoils, so you can keep crops for a better week. Blake's restaurant wants ${wants.map((id) => esc(good(id).name)).join(', ')} this week, at a quarter over the usual.</p>`,
     act: {
       stall: (id) => { const d = sell(state, now(state), id, state.crate[id], 'stall'); officeAct(`Sold at the stall for ${money(d)}.`); },
@@ -1885,6 +1920,8 @@ function welcomeBack(awayH, result) {
   if (picked.length) lines.push(`The Rustler picked and replanted: ${picked.slice(0, 3).map(([id, n]) => `${n.toLocaleString('en-AU')} ${CROPS[id].name}`).join(', ')}${picked.length > 3 ? ` and ${count(picked.length - 3, 'other crop')}` : ''}.`);
   if (result.sown) lines.push(`It also planted ${count(result.sown, 'bare tile')}.`);
   if (result.vanPaid) lines.push(`The van sold ${count(result.vanSold, 'thing')} for ${money(result.vanPaid)}.`);
+  const brought = Object.entries(result.further || {}).sort((a, b) => b[1] - a[1]);
+  if (brought.length) lines.push(`From further out came ${brought.slice(0, 3).map(([id, n]) => `${n.toLocaleString('en-AU')} ${good(id).name}`).join(', ')}${brought.length > 3 ? ` and ${count(brought.length - 3, 'other thing')}` : ''}.`);
   if (result.fell) lines.push(`The kelpie brought in ${count(result.fell, 'windfall')}.`);
   if (result.dropIns) lines.push(result.dropIns === 1 ? 'A neighbour dropped in to lend a hand.' : `${result.dropIns} neighbours dropped in to lend a hand.`);
   const made = Object.entries(result.made || {}).map(([id, n]) => `${n} ${good(id).name.toLowerCase()}`);
@@ -2368,6 +2405,7 @@ document.querySelectorAll('[data-skip]').forEach((b) => {
   };
 });
 $('devReset').onclick = confirmReset;
+$('devArea').onclick = () => areasUI.hurry();
 $('devPost').onclick = () => townUI.hurryPost();
 
 // ---------- start ----------
@@ -2424,6 +2462,7 @@ function camTime() {
   $('camTime').textContent = d.toLocaleTimeString('en-AU', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
 }
 function saveCam() {
+  if (scene.place()) return; // only the farm's own cameras are remembered
   try { store.setItem('glowstead-cam', JSON.stringify({ mode: scene.camMode(), ix: scene.camIndex() })); } catch { /* fine */ }
 }
 function switchCam(d) {

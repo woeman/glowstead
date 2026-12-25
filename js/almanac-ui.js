@@ -6,7 +6,8 @@ import { formatDuration, SEASONS, SEASON_FAVOURS, seasonOf } from './state.js';
 import * as A from './almanac.js';
 import * as T from './town.js';
 import { glow, dollars as money, plateBonus } from './works.js';
-import { cropPic } from './crop-art.js';
+import { cropPic, cropInfo } from './crop-art.js';
+import { AREAS, AREA_CROPS, AREA_CROP_IDS, anyArea as anyOpen, isOpen, canGrow } from './areas.js';
 import { sfx } from './sfx.js';
 
 const $ = (id) => document.getElementById(id);
@@ -19,7 +20,7 @@ export function createAlmanacUI(ctx) {
   let show = 'all';
   let course = 'ideas';
 
-  const pic = (id, cls = '') => `<span class="al-pic ${cls}" style="background-image:url(${cropPic(id)});--c:${CROPS[id].glow}"></span>`;
+  const pic = (id, cls = '') => `<span class="al-pic ${cls}" style="background-image:url(${cropPic(id)});--c:${cropInfo(id).glow}"></span>`;
   const pipRow = (id) => { const n = A.pips(id); return `<i class="al-pips" aria-hidden="true">${'<u></u>'.repeat(n)}</i>`; };
   const progress = (n, of, label) => {
     const next = Math.min(of, (Math.floor(n / A.PAGE) + 1) * A.PAGE);
@@ -50,9 +51,10 @@ export function createAlmanacUI(ctx) {
       }).join('');
       return cards ? `<h3>${name} <small>${got} of ${all.length}</small></h3><p class="muted al-about">${about}</p><div class="al-grid">${cards}</div>` : '';
     }).join('');
+    const out = anyOpen(s) && ['all', 'find', 'further'].includes(show) ? `<h3>Further out <small>${A.furtherKnown(s).length} of ${AREA_CROP_IDS.length}</small></h3><p class="muted al-about">These only grow where they grow. Find them at the creek, the mine and the lake.</p><div class="al-grid">${AREA_CROP_IDS.filter((id) => show !== 'find' || !canGrow(s, id)).map((id) => { const k = canGrow(s, id); return `<button class="al-card${k ? '' : ' unknown'}" data-tw="crop" data-arg="${id}">${pic(id)}<b>${k ? esc(AREA_CROPS[id].name) : '? ? ?'}</b></button>`; }).join('')}</div>` : '';
     return `${progress(A.knownCount(s), CROP_ORDER.length, 'crops')}
       <p class="muted"><b>${SEASONS[seasonOf(t)]}:</b> ${esc(fams)} grow a quarter faster. Nothing grows slower.</p>
-      <div class="fam-row al-row">${chip('all', 'All')}${chip('find', 'Still to find')}${Object.entries(A.FAMILY).map(([k, v]) => chip(k, v)).join('')}</div>${groups || '<p>Nothing left to find here.</p>'}`;
+      <div class="fam-row al-row">${chip('all', 'All')}${chip('find', 'Still to find')}${Object.entries(A.FAMILY).filter(([k]) => k !== 'further' || anyOpen(s)).map(([k, v]) => chip(k, v)).join('')}</div>${groups + out || '<p>Nothing left to find here.</p>'}`;
   }
 
   // ---------- one crop ----------
@@ -71,7 +73,21 @@ export function createAlmanacUI(ctx) {
     };
     return `<h3>Family tree</h3><div class="al-tree">${half(seen[0])}<i>×</i>${half(seen[1])}</div>`;
   }
+  // One from further out: no family tree, and no planting it at home.
+  function farCrop(id) {
+    const s = st();
+    const c = AREA_CROPS[id];
+    const k = canGrow(s, id);
+    const D = A.dishesWith(s, id);
+    const where = AREAS[c.area].name;
+    ctx.modal(`<button class="sheet-close" data-al="close" aria-label="Close">×</button><div class="al-top${k ? '' : ' unknown'}">${pic(id, 'big')}<div><p class="tw-new">${isOpen(s, c.area) ? esc(where) : 'Somewhere else'}</p><h2>${k ? esc(c.name) : 'Not found yet'}</h2></div></div>
+      ${k ? `<p>${esc(c.blurb)}</p><p class="al-facts"><span>Further out</span><span>${formatDuration(c.growH)}</span><span>${c.yield} a ${esc(AREAS[c.area].bed.toLowerCase())}</span><span>${money(c.price * glow(s))} each</span></p>${D.cooked.length || D.more ? `<p class="muted"><b>At the Galah:</b> ${D.cooked.map((m) => esc(m.name)).join(', ') || 'nothing yet'}${D.more ? `${D.cooked.length ? ', and' : '.'} ${plural(D.more, 'dish', 'dishes')} still to work out` : ''}.</p>` : ''}`
+    : `<p class="muted">${!isOpen(s, c.area) ? 'It grows a fair way out. The road isn’t open yet.' : c.secret ? 'Somebody out there knows about it. Look about.' : 'There’s something to build there first.'}</p>`}
+      <div class="row"><button class="btn ghost" data-al="close">Back</button></div>`, 'almanac');
+    $('modalCard').querySelectorAll('[data-al]').forEach((b) => { b.onclick = () => { sfx('tap'); ctx.closeModal(); }; });
+  }
   function crop(id) {
+    if (AREA_CROPS[id]) { farCrop(id); return; }
     const s = st();
     const c = CROPS[id];
     const k = A.known(s, id);
@@ -126,15 +142,16 @@ export function createAlmanacUI(ctx) {
   // ---------- Dot's book ----------
   function book(s) {
     const cooked = (m) => !!s.town.meals[m.id];
+    const far = A.furtherKnown(s);
     const lists = { ideas: MEALS.filter((m) => !cooked(m) && A.cookable(s, m)), again: MEALS.filter(cooked) };
     for (const k of Object.keys(COURSES)) lists[k] = MEALS.filter((m) => m.course === k);
     const chip = (k, label, n) => `<button data-tw="course" data-arg="${k}" aria-pressed="${course === k}">${label} ${n}</button>`;
     const done = (k) => `${lists[k].filter(cooked).length}/${lists[k].length}`;
     const sorted = course === 'ideas' ? lists.ideas : lists[course].slice().sort((a, b) => T.canPot(s, b.pot) - T.canPot(s, a.pot));
     const rows = sorted.map((m) => {
-      if (cooked(m)) return `<div class="tw-meal"><b>${esc(m.name)}</b><span>${m.pot.map((id) => esc(CROPS[id].name)).join(' + ')} · ${money(T.platePrice(m.pot) * glow(s) * plateBonus(s))} a plate</span><em>${esc(m.review)}</em><button class="btn small ghost" data-tw="repeat" data-arg="${m.id}" ${T.canPot(s, m.pot) ? '' : 'disabled'}>Again</button></div>`;
+      if (cooked(m)) return `<div class="tw-meal"><b>${esc(m.name)}</b><span>${m.pot.map((id) => esc(cropInfo(id).name)).join(' + ')} · ${money(T.platePrice(m.pot) * glow(s) * plateBonus(s))} a plate</span><em>${esc(m.review)}</em><button class="btn small ghost" data-tw="repeat" data-arg="${m.id}" ${T.canPot(s, m.pot) ? '' : 'disabled'}>Again</button></div>`;
       if (A.cookable(s, m)) return `<div class="tw-meal unknown"><b>? ? ?</b><span>${esc(m.hint)}</span></div>`;
-      const need = m.pot.filter((id, i) => m.pot.indexOf(id) === i && !A.known(s, id)).length;
+      const need = m.pot.filter((id, i) => m.pot.indexOf(id) === i && !(A.known(s, id) || far.includes(id))).length;
       return `<div class="tw-meal unknown far"><b>? ? ?</b><span>Needs ${plural(need, 'crop')} you haven’t met yet.</span></div>`;
     }).join('');
     const empty = course === 'ideas' ? '<p class="muted">Nothing new to try with the crops you know. Find some more and Dot will have ideas.</p>' : '<p class="muted">Nothing cooked yet. Dot’s pretending not to mind.</p>';

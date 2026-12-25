@@ -8,6 +8,8 @@ import * as THREE from 'three';
 import { makeTextures } from './js/world/textures.js';
 import { createBeds } from './js/world/beds.js';
 import { CROPS } from './js/crops.js';
+import { AREA_CROPS } from './js/areas-data.js';
+import { createPlants } from './js/world/areas/plants.js';
 const N = 512;
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
 renderer.setSize(N, N, false);
@@ -36,9 +38,15 @@ const cam = new THREE.PerspectiveCamera(24, 1, 0.01, 100);
 let plant = null;
 window.shoot = (id) => {
   if (plant) scene.remove(plant);
-  plant = beds.plantOf(id, 1, 77);
+  const far = AREA_CROPS[id]; // one from further out: those are drawn all together, so it's a bed of one
+  if (far) {
+    plant = new THREE.Group();
+    const one = createPlants(plant, [id], [{ x: 0, y: 0, z: 0 }]);
+    one.set([{ crop: id, ripe: 3 }]);
+    one.update(1, 0, 0.35);
+  } else plant = beds.plantOf(id, 1, 77);
   scene.add(plant);
-  plant.traverse((o) => { const m = o.material; if (m && m.emissive) m.emissiveIntensity = m.color.getHexString() === new THREE.Color(CROPS[id].fruit).getHexString() ? 0.16 : 0.03; });
+  if (!far) plant.traverse((o) => { const m = o.material; if (m && m.emissive) m.emissiveIntensity = m.color.getHexString() === new THREE.Color(CROPS[id].fruit).getHexString() ? 0.16 : 0.03; });
   const box = new THREE.Box3().setFromObject(plant);
   const c = box.getCenter(new THREE.Vector3());
   const size = box.getSize(new THREE.Vector3());
@@ -50,7 +58,7 @@ window.shoot = (id) => {
   cam.position.set(c.x + d * 0.25, c.y + d * (size.y < size.x ? 0.62 : 0.3), c.z + d * 0.92);
   cam.lookAt(c.x, c.y, c.z);
   soil.scale.setScalar(R * 1.25);
-  halo.material.color.set(CROPS[id].glow);
+  halo.material.color.set((far || CROPS[id]).glow);
   halo.position.set(c.x - d * 0.12, c.y, c.z - R * 1.5);
   halo.scale.setScalar(R * 6);
   renderer.render(scene, cam);

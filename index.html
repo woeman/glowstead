@@ -39,6 +39,7 @@
   <link rel="stylesheet" href="lessons-late.css">
   <link rel="stylesheet" href="town.css">
   <link rel="stylesheet" href="works.css">
+  <link rel="stylesheet" href="areas.css">
 </head>
 <body>
   <div id="boot" class="boot">
@@ -184,6 +185,7 @@
 
   <div class="cam-ctrl">
     <button id="townBtn" class="key" aria-label="The town: orders, buildings, kitchen, splicing and forest"><svg viewBox="0 0 24 24"><path d="M3 21V10l5-4 5 4v11"/><path d="M13 21V7h8v14"/><path d="M6.5 21v-5h3v5M16 11h2M16 15h2"/></svg><span>Town</span><b id="townDue" class="badge" hidden>0</b></button>
+    <button id="farBtn" class="key" aria-label="Further out: the creek, the mine and the salt lake" hidden><svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg><span>Map</span><b id="farDue" class="badge badge-dot" hidden></b></button>
     <button id="studyBtn" class="key" aria-label="Study: questions and a focus timer"><svg viewBox="0 0 24 24"><path d="M3 5.500c3-1.300 6-1.300 9 .8v13c-3-2-6-2-9-.8z"/><path d="M21 5.500c-3-1.300-6-1.300-9 .8v13c3-2 6-2 9-.8z"/></svg><span>Study</span></button>
     <button id="camFree" class="key" aria-pressed="false" aria-label="Free look: move the camera yourself"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/><path d="M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg><span>Free</span></button>
     <button id="camTurn" class="key" aria-pressed="false" aria-label="Turn the camera" hidden><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 9"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-13.7 5.6L4 15"/><path d="M4 20v-5h5"/></svg><span>Turn</span></button>
@@ -216,12 +218,13 @@
       <button data-skip="168">+1 week</button>
       <button data-skip="504">+3 weeks</button>
       <button id="devWeather">Weather: real</button>
+      <button id="devArea">Open the next place</button>
       <button id="devPost">Next letter now</button>
       <button id="devReset" class="danger">Reset farm</button>
     </div>
   </aside>
 
-  <button id="version" class="version" aria-label="Version">v1.4.0</button>
+  <button id="version" class="version" aria-label="Version">v1.5.0</button>
   <input id="importFile" type="file" accept=".json,application/json" hidden>
 
   <script src="dropins/dropins.js"></script>

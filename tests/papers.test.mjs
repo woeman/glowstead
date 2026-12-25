@@ -11,6 +11,8 @@ registerHooks({
 });
 const { renderPaper } = await import('../js/paper.js');
 const { BULLETINS } = await import('../js/gags.js');
+const { AREAS, AREA_IDS } = await import('../js/areas-data.js');
+const { areaStories } = await import('../js/paper-areas.js');
 const { farmNews, farmStories } = await import('../js/paper-farm.js');
 const courier = await import('../js/more-courier.js');
 const shout = await import('../js/more-shout.js');
@@ -42,7 +44,7 @@ test('a year of every daily paper is free of the old story', () => {
   }
 });
 test('no line in the papers\' own lists or on the wireless tells it either', () => {
-  for (const f of ['paper', 'paper-shout', 'paper-hours', 'paper-farm', 'more-courier', 'more-shout', 'more-hours', 'gazette-greening']) {
+  for (const f of ['paper', 'paper-shout', 'paper-hours', 'paper-farm', 'paper-areas', 'more-courier', 'more-shout', 'more-hours', 'gazette-greening']) {
     const code = readFileSync(new URL(`../js/${f}.js`, import.meta.url), 'utf8').split('\n').filter((l) => !l.startsWith('//')).join('\n');
     assert.doesNotMatch(code, OLD_STORY, f);
   }
@@ -101,6 +103,12 @@ function farmAt(kind) {
   T.menu = [{ id: MEALS[0].id, name: MEALS[0].name, price: 4, left: 3, prog: 0 }];
   SPOTS.forEach((p, i) => { T.decor[p.id] = Object.keys(DECOR)[i]; });
   T.strains = { wheat: { quick: 1 } };
+  if (kind === 'late') AREA_IDS.forEach((a, i) => {
+    s.areas.open[a] = T0 - i * DAY;
+    s.areas.beds[a] = [];
+    s.areas.built[a] = Object.fromEntries(AREAS[a].builds.map((b, k) => [b.id, T0 - (i + k) * DAY]));
+    s.areas.found[a] = Object.fromEntries(AREAS[a].secrets.map((x) => [x.id, T0 - i * DAY]));
+  });
   const E = s.econ;
   E.loan = kind === 'mid' ? 400 : 0; E.tractor = true;
   E.animals = { chooks: 4, goats: 1, trees: [T0] }; s.works.lv = { rover: 3, van: 2 };
@@ -155,6 +163,11 @@ test('a place, crop or decoration the papers have never heard of still gets a st
   delete CROPS.testcrop; PROJECTS.pop();
   assert.match(all, /TEST BAKERY OPENS/);
   assert.match(all, /test turnip/);
+});
+test('every place further out has a story for its road, each building and the last secret', () => {
+  const kinds = areaStories(farmAt('late'));
+  assert.equal(kinds.length, AREA_IDS.length * 6);
+  for (const x of kinds) assert.ok(x.courier && x.shout, x.kind);
 });
 test('a damaged save still gets a paper', () => {
   for (const bad of [null, {}, { town: {}, econ: {}, fields: [] }]) assert.deepEqual(farmStories(farmNews(bad, T0), 'courier', 1, true), []);

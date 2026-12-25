@@ -14,14 +14,14 @@ const b64 = (f) => `data:${MIME[extname(f)]};base64,${readFileSync(f).toString('
 
 execFileSync('npx', ['--yes', 'esbuild', 'js/main.js', '--bundle', '--format=esm', '--minify', '--alias:three=./vendor/three.module.min.js', '--alias:three/addons=./vendor/addons', `--outfile=${out}/app.js`], { stdio: 'inherit' });
 
-const css = ['style.css', 'ui-polish.css', 'tutorial.css', 'town.css', 'works.css'].map((f) => readFileSync(f, 'utf8')).join('\n')
+const css = [...readFileSync('index.html', 'utf8').matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map((m) => m[1]).map((f) => readFileSync(f, 'utf8')).join('\n')
   .replace(/url\(['"]?((?:art|vendor)\/[^)'"]+)['"]?\)/g, (_, f) => `url(${b64(f)})`);
 writeFileSync(`${out}/app.css`, css);
 
 // Every picture, packed by the name the game asks for; big ones stand in from their phone copies.
 const walk = (d) => readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : [join(d, f)]));
 const pics = {};
-for (const f of [...walk('art/tex/sm'), ...walk('art/ads'), ...walk('art/paper'), ...walk('art/crops'), ...walk('art/crop-models'), ...walk('art/map'), ...walk('art/tutorials'), 'art/nell-portrait.jpg']) if (MIME[extname(f)]) pics[f] = b64(f);
+for (const f of [...walk('art/tex/sm'), ...walk('art/ads'), ...walk('art/paper'), ...walk('art/crops'), ...walk('art/crop-models'), ...walk('art/map'), ...walk('art/areas'), ...walk('art/tutorials'), 'art/nell-portrait.jpg']) if (MIME[extname(f)]) pics[f] = b64(f);
 const same = {};
 for (const f of walk('art/tex')) if (!f.includes('/sm/') && pics[f.replace('art/tex/', 'art/tex/sm/')]) same[f] = f.replace('art/tex/', 'art/tex/sm/');
 const packs = [{}];
