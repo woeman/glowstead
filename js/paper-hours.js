@@ -4,7 +4,9 @@
 // The rooms in the plates are empty because it is three in the morning and everybody is in bed.
 // The plates are Will's "The Private Floor" and "The Small Hours" series, plus his studies of
 // an old American novel, which the Concierge found in the hotel library.
-import { DAY, seeded, pickN, rotate, esc, imgSrc } from './paper-util.js';
+import { DAY, rotate, deal, esc, imgSrc } from './paper-util.js';
+import { farmStories } from './paper-farm.js';
+import { MORE_FEATURES, MORE_NOTES, MORE_ARRIVALS, MORE_LIFTS, MORE_WEATHER, MORE_LOST } from './more-hours.js';
 
 const PLATES = [
   { file: 'art/paper/floor-the-last-lift.jpg', title: 'The Last Lift', cap: 'The last lift leaves at eleven. It stops at every floor, opens, waits, and closes again, the way a good dog checks every room before bed.' },
@@ -65,15 +67,15 @@ const LIFTS = ['All six lifts in service. Lift four sings.', 'Lift two stopped a
 const WEATHER = ['Fog to the forty-fifth floor. Clear above. Stars by appointment.', 'Rain on the glass all night. Very fine. Recommended.', 'A light frost on the parterre. Shawls at the desk.', 'A storm out at sea, approaching politely.', 'Still. The harbour like a dark mirror. Several guests are using it as one.'];
 const LOST = ['One white glove, piano lid.', 'Gentleman’s pocket watch, stopped at 4.17. Gentleman still thinks it is 4.17.', 'A dance card, every line filled with the same name. We are so pleased for them.', 'A key to Room 0. We do not have a Room 0. We have had a look.', 'An umbrella, still wet, from a week without rain. The Concierge admires a mystery.', 'One small dog lead. Dog since found, in the kitchen, employed.'];
 
-function edition(day, latest) {
-  const R = seeded(day * 7 + 909);
+function edition(day, latest, news) {
   const date = new Date(day * DAY + 12 * 3600000);
   const dateStr = date.toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long' });
   const main = rotate(PLATES, day, 0, 3);
   const second = rotate(PLATES, day, 8, 3);
   const book = rotate(LIBRARY, day, 1);
-  const feat = rotate(FEATURES, day, 0, 3);
-  const notes = pickN(R, NOTES, 3);
+  const feat = deal([...FEATURES, ...MORE_FEATURES], day, 1, 21)[0];
+  const notes = deal([...NOTES, ...MORE_NOTES], day, 3, 22);
+  const inland = farmStories(news, 'hours', day, latest, { dated: 2, now: 1 });
   const plate = (p, cls) => `<figure class="sm-plate ${cls}"><div class="sm-frame"><img src="${imgSrc(p.file)}" alt="${esc(p.title)}" loading="lazy"></div><figcaption><b>${esc(p.title)}</b>${esc(p.cap)}</figcaption></figure>`;
   return `<section class="sm-ed">
     <div class="sm-dateline"><span>${esc(dateStr)}</span><span class="sm-dia">◆</span><span>${latest ? 'Tonight’s number' : 'From the cabinet'}</span></div>
@@ -83,15 +85,16 @@ function edition(day, latest) {
       <p class="sm-by">From The Concierge, Meridian Tower</p>
       <p class="sm-body">${esc(feat.body)}</p>
     </article>
+    ${inland.length ? `<aside class="sm-box sm-inland"><h4>By Wireless from the Interior</h4>${inland.map((n) => `<p>${esc(n)}</p>`).join('<div class="sm-orn">❦</div>')}</aside>` : ''}
     <div class="sm-pair">
       <aside class="sm-box"><h4>Society Notes</h4>${notes.map((n) => `<p>${esc(n)}</p>`).join('<div class="sm-orn">❦</div>')}</aside>
       <aside class="sm-box sm-desk">
         <h4>The Front Desk</h4>
         <dl>
-          <dt>Tonight’s arrivals</dt><dd>${esc(rotate(ARRIVALS, day))}</dd>
-          <dt>The lift report</dt><dd>${esc(rotate(LIFTS, day, 1))}</dd>
-          <dt>Weather at altitude</dt><dd>${esc(rotate(WEATHER, day, 2))}</dd>
-          <dt>Lost property</dt><dd>${esc(rotate(LOST, day, 3))}</dd>
+          <dt>Tonight’s arrivals</dt><dd>${esc(deal([...ARRIVALS, ...MORE_ARRIVALS], day, 1, 23)[0])}</dd>
+          <dt>The lift report</dt><dd>${esc(deal([...LIFTS, ...MORE_LIFTS], day, 1, 24)[0])}</dd>
+          <dt>Weather at altitude</dt><dd>${esc(deal([...WEATHER, ...MORE_WEATHER], day, 1, 25)[0])}</dd>
+          <dt>Lost property</dt><dd>${esc(deal([...LOST, ...MORE_LOST], day, 1, 26)[0])}</dd>
         </dl>
       </aside>
     </div>
@@ -104,10 +107,10 @@ function edition(day, latest) {
   </section>`;
 }
 
-export function renderHours({ now = Date.now() } = {}) {
+export function renderHours({ now = Date.now(), farm } = {}) {
   const today = Math.floor(now / DAY);
   const eds = [];
-  for (let k = 0; k < 7; k++) eds.push(edition(today - k, k === 0));
+  for (let k = 0; k < 7; k++) eds.push(edition(today - k, k === 0, farm && farm.news));
   return `<div class="sm">
     <header class="sm-mast">
       <div class="sm-sun"></div>

@@ -330,3 +330,44 @@ export function thinned(geo, keep, { blades = false } = {}) {
   out.setIndex(index);
   return out;
 }
+
+// A rougher copy of any shape, for plants only ever a few pixels tall: corners that fall in the same
+// small box become one, and the triangles that close up are dropped. `cells` is how many boxes fit
+// along the longest side.
+export function coarse(geo, cells) {
+  const pos = geo.attributes.position;
+  const ix = geo.index ? geo.index.array : Uint32Array.from({ length: pos.count }, (_, i) => i);
+  if (!ix.length) return geo;
+  const lo = [1e9, 1e9, 1e9];
+  const hi = [-1e9, -1e9, -1e9];
+  for (const v of ix) for (let c = 0; c < 3; c++) { const n = pos.getComponent(v, c); if (n < lo[c]) lo[c] = n; if (n > hi[c]) hi[c] = n; }
+  const box = Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / cells || 1;
+  const first = new Map();
+  const to = new Map();
+  const one = (v) => {
+    let r = to.get(v);
+    if (r !== undefined) return r;
+    let k = 0;
+    for (let c = 0; c < 3; c++) k = k * 1024 + Math.round((pos.getComponent(v, c) - lo[c]) / box);
+    r = first.get(k);
+    if (r === undefined) { r = v; first.set(k, v); }
+    to.set(v, r);
+    return r;
+  };
+  const index = [];
+  const seen = new Set();
+  for (let i = 0; i < ix.length; i += 3) {
+    const a = one(ix[i]);
+    const b = one(ix[i + 1]);
+    const c = one(ix[i + 2]);
+    if (a === b || b === c || a === c) continue;
+    const k = [a, b, c].sort((x, y) => x - y).join();
+    if (seen.has(k)) continue;
+    seen.add(k);
+    index.push(a, b, c);
+  }
+  if (!index.length) return geo;
+  const out = geo.clone();
+  out.setIndex(index);
+  return out;
+}

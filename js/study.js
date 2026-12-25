@@ -2,6 +2,7 @@
 // always ask the same thing. Margin stays a separate app; Glowstead only reads its question files.
 // Margin's files are plain scripts that set shared names (T for topics, G for question makers,
 // mk and friends in utils), so they are added to the page as script tags, once, when first needed.
+// Nothing in the game waits on them: without Margin, Study deals from the shed quiz (shed-quiz.js).
 
 // On the live site both apps share an address, so the files come from next door. Anywhere else
 // (a computer at home, a test) they come from the live Margin site.
@@ -11,6 +12,7 @@ const MARGIN_JS = location.hostname === 'woeman.github.io'
 const FILES = ['utils.js', 'content.js', 'questions.js'];
 
 let loading = null;
+const WAIT_MS = 8000; // a phone with no signal can hang for a minute; the shed quiz steps in long before that
 
 function addScript(src) {
   return new Promise((resolve, reject) => {
@@ -37,7 +39,8 @@ function bank() {
 export function loadBank() {
   if (bank()) return Promise.resolve(bank());
   if (!loading) {
-    loading = FILES.reduce((p, f) => p.then(() => addScript(MARGIN_JS + f)), Promise.resolve())
+    const got = FILES.reduce((p, f) => p.then(() => addScript(MARGIN_JS + f)), Promise.resolve());
+    loading = Promise.race([got, new Promise((_, no) => setTimeout(() => no(new Error('The question bank took too long.')), WAIT_MS))])
       .then(() => {
         const b = bank();
         if (!b) throw new Error('The question bank loaded, but looks different from expected.');
