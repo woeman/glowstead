@@ -642,6 +642,41 @@ function buildKelpie() {
   return { root, head, neck, tailRoot };
 }
 
+// Nell's green eyes and the faint green veins at her neck and wrists, on the Meshy model. Found by
+// where they are on her as she was made (1.68 m tall, arms out) and only on skin, so the scarf,
+// shirt and apron never light up. Uses the same glow level as the sculpted farmer.
+function nellGlow(root) {
+  root.traverse((o) => {
+    if (!o.isMesh || !o.material) return;
+    o.material.roughness = 0.85;
+    o.material.onBeforeCompile = (sh) => {
+      sh.uniforms.uNell = glowLevel;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBind;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBind = position;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+        varying vec3 vBind;
+        uniform float uNell;
+        float nHash(vec3 p) { return fract(sin(dot(p, vec3(12.9, 78.2, 37.7))) * 43758.5); }
+        float nNoise(vec3 p) {
+          vec3 i = floor(p), f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          vec2 o = vec2(0.0, 1.0);
+          return mix(mix(mix(nHash(i), nHash(i + o.yxx), f.x), mix(nHash(i + o.xyx), nHash(i + o.yyx), f.x), f.y),
+            mix(mix(nHash(i + o.xxy), nHash(i + o.yxy), f.x), mix(nHash(i + o.xyy), nHash(i + o.yyy), f.x), f.y), f.z);
+        }`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        {
+          vec3 c = diffuseColor.rgb;
+          float skin = smoothstep(0.1, 0.2, c.r) * smoothstep(1.35, 1.7, c.r / max(c.g, 0.01)) * (1.0 - smoothstep(2.7, 3.2, c.r / max(c.b, 0.01)));
+          float neck = smoothstep(1.33, 1.37, vBind.y) * (1.0 - smoothstep(1.41, 1.45, vBind.y)) * (1.0 - smoothstep(0.06, 0.08, abs(vBind.x)));
+          float arm = smoothstep(0.2, 0.24, abs(vBind.x)) * smoothstep(0.78, 0.84, vBind.y) * (1.0 - smoothstep(0.98, 1.04, vBind.y));
+          float n = nNoise(vBind * vec3(70.0, 24.0, 70.0)) + 0.35 * nNoise(vBind * vec3(150.0, 60.0, 150.0));
+          float vein = 1.0 - smoothstep(0.0, 0.07, abs(n - 0.67));
+          totalEmissiveRadiance += vec3(0.16, 0.95, 0.2) * uNell * skin * max(neck, arm) * (vein * 0.32 + 0.04);
+        }`);
+    };
+    o.material.needsUpdate = true;
+  });
+}
+
 export function createCharacters(scene, L) {
   // The simple farmer stands in straight away; the sculpted one replaces her once her file arrives
   // (and if it never does, the simple one simply stays).
@@ -656,9 +691,7 @@ export function createCharacters(scene, L) {
   // Best of all is a Meshy model (art/models/farmer.glb), if one has been added; it plays its own
   // animations. Otherwise the sculpted farmer.
   let mixer = null;
-  // Fetch the sculpted farmer straight away, alongside the check for a Meshy model, so she isn't
-  // waiting in a queue behind it.
-  const sculpted = loadSculpt('art/models/farmer.bin');
+  let stand = null; // the easy stand for a model with no animations of its own
   loadMeshy('art/models/farmer.glb').then((g) => {
     if (!g) return false;
     g.root.position.copy(farmer.root.position);
@@ -666,9 +699,11 @@ export function createCharacters(scene, L) {
     scene.remove(farmer.root);
     scene.add(g.root);
     mixer = g.mixer;
+    stand = g.stand;
+    if (g.stand) nellGlow(g.root);
     farmer = null;
     return true;
-  }).then((meshy) => (meshy ? null : sculpted)).then((sc) => {
+  }).then((meshy) => (meshy ? null : loadSculpt('art/models/farmer.bin'))).then((sc) => {
     // The simple farmer (an older look) only shows if neither model could load.
     if (!sc || !farmer) { if (farmer) farmer.root.visible = true; return; }
     const f = buildSculptedFarmer(sc);
@@ -678,7 +713,7 @@ export function createCharacters(scene, L) {
     scene.remove(farmer.root);
     scene.add(f.root);
     farmer = f;
-  }).catch(() => { if (farmer) farmer.root.visible = true; });
+  }).catch((e) => { console.warn('Nell could not load', e); if (farmer) farmer.root.visible = true; });
   farmer.root.visible = false;
   contactShadow(scene, L.farmer.x, L.farmer.z, 0.45, 0.45, 0.6);
 
@@ -698,6 +733,7 @@ export function createCharacters(scene, L) {
     if (eyeGlowMat) eyeGlowMat.emissiveIntensity = 0.5 + night * 1.5;
     if (mixer) { mixer.update(lastT === null ? 0 : Math.min(0.1, t - lastT)); }
     lastT = t;
+    if (stand) stand(t);
     if (farmer) animateFarmer(t);
     animateDog(t, night);
   }
