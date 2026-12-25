@@ -1794,9 +1794,10 @@ function welcomeBack(awayH, result) {
   const value = stallValue(state);
   const replantable = state.plots.concat(state.fields).filter((p) => !p.crop && p.owned !== false && p.lastCrop && (state.seeds[p.lastCrop] || 0) > 0).length;
   const choices = [];
-  if (value > 0) choices.push(`<button class="btn" id="wbSell">Sell the crate at the stall ($${value})</button>`, '<button class="btn ghost" id="wbMarket">Check the market first</button>');
+  if (value > 0) choices.push(`<button class="btn ghost" id="wbSell">Sell the crate at the stall ($${value})</button>`, '<button class="btn ghost" id="wbMarket">Check the market first</button>');
   if (replantable) choices.push(`<button class="btn ghost" id="wbReplant">Replant ${replantable} empty tile${replantable > 1 ? 's' : ''}</button>`);
-  choices.push('<button class="btn ghost" id="wbOk">Righto</button>');
+  // Orders and the town plan want what's in the crate, so carrying on is the main choice, not selling.
+  choices.unshift('<button class="btn" id="wbOk">Back to it</button>');
   const quip = awayH > 72 ? 'The paddock kept busy. It did not write.' : 'The kettle is where you left it.';
   showModal(`<h2>While you were away</h2>
     <p>You were away ${formatDuration(awayH)}.</p>
