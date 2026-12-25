@@ -2,10 +2,12 @@
 // Written by Grok (grok-bank/crop-cards.md on the grok/crop-cards branch), text kept as written.
 // `game` is the id in CROPS of the farm's own crop that the card belongs to, or null when the
 // crop isn't grown on this farm (those cards only show in the Field guide's crop cards).
+// `pic` is its painting in art/crop-cards/ (by ChatGPT, on white; the card tints it onto paper).
 // `days` is how long the real crop takes, not the game's growing time.
 export const CROP_CARDS = [
   {
     name: 'Wheat',
+    pic: 'wheat',
     game: 'wheat',
     desc: 'The backbone grain, heads of pale gold that catch the dry light.',
     season: 'Winter crop. Sown April–June, harvested October–December across the grain belt: Western Australia wheatbelt, South Australia, Victoria, New South Wales and Queensland.',
@@ -15,6 +17,7 @@ export const CROP_CARDS = [
   },
   {
     name: 'Canola',
+    pic: 'canola',
     game: null,
     desc: 'Bright yellow fields that turn the paddock into a sea of gold before the pods dry.',
     season: 'Winter oilseed. Sown April–May, harvested November–December. Main production in Western Australia, South Australia, Victoria and New South Wales.',
@@ -24,6 +27,7 @@ export const CROP_CARDS = [
   },
   {
     name: 'Sorghum',
+    pic: 'sorghum',
     game: null,
     desc: 'Tall reddish-brown seed heads that stand up to the summer heat better than most.',
     season: 'Summer crop. Planted September–January (earlier in the north), harvested March–May. Concentrated in Queensland and northern New South Wales.',
@@ -33,6 +37,7 @@ export const CROP_CARDS = [
   },
   {
     name: 'Cotton',
+    pic: 'cotton',
     game: null,
     desc: 'White bolls that open late in the season on plants that have drunk a lot of water.',
     season: 'Summer fibre crop. Planted September–October (or earlier in the north), picked March–April. Grown mainly on the inland floodplains of northern New South Wales and southern Queensland.',
@@ -42,6 +47,7 @@ export const CROP_CARDS = [
   },
   {
     name: 'Sunflower',
+    pic: 'sunflower',
     game: null,
     desc: 'Big yellow heads that track the sun until the seeds fill and the backs turn brown.',
     season: 'Summer crop. Sown September–December in temperate zones (earlier or in the dry season further north). Grown across New South Wales, Queensland and other grain regions.',
@@ -51,6 +57,7 @@ export const CROP_CARDS = [
   },
   {
     name: 'Pumpkin',
+    pic: 'pumpkin',
     game: 'prize',
     desc: 'Heavy vines that sprawl across the ground and set hard-skinned fruit that stores for months.',
     season: 'Warm-season crop. Sown spring (September–December in most temperate areas; dry season in the tropics), harvested late summer to autumn. Grown widely from Queensland to Victoria and Western Australia.',
@@ -60,6 +67,7 @@ export const CROP_CARDS = [
   },
   {
     name: 'Chickpea',
+    pic: 'chickpea',
     game: null,
     desc: 'Small bushy plants that fix nitrogen and fill pods with pale or brown seeds.',
     season: 'Winter pulse. Sown April–June, harvested September–December. Dominant in northern New South Wales and Queensland, with smaller areas in southern states.',
@@ -69,6 +77,7 @@ export const CROP_CARDS = [
   },
   {
     name: 'Native Finger Lime',
+    pic: 'finger-lime',
     game: null,
     desc: 'Thorny native citrus with elongated fruit filled with popping citrus pearls.',
     season: 'Subtropical native. Occurs wild in the rainforest edges of south-east Queensland and north-east New South Wales; cultivated more widely in warm temperate to subtropical zones. Fruit mainly summer to autumn.',
