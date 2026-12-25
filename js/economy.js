@@ -147,15 +147,19 @@ export function marketPrice(s, t, id) {
   const n = soldThisWeek(s, t)[id] || 0;
   return good(id).price * demand(t, id) * glut(s, id) / (1 + n / MARKET_DEPTH);
 }
+// The farm-gate stall in town pays a little better once it has a proper roof on it.
+export function stallShare(s) {
+  return s.town && s.town.built.stall ? 0.9 : STALL_SHARE;
+}
 export function quote(s, t, id, qty, where) {
-  if (where === 'stall') return Math.round(good(id).price * STALL_SHARE * glut(s, id) * qty);
+  if (where === 'stall') return Math.round(good(id).price * stallShare(s) * glut(s, id) * qty);
   const done = soldThisWeek(s, t)[id] || 0;
   let total = 0;
   for (let k = 0; k < qty; k++) total += good(id).price * demand(t, id) * glut(s, id) / (1 + (done + k) / MARKET_DEPTH);
   return Math.round(total);
 }
 
-function earn(s, dollars, t, kind = 'sales', what = 'Sales') {
+export function earn(s, dollars, t, kind = 'sales', what = 'Sales') {
   const E = s.econ;
   book(s, t, dollars, kind, what);
   const before = Math.floor(E.earned / 100);
@@ -179,7 +183,7 @@ export function sell(s, t, id, qty, where) {
 
 // Sell the whole crate at the stall in one tap (the "while you were away" choice). Prize pumpkins stay.
 export function stallValue(s) {
-  return Object.entries(s.crate).reduce((sum, [id, n]) => sum + (n > 0 ? Math.round(good(id).price * STALL_SHARE * glut(s, id) * n) : 0), 0);
+  return Object.entries(s.crate).reduce((sum, [id, n]) => sum + (n > 0 ? Math.round(good(id).price * stallShare(s) * glut(s, id) * n) : 0), 0);
 }
 export function sellAllAtStall(s, t) {
   let total = 0;
@@ -198,16 +202,18 @@ export function runnerSells(s, t) {
 // ---- Seeds ----
 export function seedPrice(id, t) {
   const b = t != null ? budgetFor(t).seeds : 1;
-  return Math.max(1, Math.round(CROPS[id].price * (CROPS[id].prize ? 1 : 0.8) * b));
+  return Math.max(1, Math.round(CROPS[id].price * (CROPS[id].parents ? 2 : CROPS[id].prize ? 1 : 0.8) * b));
 }
-export function inShop(id, t) {
+// A spliced crop is only sold once this farm has bred it (s is the save; without it, never).
+export function inShop(id, t, s) {
   const c = CROPS[id];
+  if (c && c.parents) return !!(s && s.town && s.town.found[id]);
   return c && (c.season == null || c.season === seasonOf(t));
 }
 export function buySeeds(s, t, id, n = 1) {
   simulate(s, t);
   const cost = seedPrice(id, t) * n;
-  if (!inShop(id, t) || s.cash < cost) return false;
+  if (!inShop(id, t, s) || s.cash < cost) return false;
   s.cash -= cost;
   book(s, t, -cost, 'seeds', `${n} ${CROPS[id].name} seed${n > 1 ? 's' : ''}`);
   s.seeds[id] = (s.seeds[id] || 0) + n;
