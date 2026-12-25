@@ -66,6 +66,35 @@ export function readout(rows) {
 }
 
 
+// Marks one button in a group as the picked one.
+export const press = (btns, on) => btns.forEach((b) => b.setAttribute('aria-pressed', String(b === on)));
+
+// The "Your call" card: buttons with a picture each, and a verdict that opens under them.
+// picks: [{ id, name, sub, img, paint }] (paint: a colour picture, so no sepia filter).
+export function choices(picks) {
+  return `<div class="ct-choices">${picks.map((k) => `<button class="ct-choice" data-pick="${k.id}"><img src="${k.img}" alt=""${k.paint ? ' class="paint"' : ''}><span class="tx"><b>${k.name}</b><span>${k.sub}</span></span></button>`).join('')}</div>
+    <div class="ct-verdict" hidden aria-live="polite"></div>`;
+}
+// Call from the card's wire function with its ctx. verdict(id) returns the HTML for a pick.
+export function wireChoices({ $, $$, kick, later, mem, ready }, verdict) {
+  const v = $('.ct-verdict');
+  const show = (id, fresh) => {
+    $$('.ct-choice').forEach((b) => {
+      const mine = b.dataset.pick === id;
+      b.setAttribute('aria-pressed', String(mine));
+      b.classList.toggle('dim', !mine);
+      if (mine && fresh) kick(b, 'lift');
+    });
+    v.hidden = false;
+    v.innerHTML = verdict(id);
+    if (!fresh) return;
+    kick(v, 'grow');
+    later(() => { if (v.isConnected) v.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'nearest' }); }, 60);
+  };
+  $$('.ct-choice').forEach((b) => { b.onclick = () => { mem.picked = b.dataset.pick; ready(); show(mem.picked, true); }; });
+  if (mem.picked) show(mem.picked, false);
+}
+
 // ---------- motion ----------
 // Every animation is CSS transforms and opacity, plus small number tweens. With reduced motion,
 // everything lands on its final state at once.
