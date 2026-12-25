@@ -104,6 +104,33 @@ export function createKit(town, T, root) {
     return m;
   }
 
+  // Rock with a photo's light and shade laid on from all three sides, so it never stretches.
+  function rockMat(photo, tint, { scale = 0.35, side = THREE.FrontSide, rough = 0.92 } = {}) {
+    const mat = mine(std({ color: tint, roughness: rough, side, vertexColors: true }));
+    const tex = { value: greyTex() };
+    photoTex(photo).then((t) => { if (t) { tex.value = t; own.add(t); } });
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.tRock = tex;
+      sh.vertexShader = 'varying vec3 vWP; varying vec3 vWN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWP = (modelMatrix * vec4(position, 1.0)).xyz; vWN = mat3(modelMatrix) * normal;');
+      sh.fragmentShader = 'uniform sampler2D tRock; varying vec3 vWP; varying vec3 vWN;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        vec3 bw = pow(abs(normalize(vWN)), vec3(4.0)); bw /= bw.x + bw.y + bw.z;
+        vec3 rm = textureLod(tRock, vec2(0.5), 12.0).rgb;
+        vec3 rq = vWP * ${scale.toFixed(3)};
+        vec3 rc = texture2D(tRock, rq.zy).rgb * bw.x + texture2D(tRock, rq.xz).rgb * bw.y + texture2D(tRock, rq.xy).rgb * bw.z;
+        diffuseColor.rgb *= clamp(rc / rm, 0.12, 2.3);`);
+    };
+    mat.customProgramCacheKey = () => `rock${scale}`;
+    return mat;
+  }
+  // Give a shape one flat colour, or paint(x, y, z), so it can wear rockMat.
+  function tone(geo, paint) {
+    const p = geo.attributes.position;
+    const c = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) { col.set(typeof paint === 'function' ? paint(p.getX(i), p.getY(i), p.getZ(i)) : paint); c.set([col.r, col.g, col.b], i * 3); }
+    geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    return geo;
+  }
+
   // Put one shape in many places: spots are [x, y, z, size, turn, colour?, tall?].
   function scatter(geo, mat, spots, { cast = false, tilt = 0, R = rng(5) } = {}) {
     const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, spots.length));
@@ -256,6 +283,8 @@ export function createKit(town, T, root) {
     return d;
   }
 
+  const canvasTexture = (size, draw) => mine(canvasTex(size, size, draw));
+
   function update(t, w) {
     wind.uTime.value = t;
     wind.uWind.value = w;
@@ -264,5 +293,5 @@ export function createKit(town, T, root) {
   function dispose() {
     for (const x of own) x.dispose();
   }
-  return { ...town, T, V, std, mine, wind, root, terrain, scatter, spread, tufts, grass, rushes, stones, waterMat, rope, sag, deck, crossGeo, update, dispose };
+  return { ...town, T, V, std, mine, wind, root, terrain, rockMat, tone, scatter, spread, tufts, grass, rushes, stones, waterMat, rope, sag, deck, crossGeo, canvasTexture, update, dispose };
 }
