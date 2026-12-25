@@ -3,6 +3,102 @@
  "slots": {
   "crop-art": [
    {
+    "name": "aurora",
+    "path": "art/crops/aurora.jpg"
+   },
+   {
+    "name": "bedside",
+    "path": "art/crops/bedside.jpg"
+   },
+   {
+    "name": "billabonglily",
+    "path": "art/crops/billabonglily.jpg"
+   },
+   {
+    "name": "bingobean",
+    "path": "art/crops/bingobean.jpg"
+   },
+   {
+    "name": "birthdaybeet",
+    "path": "art/crops/birthdaybeet.jpg"
+   },
+   {
+    "name": "bluelight",
+    "path": "art/crops/bluelight.jpg"
+   },
+   {
+    "name": "boardwalk",
+    "path": "art/crops/boardwalk.jpg"
+   },
+   {
+    "name": "brainfreeze",
+    "path": "art/crops/brainfreeze.jpg"
+   },
+   {
+    "name": "bubblevine",
+    "path": "art/crops/bubblevine.jpg"
+   },
+   {
+    "name": "bureaufern",
+    "path": "art/crops/bureaufern.jpg"
+   },
+   {
+    "name": "carnivallily",
+    "path": "art/crops/carnivallily.jpg"
+   },
+   {
+    "name": "cathedral",
+    "path": "art/crops/cathedral.jpg"
+   },
+   {
+    "name": "cementbean",
+    "path": "art/crops/cementbean.jpg"
+   },
+   {
+    "name": "chandelier",
+    "path": "art/crops/chandelier.jpg"
+   },
+   {
+    "name": "chatterbean",
+    "path": "art/crops/chatterbean.jpg"
+   },
+   {
+    "name": "cocktail",
+    "path": "art/crops/cocktail.jpg"
+   },
+   {
+    "name": "coldchip",
+    "path": "art/crops/coldchip.jpg"
+   },
+   {
+    "name": "cometgourd",
+    "path": "art/crops/cometgourd.jpg"
+   },
+   {
+    "name": "crackergrass",
+    "path": "art/crops/crackergrass.jpg"
+   },
+   {
+    "name": "crumpet",
+    "path": "art/crops/crumpet.jpg"
+   },
+   {
+    "name": "discogourd",
+    "path": "art/crops/discogourd.jpg"
+   },
+   {
+    "name": "drivein",
+    "path": "art/crops/drivein.jpg"
+   },
+   {
+    "name": "dropgourd",
+    "path": "art/crops/dropgourd.jpg"
+   },
+   {
+    "name": "dumpling",
+    "path": "art/crops/dumpling.jpg"
+   },
+   {
     "name": "duskspud",
     "path": "art/crops/duskspud.jpg"
    },
@@ -11,32 +107,220 @@
     "path": "art/crops/embercorn.jpg"
    },
    {
+    "name": "eskymint",
+    "path": "art/crops/eskymint.jpg"
+   },
+   {
+    "name": "esplanade",
+    "path": "art/crops/esplanade.jpg"
+   },
+   {
+    "name": "fairybread",
+    "path": "art/crops/fairybread.jpg"
+   },
+   {
+    "name": "fridayradish",
+    "path": "art/crops/fridayradish.jpg"
+   },
+   {
+    "name": "frontbar",
+    "path": "art/crops/frontbar.jpg"
+   },
+   {
     "name": "frostradish",
     "path": "art/crops/frostradish.jpg"
+   },
+   {
+    "name": "gossipfern",
+    "path": "art/crops/gossipfern.jpg"
+   },
+   {
+    "name": "grandfinal",
+    "path": "art/crops/grandfinal.jpg"
+   },
+   {
+    "name": "grandorgan",
+    "path": "art/crops/grandorgan.jpg"
+   },
+   {
+    "name": "gravybean",
+    "path": "art/crops/gravybean.jpg"
+   },
+   {
+    "name": "gritmelon",
+    "path": "art/crops/gritmelon.jpg"
+   },
+   {
+    "name": "headlight",
+    "path": "art/crops/headlight.jpg"
+   },
+   {
+    "name": "impatient",
+    "path": "art/crops/impatient.jpg"
+   },
+   {
+    "name": "jumpswede",
+    "path": "art/crops/jumpswede.jpg"
+   },
+   {
+    "name": "laksareed",
+    "path": "art/crops/laksareed.jpg"
    },
    {
     "name": "lantern",
     "path": "art/crops/lantern.jpg"
    },
    {
+    "name": "leftoverbean",
+    "path": "art/crops/leftoverbean.jpg"
+   },
+   {
+    "name": "lighthouse",
+    "path": "art/crops/lighthouse.jpg"
+   },
+   {
+    "name": "littlesun",
+    "path": "art/crops/littlesun.jpg"
+   },
+   {
+    "name": "longweekend",
+    "path": "art/crops/longweekend.jpg"
+   },
+   {
+    "name": "maracaspud",
+    "path": "art/crops/maracaspud.jpg"
+   },
+   {
+    "name": "matinee",
+    "path": "art/crops/matinee.jpg"
+   },
+   {
+    "name": "milkyway",
+    "path": "art/crops/milkyway.jpg"
+   },
+   {
     "name": "miragemelon",
     "path": "art/crops/miragemelon.jpg"
+   },
+   {
+    "name": "moonbasil",
+    "path": "art/crops/moonbasil.jpg"
+   },
+   {
+    "name": "nightcap",
+    "path": "art/crops/nightcap.jpg"
+   },
+   {
+    "name": "nightyam",
+    "path": "art/crops/nightyam.jpg"
+   },
+   {
+    "name": "noodlegrass",
+    "path": "art/crops/noodlegrass.jpg"
+   },
+   {
+    "name": "oasis",
+    "path": "art/crops/oasis.jpg"
+   },
+   {
+    "name": "oldreliable",
+    "path": "art/crops/oldreliable.jpg"
+   },
+   {
+    "name": "paddocktruffle",
+    "path": "art/crops/paddocktruffle.jpg"
+   },
+   {
+    "name": "partyline",
+    "path": "art/crops/partyline.jpg"
+   },
+   {
+    "name": "picklebeet",
+    "path": "art/crops/picklebeet.jpg"
+   },
+   {
+    "name": "piecrust",
+    "path": "art/crops/piecrust.jpg"
+   },
+   {
+    "name": "poshspud",
+    "path": "art/crops/poshspud.jpg"
+   },
+   {
+    "name": "postcard",
+    "path": "art/crops/postcard.jpg"
    },
    {
     "name": "prize",
     "path": "art/crops/prize.jpg"
    },
    {
+    "name": "raffleyam",
+    "path": "art/crops/raffleyam.jpg"
+   },
+   {
+    "name": "rattlebean",
+    "path": "art/crops/rattlebean.jpg"
+   },
+   {
+    "name": "roastparsnip",
+    "path": "art/crops/roastparsnip.jpg"
+   },
+   {
+    "name": "saltbush",
+    "path": "art/crops/saltbush.jpg"
+   },
+   {
     "name": "sherbetpea",
     "path": "art/crops/sherbetpea.jpg"
+   },
+   {
+    "name": "showbag",
+    "path": "art/crops/showbag.jpg"
+   },
+   {
+    "name": "smoko",
+    "path": "art/crops/smoko.jpg"
    },
    {
     "name": "sparkbeet",
     "path": "art/crops/sparkbeet.jpg"
    },
    {
+    "name": "staticcress",
+    "path": "art/crops/staticcress.jpg"
+   },
+   {
+    "name": "stormcabbage",
+    "path": "art/crops/stormcabbage.jpg"
+   },
+   {
+    "name": "takeaway",
+    "path": "art/crops/takeaway.jpg"
+   },
+   {
+    "name": "thunderbeet",
+    "path": "art/crops/thunderbeet.jpg"
+   },
+   {
+    "name": "toastwheat",
+    "path": "art/crops/toastwheat.jpg"
+   },
+   {
+    "name": "torchcarrot",
+    "path": "art/crops/torchcarrot.jpg"
+   },
+   {
     "name": "wheat",
     "path": "art/crops/wheat.jpg"
+   },
+   {
+    "name": "wirelessbean",
+    "path": "art/crops/wirelessbean.jpg"
+   },
+   {
+    "name": "zipcress",
+    "path": "art/crops/zipcress.jpg"
    }
   ],
   "models": [
