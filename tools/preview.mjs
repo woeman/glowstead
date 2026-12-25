@@ -21,7 +21,7 @@ writeFileSync(`${out}/app.css`, css);
 // Every picture, packed by the name the game asks for; big ones stand in from their phone copies.
 const walk = (d) => readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : [join(d, f)]));
 const pics = {};
-for (const f of [...walk('art/tex/sm'), ...walk('art/ads'), ...walk('art/paper'), ...walk('art/crops'), ...walk('art/map'), ...walk('art/tutorials'), 'art/nell-portrait.jpg']) if (MIME[extname(f)]) pics[f] = b64(f);
+for (const f of [...walk('art/tex/sm'), ...walk('art/ads'), ...walk('art/paper'), ...walk('art/crops'), ...walk('art/crop-models'), ...walk('art/map'), ...walk('art/tutorials'), 'art/nell-portrait.jpg']) if (MIME[extname(f)]) pics[f] = b64(f);
 const same = {};
 for (const f of walk('art/tex')) if (!f.includes('/sm/') && pics[f.replace('art/tex/', 'art/tex/sm/')]) same[f] = f.replace('art/tex/', 'art/tex/sm/');
 const packs = [{}];
@@ -52,6 +52,6 @@ let html = readFileSync('index.html', 'utf8')
   .replace(/<script type="importmap">[\s\S]*?<\/script>\s*/, '')
   .replace(/<script type="module" src="js\/main.js"><\/script>/, () => loader)
   .replace(/<link rel="preload"[^>]*woff2[^>]*>\s*/g, '')
-  .replace(/<title>[^<]*<\/title>/, '<title>Glowstead v1.2 preview</title>\n<meta name="claude:search" content="A private preview of Glowstead, a cosy 3D farming game set in inland Australia. Pick and plant glowing crops, fill orders, build up a small town, cook odd meals, splice seeds and grow giant plants.">\n<link rel="stylesheet" href="app.css">');
+  .replace(/<title>[^<]*<\/title>/, '<title>Glowstead preview</title>\n<meta name="claude:search" content="A private preview of Glowstead, a cosy 3D farming game set in inland Australia. Pick and plant glowing crops, fill orders, build up a small town, cook odd meals, splice seeds and grow giant plants.">\n<link rel="stylesheet" href="app.css">');
 writeFileSync(`${out}/index.html`, html);
 console.log(walk(out).map((f) => `${(statSync(f).size / 1e6).toFixed(2)} ${f}`).join('\n'));

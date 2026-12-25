@@ -1502,7 +1502,7 @@ export function createBeds(scene, T, positions, field = null) {
       M.stalk.emissiveIntensity = (dormant ? 0 : 1) * night * 0.25;
     }
     for (const [sh, M] of Object.entries(sharedMats)) {
-      M.fruit.emissiveIntensity = (sh === 'lantern' ? 0.3 : sh === 'duskspud' ? 0.55 : 0.8) * (dormant ? 0.1 : 1) * (0.06 + 1.5 * night);
+      M.fruit.emissiveIntensity = (sh === 'lantern' ? 0.3 : sh === 'duskspud' ? 0.55 : PETALS.has(sh) ? 0.22 : 0.8) * (dormant ? 0.1 : 1) * (0.06 + 1.5 * night);
       M.stalk.emissiveIntensity = (dormant ? 0 : 1) * night * 0.25;
     }
     for (const [m, day, nightGlow] of glowing) m.emissiveIntensity = (dormant ? 0.15 : 1) * (day + nightGlow * night) * (0.92 + 0.08 * Math.sin(t * 1.7));

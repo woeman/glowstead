@@ -29,6 +29,7 @@ import { musicOn, toggleMusic } from './music.js';
 import { sfx, sfxOn, toggleSfx } from './sfx.js';
 import { createTownUI } from './town-ui.js';
 import { known } from './almanac.js';
+import { cropArt, famList } from './crop-art.js';
 import {
   fillBoard, starterPatch, nextProject, shortOf, handBrings, townStudyLeft, HAND_EVERY, TOWN_STUDY_DAY, FOCUS_PER_ANSWER,
 } from './town.js';
@@ -568,22 +569,16 @@ function placeTags() {
   }
 }
 
-// Painted crop portraits (Will's Gemini art). Crops without one just show their name.
-const CROP_ART = new Set(['sparkbeet', 'duskspud', 'lantern', 'wheat', 'sherbetpea', 'prize', 'miragemelon', 'embercorn', 'frostradish']);
-// Drop-ins (AI-GUIDE.md): a portrait converted into art/crops/ after a merge is listed in dropins/manifest.json.
-if ((typeof window !== 'undefined' && window.DROPINS)) window.DROPINS.ready.then(() => window.DROPINS.list('crop-art').forEach((it) => CROP_ART.add(it.name)));
-const cropArt = (id) => (CROP_ART.has(id) ? `<span class="crop-art" style="background-image:url(${(typeof window !== 'undefined' && window.__glowAssets && window.__glowAssets[`art/crops/${id}.jpg`]) || `art/crops/${id}.jpg`})" aria-hidden="true"></span>` : '');
-
 function seedButtons(onPick, plot) {
   const have = CROP_ORDER.filter((id) => (state.seeds[id] || 0) > 0);
   const html = have.map((id) => {
     const c = CROPS[id];
     const n = state.seeds[id] || 0;
-    return `<button class="seed${CROP_ART.has(id) ? ' has-art' : ''}" data-crop="${id}" ${n ? '' : 'disabled'}>
+    return `<button class="seed has-art" data-fam="${c.family}" data-crop="${id}" ${n ? '' : 'disabled'}>
       ${cropArt(id)}<b>${c.name}</b><span class="count">${n} seed${n === 1 ? '' : 's'}</span>
       <span class="info">Ready in ${formatDuration(c.growH)}.${plot && plot.last && plot.last === c.family && c.family !== 'legume' ? ' <em>Same kind as last time: the soil will tire.</em>' : ''} ${esc(c.blurb)}</span></button>`;
   }).join('');
-  return { html: `<div class="seeds">${html || '<p>No seeds left.</p>'}</div><div class="row"><button class="btn ghost small" id="seedShop">Buy more seeds</button></div>`, wire: () => { document.querySelectorAll('.seed').forEach((b) => { b.onclick = () => onPick(b.dataset.crop); }); $('seedShop').onclick = () => openOffice('shop'); } };
+  return { html: `${famList('seeds', have, `<div class="seeds">${html || '<p>No seeds left.</p>'}</div>`)}<div class="row"><button class="btn ghost small" id="seedShop">Buy more seeds</button></div>`, wire: () => { document.querySelectorAll('.seed').forEach((b) => { b.onclick = () => onPick(b.dataset.crop); }); $('seedShop').onclick = () => openOffice('shop'); } };
 }
 
 // Re-draws the open sheet. Skips if nothing changed, so buttons stay put.
@@ -1218,10 +1213,10 @@ function countTiles(ids, t) {
 function fieldActions(ids, t, where) {
   const n = countTiles(ids, t);
   const have = CROP_ORDER.filter((id) => (state.seeds[id] || 0) > 0);
-  const chips = fieldPlanting ? `<p class="muted">Plant ${n.empty.length} empty tile${n.empty.length === 1 ? '' : 's'} ${where} with:</p><div class="chips">${have.map((id) => {
+  const chips = fieldPlanting ? `<p class="muted">Plant ${n.empty.length} empty tile${n.empty.length === 1 ? '' : 's'} ${where} with:</p>${famList('chips', have, `<div class="chips">${have.map((id) => {
     const k = Math.min(state.seeds[id], n.empty.length);
-    return `<button class="chip" data-fa="plant" data-crop="${id}" style="--c:${CROPS[id].glow}">${esc(CROPS[id].name)} <i>${state.seeds[id]}</i>${k < n.empty.length ? ` <small>fills ${k}</small>` : ''}</button>`;
-  }).join('') || 'No seeds. Buy some in the Shop.'}</div>` : '';
+    return `<button class="chip" data-fam="${CROPS[id].family}" data-fa="plant" data-crop="${id}" style="--c:${CROPS[id].glow}">${esc(CROPS[id].name)} <i>${state.seeds[id]}</i>${k < n.empty.length ? ` <small>fills ${k}</small>` : ''}</button>`;
+  }).join('') || 'No seeds. Buy some in the Shop.'}</div>`)}` : '';
   return `<div class="fa-row">
     ${where === 'on the farm' || where.startsWith('in ') && !where.includes('the paddock') && !where.includes('this section') || !n.ripe.length ? '' : '<button class="btn small fa-pick" data-fa="pick">Pick by hand</button>'}
     <button class="btn small" data-fa="harvest" ${n.ripe.length ? '' : 'disabled'}>Harvest ${n.ripe.length} ripe</button>
@@ -1439,8 +1434,8 @@ function drawOffice() {
   document.querySelectorAll('[data-do]').forEach((b) => { b.onclick = () => body.act[b.dataset.do](b.dataset.arg); });
   if (body.wire) body.wire();
 }
-function row(title, sub, buttons) {
-  return `<div class="of-row"><div class="of-what"><b>${title}</b>${sub ? `<span>${sub}</span>` : ''}</div><div class="of-btns">${buttons}</div></div>`;
+function row(title, sub, buttons, fam = '') {
+  return `<div class="of-row"${fam ? ` data-fam="${fam}"` : ''}><div class="of-what"><b>${title}</b>${sub ? `<span>${sub}</span>` : ''}</div><div class="of-btns">${buttons}</div></div>`;
 }
 const ob = (act, arg, label, on = true, cls = '') => `<button class="btn small ${cls}" data-do="${act}" data-arg="${esc(arg)}" ${on ? '' : 'disabled'}>${label}</button>`;
 function trend(d) {
@@ -1589,7 +1584,7 @@ function officeSell(t) {
     <p>The cash rate is reviewed ${O.reviewIn === 1 ? 'next week' : `in ${O.reviewIn} weeks`}. ${O.rateMove === 'hold' ? 'Economists expect it to hold.' : `Economists expect it to go ${O.rateMove}.`}</p>
     <p>Blake's restaurant will want ${O.blake.map((id) => esc(good(id).name)).join(', ')} next week.</p></div></div>`;
   const prices = CROP_ORDER.filter((id) => !CROPS[id].prize && knownCrop(id)).concat(['egg', 'milk', 'pear', 'flour', 'bread', 'cheese', 'soup'])
-    .map((id) => `<span class="pr"><b>${esc(good(id).name)}</b> ${money(good(id).price * demand(t, id) * glut(state, id))} ${trend(demand(t, id))}</span>`).join('');
+    .map((id) => `<span class="pr" data-fam="${CROPS[id] ? CROPS[id].family : ''}"><b>${esc(good(id).name)}</b> ${money(good(id).price * demand(t, id) * glut(state, id))} ${trend(demand(t, id))}</span>`).join('');
   const items = Object.entries(state.crate).filter(([, n]) => n > 0);
   const wants = miseWants(t);
   const rows = items.map(([id, n]) => {
@@ -1603,7 +1598,7 @@ function officeSell(t) {
   const pk = state.econ.pumpkins.length ? `<p class="muted">${state.econ.pumpkins.length} prize pumpkin${state.econ.pumpkins.length > 1 ? 's' : ''} waiting for the fair (heaviest ${Math.max(...state.econ.pumpkins)} kg).</p>` : '';
   return {
     html: `${paper}<h3>Your crate</h3>${items.length ? rows : '<p>The crate is empty. Harvest something first.</p>'}${pk}
-      <h3>Today's prices</h3><div class="prices">${prices}</div>
+      <h3>Today's prices</h3>${famList('prices', CROP_ORDER.filter((id) => !CROPS[id].prize && knownCrop(id)), `<div class="prices">${prices}</div>`)}
       <p class="muted">The stall pays a steady ${state.town.built.stall ? '90%, thanks to Merv' : '80%'}. The market pays this week's price, and it drops the more you sell. Nothing spoils, so you can keep crops for a better week. Blake's restaurant wants ${wants.map((id) => esc(good(id).name)).join(', ')} this week, at a quarter over the usual.</p>`,
     act: {
       stall: (id) => { const d = sell(state, now(state), id, state.crate[id], 'stall'); officeAct(`Sold at the stall for ${money(d)}.`); },
@@ -1620,10 +1615,10 @@ function officeShop(t, E) {
     const odd = c.season != null ? ' <span class="of-tag">this season only</span>' : '';
     return row(`${cropArt(id)}${esc(c.name)}${odd}`, `${formatDuration(c.growH)} · sells ~${money(c.price)} · you have ${state.seeds[id] || 0}`,
       ob('seed', `${id}:1`, `1 for ${money(seedPrice(id, t))}`, state.cash >= seedPrice(id, t)) + ob('seed', `${id}:5`, `5 for ${money(seedPrice(id, t) * 5)}`, state.cash >= seedPrice(id, t) * 5)
-      + (cardFor(id) ? ob('card', id, 'Crop card', true, 'ghost') : ''));
+      + (cardFor(id) ? ob('card', id, 'Crop card', true, 'ghost') : ''), c.family);
   }).join('');
   return {
-    html: `<h3>Seeds</h3>${rows}<p class="muted">Rotate: the same kind of crop twice on a tile tires the soil. Beans feed it, and Saltbush Basil helps the tiles beside it.</p>`,
+    html: `<h3>Seeds</h3>${famList('shop', ids, rows)}<p class="muted">Rotate: the same kind of crop twice on a tile tires the soil. Beans feed it, and Saltbush Basil helps the tiles beside it.</p>`,
     act: {
       seed: (arg) => { const [id, n] = arg.split(':'); if (buySeeds(state, now(state), id, +n)) officeAct(`Bought ${n} ${CROPS[id].name} seed${n > 1 ? 's' : ''}.`); },
       card: (id) => {
@@ -1762,7 +1757,7 @@ function officeComputer() {
       ${queryOut != null ? `<pre class="code-box out">${esc(queryOut)}</pre>` : ''}`;
   const err = checkRule(draftRule);
   const pick = (kind, obj, lab) => Object.keys(obj).map((k) => `<button class="chip${draftRule[kind] === k ? ' on' : ''}" data-do="set" data-arg="${kind}:${k}">${lab(k)}</button>`).join('');
-  const crops = draftRule.then === 'plant' ? `<p class="muted">Which crop?</p><div class="chips">${CROP_ORDER.filter((id) => !CROPS[id].prize && knownCrop(id)).map((id) => `<button class="chip${draftRule.crop === id ? ' on' : ''}" data-do="set" data-arg="crop:${id}" style="--c:${CROPS[id].glow}">${esc(CROPS[id].name)}</button>`).join('')}</div>` : '';
+  const crops = draftRule.then === 'plant' ? `<p class="muted">Which crop?</p><div class="chips">${CROP_ORDER.filter((id) => !CROPS[id].prize && knownCrop(id)).map((id) => `<button class="chip${draftRule.crop === id ? ' on' : ''}" data-fam="${CROPS[id].family}" data-do="set" data-arg="crop:${id}" style="--c:${CROPS[id].glow}">${esc(CROPS[id].name)}</button>`).join('')}</div>` : '';
   return {
     html: `${weekly}<h3>Rules for the fields</h3><p class="muted">The old shed computer runs simple rules over your fields every time you open the farm. Tap the pieces to write one.</p>
       <p class="muted">When</p><div class="chips">${pick('when', WHENS, (k) => esc(WHENS[k].say))}</div>
@@ -1811,6 +1806,7 @@ function showModal(html, look) {
   $('modal').classList.toggle('welcoming', look === 'welcome');
   $('modalCard').classList.toggle('welcome', look === 'welcome');
   $('modal').classList.toggle('built', look === 'built');
+  $('modalCard').classList.toggle('almanac', look === 'almanac');
   $('modal').hidden = false;
 }
 function closeModal() {
