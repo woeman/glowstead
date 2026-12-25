@@ -1,0 +1,61 @@
+<!doctype html>
+<!-- Draws the almanac's crop portraits from the farm's own plant models. Run by tools/crop_portraits.cjs. -->
+<html><head><meta charset="utf-8"><base href="../">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js", "three/addons/": "./vendor/addons/" } }</script></head>
+<body style="margin:0;background:#000"><canvas id="c" width="512" height="512"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { makeTextures } from './js/world/textures.js';
+import { createBeds } from './js/world/beds.js';
+import { CROPS } from './js/crops.js';
+const N = 512;
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(N, N, false);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+const T = makeTextures(8);
+const scene = new THREE.Scene();
+const beds = createBeds(new THREE.Scene(), T, [], null);
+// Dusk behind, red dirt in front.
+const bg = document.createElement('canvas'); bg.width = bg.height = 256;
+const g = bg.getContext('2d');
+const gr = g.createLinearGradient(0, 0, 0, 256);
+[[0, '#2b2438'], [0.45, '#6a4050'], [0.68, '#b06a48'], [0.74, '#4a2c20'], [1, '#2a1810']].forEach(([s, c]) => gr.addColorStop(s, c));
+g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+const bgT = new THREE.CanvasTexture(bg); bgT.colorSpace = THREE.SRGBColorSpace;
+scene.background = bgT;
+scene.add(new THREE.HemisphereLight('#c8b8e0', '#7a4a30', 1.5));
+const key = new THREE.DirectionalLight('#ffd8a8', 3.2); key.position.set(-2, 3, 3); scene.add(key);
+const rim = new THREE.DirectionalLight('#a8b8ff', 1.8); rim.position.set(3, 2, -3); scene.add(rim);
+const soil = new THREE.Mesh(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: T.soil.map, bumpMap: T.soil.bump, bumpScale: 3, color: '#ffd8c0', roughness: 1 }));
+scene.add(soil);
+const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: T.glow, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false }));
+scene.add(halo);
+const cam = new THREE.PerspectiveCamera(24, 1, 0.01, 100);
+let plant = null;
+window.shoot = (id) => {
+  if (plant) scene.remove(plant);
+  plant = beds.plantOf(id, 1, 77);
+  scene.add(plant);
+  plant.traverse((o) => { const m = o.material; if (m && m.emissive) m.emissiveIntensity = m.color.getHexString() === new THREE.Color(CROPS[id].fruit).getHexString() ? 0.16 : 0.03; });
+  const box = new THREE.Box3().setFromObject(plant);
+  const c = box.getCenter(new THREE.Vector3());
+  const size = box.getSize(new THREE.Vector3());
+  const w = Math.max(size.x, size.z);
+  // Tall thin plants are framed close, on the part with the crop on it.
+  const R = Math.max(w * 0.52, Math.min(size.y * 0.56, w * 0.95));
+  if (size.y * 0.56 > R) c.y = box.max.y - R * 0.86;
+  const d = R / Math.tan(THREE.MathUtils.degToRad(12)) * 1.12;
+  cam.position.set(c.x + d * 0.25, c.y + d * (size.y < size.x ? 0.62 : 0.3), c.z + d * 0.92);
+  cam.lookAt(c.x, c.y, c.z);
+  soil.scale.setScalar(R * 1.25);
+  halo.material.color.set(CROPS[id].glow);
+  halo.position.set(c.x - d * 0.12, c.y, c.z - R * 1.5);
+  halo.scale.setScalar(R * 6);
+  renderer.render(scene, cam);
+  let tris = 0; plant.traverse((o) => { if (o.isMesh) tris += (o.geometry.index || o.geometry.attributes.position).count / 3; });
+  return Math.round(tris);
+};
+window.ready = () => beds.plantVersion() > 0;
+</script></body></html>

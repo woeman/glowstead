@@ -1,6 +1,7 @@
 // The raised garden beds (the six plots) and the crops growing in them.
 import * as THREE from 'three';
-import { CROPS } from '../crops.js';
+import { CROPS, mustFind } from '../crops.js';
+import { MORE_CROPS } from '../crops-more.js';
 import { isRipe } from '../state.js';
 import { rng, contactShadow, bakeGroup, canvasTex, thinned } from './util.js';
 
@@ -72,6 +73,27 @@ function gourdGeometry() {
     p.setZ(i, z * k);
   }
   g.computeVertexNormals();
+  return g;
+}
+
+// The later gourds aren't all pumpkins: a tall bottle, a smooth melon, and one with deep star ribs.
+function gourdForm(form) {
+  const pts = [];
+  for (let i = 0; i <= 20; i++) {
+    const t = i / 20;
+    const r = form === 'bottle' ? (Math.sin(Math.min(1, t * 1.5) * Math.PI * 0.93) ** 0.7 * 0.19 * (t < 0.62 ? 1 : 0.9) + (t > 0.5 ? Math.sin((t - 0.5) * 2 * Math.PI) * 0.085 : 0)) : Math.sin(t * Math.PI) ** 0.55 * 0.21;
+    pts.push(new THREE.Vector2(Math.max(0.004, r), (t - 0.5) * (form === 'bottle' ? 0.62 : form === 'star' ? 0.28 : 0.4) + (form === 'bottle' ? 0.14 : 0.03)));
+  }
+  const g = new THREE.LatheGeometry(pts, form === 'star' ? 48 : 28);
+  if (form === 'star') {
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const k = 0.72 + 0.42 * Math.abs(Math.cos(Math.atan2(p.getZ(i), p.getX(i)) * 3.5));
+      p.setX(i, p.getX(i) * k);
+      p.setZ(i, p.getZ(i) * k);
+    }
+    g.computeVertexNormals();
+  }
   return g;
 }
 
@@ -336,6 +358,7 @@ export function createBeds(scene, T, positions, field = null) {
     return m;
   };
   const cropMats = {};
+  const PETALS = new Set(['flower', 'lily']); // shapes whose fruit colour is on thin petals
   // New crops reuse one of the three plant shapes (c.model) in their own colours.
   const shapeOf = (id) => (CROPS[id] && CROPS[id].model) || id;
   for (const [id, c] of Object.entries(CROPS)) {
@@ -343,7 +366,7 @@ export function createBeds(scene, T, positions, field = null) {
     cropMats[id] = {
       leaf: new THREE.MeshStandardMaterial({ map: T.leaf, bumpMap: T.leafBump, bumpScale: 1.2, color: new THREE.Color(c.leaf).lerp(new THREE.Color('#ffffff'), 0.1), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.65 }),
       stalk: new THREE.MeshStandardMaterial({ color: id === 'sparkbeet' ? '#b0305e' : new THREE.Color(c.leaf).multiplyScalar(0.8), roughness: 0.6, emissive: c.glow, emissiveIntensity: 0 }),
-      fruit: new THREE.MeshStandardMaterial({ color: c.fruit, roughness: sh === 'lantern' ? 0.5 : 0.4, emissive: id === 'lantern' ? '#5a9a1a' : c.glow, emissiveIntensity: 0 }),
+      fruit: new THREE.MeshStandardMaterial({ color: c.fruit, roughness: sh === 'lantern' ? 0.5 : 0.4, emissive: id === 'lantern' ? '#5a9a1a' : c.glow, emissiveIntensity: 0, side: PETALS.has(sh) ? THREE.DoubleSide : THREE.FrontSide }),
     };
     cropMats[id].stem = cropMats[id].stalk;
   }
@@ -385,6 +408,10 @@ export function createBeds(scene, T, positions, field = null) {
   const stalkGeo = new THREE.CylinderGeometry(0.007, 0.011, 1, 5);
   stalkGeo.translate(0, 0.5, 0);
   const gourdGeo = gourdGeometry();
+  const gourdForms = { bottle: gourdForm('bottle'), melon: gourdForm('melon'), star: gourdForm('star') };
+  // A long root standing proud of the soil, for carrots and parsnips.
+  const taperGeo = new THREE.SphereGeometry(0.09, 14, 10);
+  { const p = taperGeo.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i) / 0.09; const k = y > 0 ? 1 : 1 + y * 0.35; p.setXYZ(i, p.getX(i) * k, y * 0.16, p.getZ(i) * k); } taperGeo.computeVertexNormals(); }
   const stemGeo = new THREE.CylinderGeometry(0.012, 0.02, 0.1, 6);
   // For the tall crops and the trees (Will, Dec 12): a grain head, a corn cob, a trunk.
   const headGeo = new THREE.SphereGeometry(0.03, 8, 6);
@@ -462,6 +489,95 @@ export function createBeds(scene, T, positions, field = null) {
     }
     return treeLeafMats[key];
   };
+  // A fern frond: a midrib with leaflets getting shorter towards the tip, drawn white like the sprig.
+  const frondTex = canvasTex(128, 256, (c, w, h) => {
+    const q = rng(5521);
+    c.clearRect(0, 0, w, h);
+    c.strokeStyle = 'rgb(170, 175, 160)';
+    c.lineWidth = 4;
+    c.beginPath(); c.moveTo(w / 2, h); c.lineTo(w / 2, 6); c.stroke();
+    for (let k = 0; k < 26; k++) {
+      const t = k / 26;
+      const y = h * 0.97 - t * h * 0.93;
+      const L = (w / 2 - 4) * Math.sin((0.24 + 0.72 * t) * Math.PI) ** 0.7;
+      for (const side of [-1, 1]) {
+        const v = 185 + Math.floor(q() * 70);
+        c.fillStyle = `rgb(${v}, ${v}, ${v * 0.94 | 0})`;
+        c.save();
+        c.translate(w / 2, y);
+        c.rotate(side * -0.35);
+        c.beginPath(); c.ellipse(side * L * 0.5, 0, Math.max(2, L * 0.5), 5.2, 0, 0, Math.PI * 2); c.fill();
+        c.restore();
+      }
+    }
+  });
+  // An arching strip for the frond to sit on: up, over and down again.
+  const frondGeo = new THREE.PlaneGeometry(1, 1, 2, PHONE ? 5 : 8);
+  frondGeo.translate(0, 0.5, 0);
+  {
+    const p = frondGeo.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const y = p.getY(i);
+      p.setZ(i, y * y * 0.75 + Math.abs(p.getX(i)) * -0.12);
+      p.setY(i, y - y * y * 0.42);
+    }
+    frondGeo.computeVertexNormals();
+  }
+  const capGeo = new THREE.SphereGeometry(1, 14, 6, 0, Math.PI * 2, 0, Math.PI * 0.52);
+  capGeo.scale(1, 0.72, 1);
+  const discGeo = new THREE.SphereGeometry(1, 14, 6, 0, Math.PI * 2, 0, Math.PI * 0.5);
+  discGeo.scale(1, 0.35, 1);
+  const frondMats = {};
+  const frondMat = (id) => frondMats[id] || (frondMats[id] = new THREE.MeshStandardMaterial({ map: frondTex, color: new THREE.Color(CROPS[id].leaf).lerp(new THREE.Color('#ffffff'), 0.1), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.75 }));
+
+  // ---- One set of materials for all the later crops ----
+  // The 58 crops in crops-more.js have no photos of their own, so every one with the same plant shape
+  // is drawn together in white, and each plant tints its own copy (an instance colour). A paddock of
+  // forty different crops then costs a phone about as many draws as a paddock of eight.
+  const tinted = (o) => {
+    const m = new THREE.MeshStandardMaterial(Object.assign({ color: '#ffffff' }, o));
+    if (o.emissive) {
+      m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#ifdef USE_COLOR\n  totalEmissiveRadiance *= mix(vec3(1.0), vColor.rgb, 0.85);\n#endif'); };
+      m.customProgramCacheKey = () => 'glowstead-tinted';
+    }
+    return m;
+  };
+  const sharedMats = {};
+  const roleOf = new Map(); // material -> which of a crop's colours tints it
+  function sharedFor(shape) {
+    if (sharedMats[shape]) return sharedMats[shape];
+    const leafy = (map, more = {}) => tinted({ map, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.7, ...more });
+    const M = {
+      leaf: leafy(T.leaf, { bumpMap: T.leafBump, bumpScale: 1.2 }),
+      stalk: tinted({ roughness: 0.6, emissive: '#ffffff', emissiveIntensity: 0 }),
+      fruit: tinted({ roughness: shape === 'lantern' ? 0.5 : 0.4, emissive: '#ffffff', emissiveIntensity: 0, map: shape === 'lantern' ? gourdTex : null, side: PETALS.has(shape) ? THREE.DoubleSide : THREE.FrontSide }),
+    };
+    if (shape === 'tree') { M.sprig = leafy(sprigTex); M.sprigDeep = leafy(sprigTex); }
+    if (shape === 'fern') M.frond = leafy(frondTex, { alphaTest: 0.4 });
+    M.stem = M.stalk;
+    roleOf.set(M.leaf, 'leaf').set(M.stalk, 'stalk').set(M.fruit, 'fruit');
+    if (M.sprig) roleOf.set(M.sprig, 'leaf').set(M.sprigDeep, 'deep');
+    if (M.frond) roleOf.set(M.frond, 'leaf');
+    sharedMats[shape] = M;
+    return M;
+  }
+  const tints = {};
+  function tintOf(id, role) {
+    const key = `${id}:${role}`;
+    if (tints[key]) return tints[key];
+    const c = CROPS[id];
+    const col = new THREE.Color(role === 'fruit' ? c.fruit : c.leaf);
+    if (role === 'leaf') col.lerp(new THREE.Color('#ffffff'), 0.1);
+    if (role === 'stalk') col.multiplyScalar(0.8);
+    if (role === 'deep') col.multiplyScalar(0.55);
+    return (tints[key] = col);
+  }
+  const isShared = (id) => id in MORE_CROPS;
+  // What a tree carries: long pods, round fruit or little bunches of berries.
+  const hangOf = (id) => CROPS[id].hang || (id === 'rattlebean' ? 'pods' : 'berries');
+  const formOf = (id) => CROPS[id].form || '';
+  const lookKey = (id) => (isShared(id) ? `~${shapeOf(id)}${shapeOf(id) === 'tree' ? hangOf(id) : formOf(id)}` : id);
+
   // How many plants stand on one tile or in one bed: a single tree, or a little row of anything else.
   // Trees and the climbing peas stand one to a tile (two to a bed), the rest in little rows.
   const isTree = (id) => shapeOf(id) === 'tree' || shapeOf(id) === 'vine';
@@ -469,19 +585,21 @@ export function createBeds(scene, T, positions, field = null) {
   // Every leaf, bud and flower is its own small mesh while a plant is built; merging them by
   // material afterwards turns a few hundred draws per bed into a handful.
   const shared = new Set();
-  function buildPlant(id, f, seed) {
-    const g = buildPlantParts(id, f, seed);
+  function buildPlant(id, f, seed, together = false) {
+    const g = buildPlantParts(id, f, seed, together);
     bakeGroup(g);
+    // Drawn together, each plant is stretched as it's placed instead (syncFields).
+    if (!together) g.scale.set(CROPS[id].wide || 1, CROPS[id].tall || 1, CROPS[id].wide || 1);
     return g;
   }
   function freePlants(group) {
-    if (!shared.size) [leafGeo, broadLeafGeo, photoLeafGeo, photoBroadGeo, cardGeo, cupGeo, flowerGeo, bulbGeo, budGeo, stalkGeo, gourdGeo, stemGeo, headGeo, cobGeo, trunkGeo, limbGeo, sprigGeo].forEach((x) => shared.add(x));
+    if (!shared.size) [leafGeo, broadLeafGeo, photoLeafGeo, photoBroadGeo, cardGeo, cupGeo, flowerGeo, bulbGeo, budGeo, stalkGeo, gourdGeo, stemGeo, headGeo, cobGeo, trunkGeo, limbGeo, sprigGeo, frondGeo, capGeo, discGeo, taperGeo, ...Object.values(gourdForms)].forEach((x) => shared.add(x));
     group.traverse((o) => { if (o.isMesh && !shared.has(o.geometry)) o.geometry.dispose(); });
   }
-  function buildPlantParts(id, f, seed) {
+  function buildPlantParts(id, f, seed, together) {
     const r = rng(seed);
     const g = new THREE.Group();
-    const M = cropMats[id];
+    const M = together ? sharedFor(shapeOf(id)) : cropMats[id];
     const cropId = id;
     id = shapeOf(id);
     const leaf = (geo, len, wid, yaw, tilt, y = 0) => {
@@ -638,8 +756,8 @@ export function createBeds(scene, T, positions, field = null) {
         }
       }
       // Leafy sprigs round each twig's end, the outer ones in the light, inner ones in shade.
-      const lm = treeLeafMat(cropId, false);
-      const dm = treeLeafMat(cropId, true);
+      const lm = M.sprig || treeLeafMat(cropId, false);
+      const dm = M.sprigDeep || treeLeafMat(cropId, true);
       const crownMid = new THREE.Vector3(0, H * 0.66, 0);
       for (const [tip, k] of tips) {
         const cr = H * 0.13 * k;
@@ -655,7 +773,8 @@ export function createBeds(scene, T, positions, field = null) {
         }
       }
       if (f > 0.45) {
-        const pods = cropId === 'rattlebean';
+        const pods = hangOf(cropId) === 'pods';
+        const round = hangOf(cropId) === 'round';
         for (const [tip, k] of tips) {
           const n = pods ? (k === 1 ? 3 : 1) : (k === 1 ? 4 : 2);
           for (let q = 0; q < n; q++) {
@@ -665,6 +784,9 @@ export function createBeds(scene, T, positions, field = null) {
               // Long bean pods hanging straight down on short stalks.
               const pd = part(headGeo, M.fruit, pp.x, pp.y, pp.z, 0.6, -1.4 - r() * 0.5, 0.45);
               pd.rotation.set((r() - 0.5) * 0.3, r() * 3, (r() - 0.5) * 0.3);
+            } else if (round) {
+              // Round fruit, a couple to a twig.
+              if (q < 2) part(bulbGeo, M.fruit, pp.x, pp.y, pp.z, 1.1, 1.25, 1.1);
             } else {
               // A little bunch of berries.
               for (let b = 0; b < 4; b++) part(budGeo, M.fruit, pp.x + (r() - 0.5) * 0.06, pp.y + (r() - 0.5) * 0.05, pp.z + (r() - 0.5) * 0.06, 1.5, 1.5, 1.5);
@@ -679,6 +801,7 @@ export function createBeds(scene, T, positions, field = null) {
       // two metres high, tied at the top, with a vine winding up each one, pairs of round leaves,
       // curling tendrils, flowers and then pods hanging off it.
       const H = 2.1 * s;
+      const fat = formOf(cropId) === 'fat' ? 1.9 : 1;
       const top = new THREE.Vector3((r() - 0.5) * 0.04, H, (r() - 0.5) * 0.04);
       for (let k = 0; k < 3; k++) {
         const a = (k / 3) * Math.PI * 2 + r() * 0.3;
@@ -712,13 +835,117 @@ export function createBeds(scene, T, positions, field = null) {
           }
           if (f > 0.4 && f <= 0.8 && q % 3 === 1 && t > 0.3) part(budGeo, peaFlowerMat, p.x + Math.cos(a) * 0.04, p.y, p.z + Math.sin(a) * 0.04, 1.6, 1.3, 1.6);
           if (f > 0.6 && q % 3 === 0 && t > 0.2) {
-            const pd = part(headGeo, M.fruit, p.x + Math.cos(tw) * 0.06, p.y - 0.03, p.z + Math.sin(tw) * 0.06, 0.75, -0.9, 0.45);
+            const pd = part(headGeo, M.fruit, p.x + Math.cos(tw) * 0.06, p.y - 0.03, p.z + Math.sin(tw) * 0.06, 0.75 * fat, -0.9 * (fat > 1 ? 1.15 : 1), 0.45 * fat);
             pd.rotation.set((r() - 0.5) * 0.4, r() * 3, (r() - 0.5) * 0.4);
           }
         }
       }
       // The twine round the top.
       part(stalkGeo, stakeMat, top.x, top.y + 0.02, top.z, 6, 0.05, 6);
+      return g;
+    }
+    if (id === 'mushroom') {
+      // A clump of mushrooms, the oldest tallest, each with a domed cap that glows from underneath.
+      const n = 4 + Math.floor(f * 3);
+      for (let k = 0; k < n; k++) {
+        const a = k * 2.4 + r() * 0.6;
+        const d = k ? 0.09 + r() * 0.1 : 0;
+        const h = (k ? 0.16 + r() * 0.2 : 0.46) * s;
+        const w = (k ? 0.055 + r() * 0.05 : 0.15) * s;
+        const x = Math.cos(a) * d;
+        const z = Math.sin(a) * d;
+        const st = part(limbGeo, M.stalk, x, 0, z, w * 0.24, h, w * 0.24);
+        st.rotation.set((r() - 0.5) * 0.25, 0, (r() - 0.5) * 0.25);
+        const cap = part(capGeo, M.fruit, 0, 0, 0, w, w * (f > 0.6 ? 0.9 : 1.3), w);
+        cap.position.copy(st.position).add(new THREE.Vector3(0, h * 0.97, 0).applyEuler(st.rotation));
+        cap.rotation.copy(st.rotation);
+      }
+      for (let k = 0; k < 6; k++) leaf(leafGeo, 0.16 * s, 0.05 * s, k + r(), -0.7 - r() * 0.5);
+      return g;
+    }
+    if (id === 'cabbage') {
+      // Three rings of broad cupped leaves, flat on the outside and standing round a glowing heart.
+      const rings = [[6, 0.34, 0.32, -1.15], [6, 0.29, 0.26, -0.75], [4, 0.22, 0.2, -0.38]];
+      rings.forEach(([n, len, wid, tilt], q) => {
+        for (let k = 0; k < n; k++) leaf(broadLeafGeo, len * s * (0.9 + r() * 0.25), wid * s, (k / n) * Math.PI * 2 + q * 0.5 + r() * 0.25, tilt - r() * 0.12, 0.02 + q * 0.02);
+      });
+      if (f > 0.35) part(bulbGeo, M.fruit, 0, 0.1 * s, 0, (0.6 + f * 0.6), (0.7 + f * 0.7), (0.6 + f * 0.6));
+      return g;
+    }
+    if (id === 'lily') {
+      // Round pads low over the soil and tall open flowers with pointed petals.
+      for (let k = 0; k < 7; k++) {
+        const a = k * 2.4;
+        const d = 0.1 + r() * 0.12;
+        const w = (0.11 + r() * 0.05) * s;
+        const pad = part(discGeo, M.leaf, Math.cos(a) * d, 0.04 + r() * 0.05, Math.sin(a) * d, w, w * 0.12, w);
+        pad.rotation.set((r() - 0.5) * 0.3, r() * 6, (r() - 0.5) * 0.3);
+      }
+      if (f > 0.3) for (let k = 0; k < 3; k++) {
+        const a = k * 2.1 + r();
+        const h = (0.34 + r() * 0.2) * s;
+        const x = Math.cos(a) * 0.1;
+        const z = Math.sin(a) * 0.1;
+        part(stalkGeo, M.stalk, x, 0, z, 1, h, 1);
+        const open = Math.min(1, f * 1.1);
+        for (let q = 0; q < 7; q++) {
+          const pt = new THREE.Mesh(leafGeo, M.fruit);
+          pt.scale.set(0.06 * s, 0.15 * s, 0.15 * s);
+          pt.position.set(x, h, z);
+          pt.rotation.set(0, (q / 7) * Math.PI * 2, 0);
+          pt.rotateX(0.25 + open * (q % 2 ? 0.75 : 0.45));
+          g.add(pt);
+        }
+        part(budGeo, M.fruit, x, h + 0.03, z, 1.4, 1.4, 1.4);
+      }
+      return g;
+    }
+    if (id === 'fern') {
+      // Arching fronds from one crown, with glowing beads along the undersides once it's grown.
+      const n = 8 + Math.floor(f * 4);
+      const fm = M.frond || frondMat(cropId);
+      for (let k = 0; k < n; k++) {
+        const yaw = (k / n) * Math.PI * 2 + r() * 0.4;
+        const len = (0.48 + r() * 0.18) * s;
+        const fr = new THREE.Mesh(frondGeo, fm);
+        fr.scale.set(0.2 * s, len, len);
+        fr.rotation.set(0, yaw, 0);
+        const lean = 0.12 + (k % 3) * 0.16;
+        fr.rotateX(lean);
+        g.add(fr);
+        if (f > 0.45) for (const t of [0.45, 0.7, 0.92]) {
+          const b = part(budGeo, M.fruit, 0, 0, 0, 0.8, 0.8, 0.8);
+          b.position.set(0, (t - t * t * 0.42) * len, t * t * 0.75 * len).applyAxisAngle(new THREE.Vector3(1, 0, 0), lean).applyAxisAngle(UP, yaw);
+        }
+      }
+      // A curled new frond standing in the middle.
+      part(stalkGeo, M.stalk, 0, 0, 0, 1, 0.3 * s, 1);
+      part(budGeo, M.fruit, 0, 0.3 * s, 0, 1.5, 1.5, 1.5);
+      return g;
+    }
+    if (id === 'flower') {
+      // A tall stem with leaves up it and one big open flower on top, tipped towards the light.
+      const H = 1.15 * s;
+      const tip = new THREE.Vector3((r() - 0.5) * 0.08, 1, 0.06).normalize();
+      limb(new THREE.Vector3(), tip, H, 0.02, 0.02, M.stalk);
+      for (let k = 0; k < 6; k++) leaf(broadLeafGeo, (0.3 - k * 0.025) * s, 0.2 * s, k * 2.4 + r() * 0.4, -0.85 - r() * 0.3, H * (0.08 + k * 0.13));
+      const top = tip.clone().multiplyScalar(H);
+      const head = new THREE.Group();
+      head.position.copy(top);
+      head.rotation.set(0.75, 0, 0);
+      const w = (0.05 + 0.08 * Math.max(0, f - 0.2)) * (formOf(cropId) === 'sun' ? 1.9 : 1.35);
+      const disc = new THREE.Mesh(discGeo, M.fruit);
+      disc.scale.setScalar(w);
+      head.add(disc);
+      if (f > 0.35) for (let q = 0; q < 12; q++) {
+        const pt = new THREE.Mesh(leafGeo, q % 2 || formOf(cropId) === 'sun' ? M.fruit : M.leaf);
+        pt.scale.set((q % 2 ? 0.13 : 0.09) * s, w * (q % 2 ? 1.5 : 1.2) + 0.03, 0.1);
+        pt.position.set(Math.sin((q / 12) * Math.PI * 2) * w * 0.8, 0, Math.cos((q / 12) * Math.PI * 2) * w * 0.8);
+        pt.rotation.set(0, (q / 12) * Math.PI * 2, 0);
+        pt.rotateX(q % 2 ? 1.25 : 1.5);
+        head.add(pt);
+      }
+      g.add(head);
       return g;
     }
     if (id === 'sparkbeet') {
@@ -736,9 +963,9 @@ export function createBeds(scene, T, positions, field = null) {
         l.translateY(0.1 * s);
       }
       if (f > 0.45) {
-        const b = new THREE.Mesh(bulbGeo, M.fruit);
+        const b = new THREE.Mesh(formOf(cropId) === 'taper' ? taperGeo : bulbGeo, M.fruit);
         b.scale.setScalar(0.5 + f * 0.7);
-        b.position.y = 0.015;
+        b.position.y = formOf(cropId) === 'taper' ? 0.07 : 0.015;
         b.castShadow = false;
         g.add(b);
       }
@@ -767,7 +994,7 @@ export function createBeds(scene, T, positions, field = null) {
           const b = new THREE.Mesh(budGeo, M.fruit);
           const a = r() * Math.PI * 2;
           const rr = 0.04 + r() * 0.12 * s;
-          b.position.set(Math.cos(a) * rr * 1.4, 0.16 * s + r() * 0.14 * s, Math.sin(a) * rr * 1.4);
+          b.position.set(Math.cos(a) * rr * 0.95, 0.16 * s + r() * 0.14 * s, Math.sin(a) * rr * 0.95);
           b.scale.setScalar(0.7 + r() * 0.6);
           g.add(b);
         }
@@ -808,18 +1035,19 @@ export function createBeds(scene, T, positions, field = null) {
         }
       }
       if (f > 0.3) {
-        const gd = new THREE.Mesh(gourdGeo, M.fruit);
+        const gd = new THREE.Mesh(gourdForms[formOf(cropId)] || gourdGeo, M.fruit);
         const gs = Math.min(1, (f - 0.25) * 1.4) * 1.35;
         gd.scale.setScalar(gs);
         gd.position.set(0.05, 0.16 * gs, 0);
-        gd.rotation.z = 0.2 + r() * 0.15;
+        gd.rotation.z = (0.2 + r() * 0.15) * (formOf(cropId) === 'bottle' ? 0.35 : 1);
         gd.castShadow = true;
         g.add(gd);
         const stem = new THREE.Mesh(stemGeo, M.stem);
-        stem.position.set(0.05, 0.3 * gs, 0);
+        const up = { bottle: 0.6, melon: 0.37 }[formOf(cropId)] || 0.3;
+        stem.position.set(0.05, up * gs, 0);
         stem.rotation.z = -0.4;
         g.add(stem);
-        const vine = new THREE.CatmullRomCurve3([new THREE.Vector3(0.05, 0.3 * gs, 0), new THREE.Vector3(-0.1, 0.35 * gs, 0.05), new THREE.Vector3(-0.2, 0.15, -0.05), new THREE.Vector3(-0.3, 0.03, 0.08)]);
+        const vine = new THREE.CatmullRomCurve3([new THREE.Vector3(0.05, up * gs, 0), new THREE.Vector3(-0.1, (up + 0.05) * gs, 0.05), new THREE.Vector3(-0.2, 0.15, -0.05), new THREE.Vector3(-0.3, 0.03, 0.08)]);
         g.add(new THREE.Mesh(new THREE.TubeGeometry(vine, 10, 0.008, 4), M.stalk));
       }
     }
@@ -932,7 +1160,7 @@ export function createBeds(scene, T, positions, field = null) {
   // Phones get two plants a tile instead of four.
   let photoVer = 0;
   let show = null;
-  const SHOW_CROPS = Object.keys(CROPS).filter((id) => !CROPS[id].parents);
+  const SHOW_CROPS = Object.keys(CROPS).filter((id) => !mustFind(id));
   // Each paddock cut in three, each third one crop, mixed over the farm, to show what a player can do.
   const SHOW_PART = new Int32Array(FIELD_COUNT);
   PADDOCKS.forEach((P) => sections(P.p, 3).forEach((part, k) => { for (const i of part) SHOW_PART[i] = P.p * 3 + k; }));
@@ -1103,16 +1331,17 @@ export function createBeds(scene, T, positions, field = null) {
   const SPOTS2 = [[-0.24, -0.25], [0.24, 0.25]];
   const STAGES = 6;
   const stageOf = (p) => Math.min(STAGES, Math.floor((Math.min(1, p.growth / CROPS[p.crop].growH)) * STAGES + 1e-9));
-  const buckets = new Map(); // `${crop}:${stage}` -> { plant, meshes: [{ im, rel }], cap, ver }
+  const buckets = new Map(); // `${look}:${stage}` (look is the crop, or a shape several crops share) -> { plant, meshes: [{ im, rel }], cap, ver }
   let fieldSig = '';
+  const WHITE = new THREE.Color('#ffffff');
   function bucketFor(id, stage, need) {
-    const key = `${id}:${stage}`;
+    const key = `${lookKey(id)}:${stage}`;
     let b = buckets.get(key);
     if (b && (b.cap < need || b.ver !== photoVer)) { dropBucket(key); b = null; }
     if (b) return b;
     const cap = Math.max(16, Math.ceil(need / 32) * 32);
     const f = stage >= STAGES ? 1 : (stage + 0.5) / STAGES;
-    const plant = buildPlant(id, f, 700 + Math.max(0, SHOW_CROPS.indexOf(id)) * 13 + stage);
+    const plant = buildPlant(id, f, 700 + Math.max(0, SHOW_CROPS.indexOf(id)) * 13 + stage, isShared(id));
     plant.updateMatrixWorld(true);
     const inv = new THREE.Matrix4().copy(plant.matrixWorld).invert();
     const meshes = [];
@@ -1124,7 +1353,10 @@ export function createBeds(scene, T, positions, field = null) {
       im.receiveShadow = true;
       im.frustumCulled = false;
       fieldGroup.add(im);
-      meshes.push({ im, full: o.geometry, step: 1, rel: new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld) });
+      // A tint for every plant from the start, so the material is only ever compiled one way.
+      const role = isShared(id) ? roleOf.get(o.material) : null;
+      if (role) im.setColorAt(0, WHITE);
+      meshes.push({ im, role, full: o.geometry, step: 1, rel: new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld) });
     });
     b = { plant, meshes, cap, ver: photoVer };
     buckets.set(key, b);
@@ -1182,7 +1414,7 @@ export function createBeds(scene, T, positions, field = null) {
       fieldSoil.setMatrixAt(n, tileM[i]);
       soilOf[n] = i;
       n++;
-      const key = `${p.crop}:${stageOf(p)}`;
+      const key = `${lookKey(p.crop)}:${stageOf(p)}`;
       if (!groups.has(key)) groups.set(key, { id: p.crop, stage: stageOf(p), tiles: [] });
       groups.get(key).tiles.push(i);
     }
@@ -1196,16 +1428,22 @@ export function createBeds(scene, T, positions, field = null) {
       const b = bucketFor(g.id, g.stage, g.tiles.length * spots.length);
       let k = 0;
       const mats = [];
+      const ids = [];
       for (const i of g.tiles) {
+        const id = state.fields[i].crop;
+        const tall = CROPS[id].tall || 1;
+        const wide = CROPS[id].wide || 1;
         spots.forEach(([sx, sz], j) => {
           const sc = (isTree(g.id) ? 0.85 : PHONE ? 0.82 : 0.72) * (0.92 + (((i * 31 + j * 17) % 16) / 100));
           _q.setFromAxisAngle(_up, (i * 5 + j * 11) % 6);
-          _pm.compose(_v.set(sx * S + Math.sin(i + j) * 0.03, 0.03, sz * S + Math.cos(i * 3 + j) * 0.03), _q, _s.set(sc, sc, sc));
+          _pm.compose(_v.set(sx * S + Math.sin(i + j) * 0.03, 0.03, sz * S + Math.cos(i * 3 + j) * 0.03), _q, _s.set(sc * wide, sc * tall, sc * wide));
+          ids.push(id);
           mats.push(_m.multiplyMatrices(tileM[i], _pm).clone());
           k++;
         });
       }
-      for (const { im, rel } of b.meshes) {
+      for (const { im, rel, role } of b.meshes) {
+        if (role) { ids.forEach((id, j) => im.setColorAt(j, tintOf(id, role))); im.instanceColor.needsUpdate = true; }
         mats.forEach((M, j) => im.setMatrixAt(j, _pm.multiplyMatrices(M, rel)));
         im.count = mats.length;
         im.instanceMatrix.needsUpdate = true;
@@ -1261,6 +1499,10 @@ export function createBeds(scene, T, positions, field = null) {
       M.fruit.emissiveIntensity = id === 'lantern' && M_LANTERN_GLOW
         ? (dormant ? 0.1 : 1) * (0.15 + 2.6 * night) // the amber veins
         : k * (dormant ? 0.1 : 1) * (0.06 + 1.5 * night);
+      M.stalk.emissiveIntensity = (dormant ? 0 : 1) * night * 0.25;
+    }
+    for (const [sh, M] of Object.entries(sharedMats)) {
+      M.fruit.emissiveIntensity = (sh === 'lantern' ? 0.3 : sh === 'duskspud' ? 0.55 : 0.8) * (dormant ? 0.1 : 1) * (0.06 + 1.5 * night);
       M.stalk.emissiveIntensity = (dormant ? 0 : 1) * night * 0.25;
     }
     for (const [m, day, nightGlow] of glowing) m.emissiveIntensity = (dormant ? 0.15 : 1) * (day + nightGlow * night) * (0.92 + 0.08 * Math.sin(t * 1.7));

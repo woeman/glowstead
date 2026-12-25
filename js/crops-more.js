@@ -4,7 +4,8 @@
 // Prices aren't written here: crops.js works them out from growing time, size of harvest and how many
 // crosses deep a crop is, so the whole lot stays in step. This file has no imports on purpose (the
 // drop-ins checker reads it on its own).
-// model is the plant shape the farm draws (js/world/beds.js), hang what a tree carries, and tall and
+// model is the plant shape the farm draws (js/world/beds.js), form a variation on it (a bottle-shaped
+// gourd, a long root, fat pods), hang what a tree carries, and tall and
 // wide stretch it, so two crops with one shape still stand differently in the paddock.
 export const MORE_CROPS = {
   // ---------------------------------------------------------------- strays
@@ -14,7 +15,7 @@ export const MORE_CROPS = {
     blurb: 'Comes up when everyone else has gone to bed. Tastes like one more chapter.', hint: 'Comes up among whatever you pick after nine at night.',
   },
   gritmelon: {
-    name: 'Grit Melon', growH: 40, yield: 3, seedsBack: 1, model: 'lantern', stray: 'dust', family: 'gourd', wide: 0.9,
+    name: 'Grit Melon', growH: 40, yield: 3, seedsBack: 1, model: 'lantern', form: 'star', stray: 'dust', family: 'gourd', wide: 0.9,
     leaf: '#8a7a4a', fruit: '#c06a3a', glow: '#ffa060',
     blurb: 'Blew in. Has made itself at home. Rinse twice.', hint: 'Blows in while you’re picking in a dust haze or a red storm.',
   },
@@ -71,7 +72,7 @@ export const MORE_CROPS = {
     blurb: 'Digs itself up. Stands at the gate with its bag packed.', hint: 'A potato that can’t wait for dusk.',
   },
   torchcarrot: {
-    name: 'Torch Carrot', growH: 14, yield: 3, seedsBack: 1, model: 'sparkbeet', parents: ['zipcress', 'lantern'], family: 'root', tall: 1.25,
+    name: 'Torch Carrot', growH: 14, yield: 3, seedsBack: 1, model: 'sparkbeet', form: 'taper', parents: ['zipcress', 'lantern'], family: 'root', tall: 1.25,
     leaf: '#4f8a3a', fruit: '#ff8a2a', glow: '#ffb050',
     blurb: 'Handy in a blackout. Has caused two.', hint: 'A lantern small and quick enough for a pocket.',
   },
@@ -91,7 +92,7 @@ export const MORE_CROPS = {
     blurb: 'Grows in sleeves of twenty. Three are always broken.', hint: 'What you’d put cheese on: grain, and a good pinch of salt.',
   },
   lighthouse: {
-    name: 'Lighthouse Gourd', growH: 40, yield: 4, seedsBack: 1, model: 'lantern', parents: ['saltbush', 'lantern'], family: 'gourd', tall: 1.35, wide: 0.85,
+    name: 'Lighthouse Gourd', growH: 40, yield: 4, seedsBack: 1, model: 'lantern', form: 'bottle', parents: ['saltbush', 'lantern'], family: 'gourd', tall: 1.15,
     leaf: '#4a7a5a', fruit: '#f0f0e0', glow: '#fff8d0',
     blurb: 'Flashes every nine seconds. The nearest ship is 900 kilometres away and has been warned.', hint: 'A big light, for a coast we haven’t got.',
   },
@@ -101,7 +102,7 @@ export const MORE_CROPS = {
     blurb: 'Will start a ute. Won’t start a conversation.', hint: 'The two things in the first paddock most like a car battery: one sparks, one’s heavy.',
   },
   bingobean: {
-    name: 'Bingo Bean', growH: 45, yield: 5, seedsBack: 1, model: 'vine', parents: ['rattlebean', 'lantern'], family: 'legume', tall: 1.1,
+    name: 'Bingo Bean', growH: 45, yield: 5, seedsBack: 1, model: 'vine', form: 'fat', parents: ['rattlebean', 'lantern'], family: 'legume', tall: 1.1,
     leaf: '#4a7a3a', fruit: '#ffb03a', glow: '#ffd070',
     blurb: 'Rattles, lights up, then reads out a number. Legs eleven.', hint: 'Something that rattles, with a light that comes on.',
   },
@@ -131,7 +132,7 @@ export const MORE_CROPS = {
     blurb: 'Eat it slowly. Nobody has.', hint: 'The coldest root and the sparkiest one.',
   },
   oasis: {
-    name: 'Oasis Melon', growH: 54, yield: 4, seedsBack: 1, model: 'lantern', parents: ['miragemelon', 'saltbush'], family: 'gourd', wide: 1.1,
+    name: 'Oasis Melon', growH: 54, yield: 4, seedsBack: 1, model: 'lantern', form: 'melon', parents: ['miragemelon', 'saltbush'], family: 'gourd', wide: 1.1,
     leaf: '#3f8a5a', fruit: '#3ac0a0', glow: '#80ffe0',
     blurb: 'You can see it from the highway. It’s even still there when you arrive.', hint: 'A summer melon that isn’t quite there, with a little green round the edge.',
   },
@@ -146,7 +147,7 @@ export const MORE_CROPS = {
     blurb: 'Stops growing at ten o’clock for fifteen minutes. It’s in the award.', hint: 'Something warm in autumn, and a rattle to call everybody in.',
   },
   showbag: {
-    name: 'Showbag Bean', growH: 50, yield: 4, seedsBack: 1, model: 'vine', parents: ['sherbetpea', 'miragemelon'], family: 'legume',
+    name: 'Showbag Bean', growH: 50, yield: 4, seedsBack: 1, model: 'vine', form: 'fat', parents: ['sherbetpea', 'miragemelon'], family: 'legume',
     leaf: '#5a8a5a', fruit: '#ff6aa0', glow: '#ff9ac8',
     blurb: 'Mostly packaging. You’ll want another one anyway.', hint: 'Spring’s fizz and summer’s empty promise.',
   },
@@ -191,7 +192,7 @@ export const MORE_CROPS = {
     blurb: 'Better the next day. It is always the next day.', hint: 'Yesterday’s beans, on toast.',
   },
   chandelier: {
-    name: 'Chandelier Gourd', growH: 90, yield: 4, seedsBack: 1, model: 'lantern', parents: ['dropgourd', 'lantern'], family: 'gourd', wide: 1.2, tall: 1.1,
+    name: 'Chandelier Gourd', growH: 90, yield: 4, seedsBack: 1, model: 'lantern', form: 'star', parents: ['dropgourd', 'lantern'], family: 'gourd', wide: 1.2, tall: 1.1,
     leaf: '#4a5a3a', fruit: '#ffe0a0', glow: '#fff0c0',
     blurb: 'Won’t hang in a shed. It did ask to see the ballroom.', hint: 'One that fell from a great height, and one with all the lights on.',
   },
@@ -223,7 +224,7 @@ export const MORE_CROPS = {
     blurb: 'Always grows in pairs. One is always out.', hint: 'Something to start the ute, and something to see by.',
   },
   fridayradish: {
-    name: 'Friday Night Radish', growH: 64, yield: 4, seedsBack: 1, model: 'sparkbeet', parents: ['lighthouse', 'picklebeet'], family: 'root', wide: 1.2, tall: 1.2,
+    name: 'Friday Night Radish', growH: 64, yield: 4, seedsBack: 1, model: 'sparkbeet', form: 'taper', parents: ['lighthouse', 'picklebeet'], family: 'root', wide: 1.2, tall: 1.2,
     leaf: '#5a8a6a', fruit: '#e0f0ff', glow: '#d8f0ff',
     blurb: 'Comes wrapped in newspaper. Smells of the coast from the car on.', hint: 'The light from the coast, and something out of the jar on the fish-shop counter.',
   },
@@ -238,7 +239,7 @@ export const MORE_CROPS = {
     blurb: 'Opens at six. It’s always nearly six.', hint: 'Little salty biscuits, by moonlight.',
   },
   raffleyam: {
-    name: 'Raffle Yam', growH: 70, yield: 4, seedsBack: 1, model: 'flower', parents: ['bingobean', 'maracaspud'], family: 'tuber', tall: 1.1,
+    name: 'Raffle Yam', growH: 70, yield: 4, seedsBack: 1, model: 'flower', form: 'sun', parents: ['bingobean', 'maracaspud'], family: 'tuber', tall: 1.1,
     leaf: '#5a8a3a', fruit: '#ff7a3a', glow: '#ff9a60',
     blurb: 'First prize is another raffle. Second prize is two.', hint: 'Somebody calls the numbers and somebody shakes the barrel.',
   },
@@ -248,7 +249,7 @@ export const MORE_CROPS = {
     blurb: 'Noodles with a kick. The kick is twelve volts.', hint: 'Noodles that stand your hair on end.',
   },
   bluelight: {
-    name: 'Blue Light Gourd', growH: 100, yield: 4, seedsBack: 1, model: 'lantern', parents: ['discogourd', 'nightyam'], family: 'gourd', wide: 1.1,
+    name: 'Blue Light Gourd', growH: 100, yield: 4, seedsBack: 1, model: 'lantern', form: 'melon', parents: ['discogourd', 'nightyam'], family: 'gourd', wide: 1.1,
     leaf: '#3a4a7a', fruit: '#4a6aff', glow: '#7a9aff',
     blurb: 'Finishes at nine sharp. Parents wait in the car park with the engine on.', hint: 'A disco, for people who still have a nightlight.',
   },
@@ -275,7 +276,7 @@ export const MORE_CROPS = {
     blurb: 'Right about the weather four days in seven. We grow it for the four.', hint: 'Weather, read out on the wireless.',
   },
   grandorgan: {
-    name: 'Grand Organ Gourd', growH: 110, yield: 4, seedsBack: 1, model: 'lantern', parents: ['cathedral', 'chandelier'], family: 'gourd', wide: 1.3, tall: 1.3,
+    name: 'Grand Organ Gourd', growH: 110, yield: 4, seedsBack: 1, model: 'lantern', form: 'bottle', parents: ['cathedral', 'chandelier'], family: 'gourd', wide: 1.3, tall: 1.3,
     leaf: '#4a4a6a', fruit: '#c8a0f0', glow: '#d8b8ff',
     blurb: 'Hums in four parts. The low one loosens fence posts.', hint: 'Stained glass, and something splendid hanging from the roof.',
   },
@@ -285,14 +286,14 @@ export const MORE_CROPS = {
     blurb: 'Half of it cheers. The other half would like a word with the umpire.', hint: 'A pie, a raffle ticket, and the last Saturday in September.',
   },
   milkyway: {
-    name: 'Milky Way Vine', growH: 120, yield: 4, seedsBack: 1, model: 'vine', parents: ['aurora', 'bluelight'], family: 'legume', tall: 1.5, wide: 1.2,
+    name: 'Milky Way Vine', growH: 120, yield: 4, seedsBack: 1, model: 'vine', form: 'fat', parents: ['aurora', 'bluelight'], family: 'legume', tall: 1.5, wide: 1.2,
     leaf: '#4a5aa0', fruit: '#f0f0ff', glow: '#f0f4ff',
     blurb: 'Pick from the bottom. The top is still up there.', hint: 'The whole southern sky, and one more slow dance.',
   },
 
   // ---------------------------------------------------------------- fourth and fifth crosses
   cometgourd: {
-    name: 'Comet Gourd', growH: 144, yield: 3, seedsBack: 1, model: 'lantern', parents: ['grandorgan', 'milkyway'], family: 'gourd', wide: 1.4, tall: 1.2,
+    name: 'Comet Gourd', growH: 144, yield: 3, seedsBack: 1, model: 'lantern', form: 'star', parents: ['grandorgan', 'milkyway'], family: 'gourd', wide: 1.4, tall: 1.2,
     leaf: '#3a6a8a', fruit: '#8affff', glow: '#b0ffff',
     blurb: 'Comes round every seventy-six years, or Thursdays, whichever is sooner.', hint: 'Something very large humming, among the stars.',
   },
@@ -302,7 +303,7 @@ export const MORE_CROPS = {
     blurb: 'Ripe on a Friday. By Monday night you can’t remember where it went.', hint: 'A good forecast, and the grand final. All it needs now is a Monday.',
   },
   littlesun: {
-    name: 'Little Sun', growH: 168, yield: 3, seedsBack: 1, model: 'flower', parents: ['cometgourd', 'longweekend'], family: 'root', tall: 1.5, wide: 1.4,
+    name: 'Little Sun', growH: 168, yield: 3, seedsBack: 1, model: 'flower', form: 'sun', parents: ['cometgourd', 'longweekend'], family: 'root', tall: 1.5, wide: 1.4,
     leaf: '#6a8a3a', fruit: '#fff08a', glow: '#fff4a0',
     blurb: 'The same thing Mabel does, on a stalk. Pru looked at it for an hour, then put her pen down.', hint: 'The rarest thing in the sky, and three days with nothing on. Pru thinks this is the last one.',
   },
