@@ -595,9 +595,9 @@ export function createScene(canvas) {
     // The front of the house, from out past the picket fence.
     { name: 'HOMESTEAD', t: [11.2, 2.0, -8.0], p: [13.6, 3.2, 2.2], pull: 1.15 },
     // Up the road from the Galah, looking north along the town's one street.
-    { name: 'MAIN STREET', t: [-20, 1.2, -57], p: [-12.2, 8.5, -29.5], pt: [-20, 0.6, -56], pp: [-11.8, 15, -22] },
+    { name: 'MAIN STREET', t: [-20, 1.2, -57], p: [-12.2, 8.5, -29.5], pt: [-31, -1.5, -58], pp: [-12, 12, -28] },
     // Out east, past the gate, where things don't stop growing. Only once the gate is up.
-    { name: 'THE FOREST', t: [51, 3, -1.5], p: [31, 7, -14], pt: [51, 2.6, -1], pp: [27, 11, -18], when: (st) => !!(st && st.town && st.town.built.gate) },
+    { name: 'THE FOREST', t: [51, 3, -1.5], p: [31, 7, -14], pt: [51.5, -1, 0], pp: [25, 13, -17], when: (st) => !!(st && st.town && st.town.built.gate) },
   ];
   let lastState = null;
   let camMode = 'fixed';

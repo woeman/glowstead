@@ -381,7 +381,7 @@ export function createBeds(scene, T, positions, field = null) {
   })();
   const bulbGeo = new THREE.SphereGeometry(0.09, 18, 12);
   bulbGeo.scale(1, 0.85, 1);
-  const budGeo = new THREE.IcosahedronGeometry(0.022, PHONE ? 0 : 1);
+  const budGeo = new THREE.IcosahedronGeometry(0.022, 1);
   const stalkGeo = new THREE.CylinderGeometry(0.007, 0.011, 1, 5);
   stalkGeo.translate(0, 0.5, 0);
   const gourdGeo = gourdGeometry();
