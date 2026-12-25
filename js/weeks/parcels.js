@@ -1,0 +1,62 @@
+// Mystery parcels, in the order they turn up on the step. Each is [what's written on the outside, what
+// it is, what Nell or the label says about it]. A few come with a note from W. Abernathy of the Sorting
+// Room, who is the reason they're turning up at all; read together the notes are a short story, so keep
+// them in order. Facts to keep straight are in docs/stories.md.
+export const PARCELS = [
+  ['“To whoever has the farm now”', 'A left glove', 'Knitted, very good wool. There’s a note pinned to it that says “the other one to follow”.'],
+  ['“FRAGILE. Or possibly VIRGIL.”', 'A snow globe of the desert', 'Shake it and nothing happens. It’s extremely accurate.'],
+  ['“Not urgent”, stamped URGENT', 'A jar labelled AIR, 1958', 'Sealed with wax. Nell says not to open it, because that was a good year.'],
+  ['“To the lady with the kelpie”', 'A dog biscuit the size of a dinner plate', 'It’s for display. That has been explained to the kelpie, who has taken it under advisement.',
+    'Dear Resident,\nPlease excuse the state of the string. These have been on a shelf here for some time, and it was only last week that I was told there was anywhere to send them.\nMore to follow. There’s rather a lot of shelf.\nW. Abernathy, Sorting Room, Port Halcyon'],
+  ['“Contents: one (1)”', 'One (1)', 'It’s a brass number one, off a front door. Somewhere there’s a house that’s just called Street.'],
+  ['“Do not bend”, bent', 'A map of somewhere else', 'Beautifully drawn. None of us has any idea where. Everybody’s agreed it looks nice there.'],
+  ['“Open on a Thursday”', 'A very small trumpet', 'It plays one note, and the note is “sorry”.'],
+  ['“Return to sender”, crossed out, “no, you have it”', 'A biscuit tin of buttons', 'Four hundred and six, no two alike. Ilse’s been in to look at them twice.',
+    'Dear Resident,\nYou’ll have noticed the postmarks. I should explain. In 1961 your town was taken off the timetable, and once it was off the timetable it was off the list, and post for a place that’s not on the list goes on the bottom shelf until somebody decides.\nNobody decided. I’ve been here since I was sixteen, and I was told not to touch that shelf.\nI’m seventy-nine now, and I’ve touched it.\nW. Abernathy'],
+  ['“Handle with care, and maybe a cloth”', 'A teapot with two spouts', 'For people who can’t agree when to stop. Dot’s asked to borrow it for the darts committee.'],
+  ['“For the shed”', 'A spanner engraved WELL DONE', 'Nobody has owned up to being sent it. It’s hung up where all of them can see it.'],
+  ['“Perishable”, in 1964', 'A fruitcake', 'Still good. It’ll always be good. We’ve stopped the back door from banging with it.'],
+  ['“To the tallest person”', 'A pair of socks for a giraffe', 'Four of them. Somebody knew exactly what they were doing.',
+    'Dear Resident,\nThank you for your card. Nobody has ever written back before. I’ve put it up by the kettle.\nYou ask how many there are. I’ve counted as far as the pillar, and I can’t see round the pillar.\nThe little trumpet was from a Mr Fisk. He’d had a falling-out with someone in your town. I do hope that it got there in time.\nWinifred Abernathy (Miss)'],
+  ['“Photographs”', 'Eleven photographs of the same cloud', 'Somebody really liked that cloud. By the seventh photo, so do you.'],
+  ['“This way up”, with no arrow', 'An hourglass that runs upwards', 'Only a little. You have to be patient, and then you have to be impatient.'],
+  ['“To the school”', 'A globe with one extra country', 'It’s small, it’s off to the left, and it’s called “Later”. Mina’s doing a project on it.'],
+  ['“Sorry I missed you”', 'A door knocker shaped like a hand', 'It knocks back.',
+    'Dear Nell (if I may),\nWhat a lot of you there are. I thought I was writing to one lady on a farm, and today I got forty-one signatures and a paw.\nI’ve been to the big atlas in the front office. You’re in the crease. I’ve ironed it.\nWinifred'],
+  ['“Musical, don’t shake”', 'A music box that hums', 'It doesn’t know the tune, but it’s joining in with somebody. If you sing, it’ll follow.'],
+  ['“To the footy club”', 'A trophy for COMING', 'The rest of the plate’s blank. The committee has decided it’s for turning up, and has awarded it to everybody.'],
+  ['“Keep away from the moon”', 'A box of matches that light blue', 'There are eleven left. We’re saving them for something, and we’ll know it when we see it.'],
+  ['“Second attempt”', 'A kite with a pocket', 'There’s a sandwich in the pocket. There was a sandwich in the pocket.',
+    'Dear Nell,\nThe supervisor came down. He wanted to know who’d authorised sixty years of undeliverable post to be delivered. I said that I had. He asked what my position was, and I said, “Standing up.”\nHe’s sent down two boys and a trolley. They’re round the other side of the pillar now. I can hear them saying “crikey”.\nWinifred'],
+  ['“To Occupier, or similar”', 'A cuckoo clock with a galah in it', 'It comes out on the hour and swears. Quietly. You have to be close.'],
+  ['“Samples”', 'A swatch book of 48 whites', 'Milk, Salt, Sheet, Tooth, Second Tooth. Viv’s chosen one for the hall. She won’t say which.'],
+  ['“Glass eye, not mine”', 'A marble with a tiny sea in it', 'Hold it up to your ear. No, really. Go on.'],
+  ['“For a rainy day”', 'A yellow umbrella, never opened', 'It’s been waiting since 1966, and we’ve told it not to get its hopes up.',
+    'Dear Nell,\nThe umbrella was mine. I’ve a confession to make. I started putting things in, some years back. When it was quiet I’d look at that shelf, and I’d think of all of you out there wondering why nobody wrote. So I’d wrap something up.\nI didn’t know who you were. I only thought, whoever they are, I’ll bet they could do with an umbrella.\nWinifred'],
+  ['“Heavy”, and it isn’t', 'A stone with HELLO painted on it', 'On the back it says HELLO again. It’s a very friendly stone.'],
+  ['“To the kid who wrote in”', 'A certificate in Advanced Whistling', 'Made out to nobody. Stan’s sat the exam and signed it himself.'],
+  ['“Contains bees (toy)”', 'A tin bee that walks', 'Wind it up and it goes straight to the nearest flower. It’s never been wrong.'],
+  ['“Do not open until opened”', 'A box with a smaller box in it', 'There’s a smaller one in that. Kev’s been at it since Tuesday, and he’s needing tweezers.',
+    'Dear Nell,\nThe bottom shelf’s nearly clear. You can see the wall. It’s green! Nobody knew.\nThe boys found the old pigeonholes behind it, one for every town on the line, with brass plates. Yours has only got the screw holes. I asked them what should go there, and they looked at me as if I’d asked what colour’s the sky.\nI’ve ordered the brass.\nWinifred'],
+  ['“For the piano, if there is one”', 'A single black key', 'It’s a spare. It’s in E flat, and it’s ready.'],
+  ['“To our friends inland”', 'A bottle of beach', 'Sand, half a shell and a bit of a wave. The dog’s had her nose in it for an hour.'],
+  ['“Found under the sorting machine”', 'A love letter, no names', 'It’s lovely. We’ve put it up at the Galah. Six people have gone red, and two have got married.'],
+  ['“Best before you read this”', 'A calendar for a year with 13 months', 'The extra one’s after March. It’s got long evenings, and nothing written on it.',
+    'Dear Nell,\nI’m to retire on Friday. They’re giving me a clock. I’ve been in this room for sixty-three years, and I’m the only person here who’s never been sent a parcel.\nI don’t say it to be sad. I only noticed it today while I was tying your knots.\nThere’s one more week of shelf.\nWinifred'],
+  ['“From everyone at the Sorting Room”', 'A postman’s cap', 'Size: all. We take turns.'],
+  ['“To follow”', 'A right glove', 'It’s the other one. It’s been sixty years, and it fits.'],
+  ['“Last one, bottom shelf, right at the back”', 'The first letter ever sent here', 'It says, “Dear Town, I hear that you’re new. So am I. Shall we write?” There’s a stamp enclosed for the reply.'],
+  ['No label. It’s tied with a bow.', 'A brass plate with our name on it', 'There were two made. The other one’s on the pigeonhole in Port Halcyon, polished.',
+    'Dear Nell,\nOn Friday the van came to the back door with a parcel, and they all stood about and watched me look at it. It was addressed to me. It was from forty-one people and a dog. It had a jar of something that glowed, a scarf, a sharp pencil, eleven photographs, a pie, and a boot.\nI sat down on the empty shelf and had a little cry, and then I had the pie.\nThey’ve kept me on, two mornings a week. Somebody has to do your post. There’s going to be such a lot of it.\nYour friend,\nWinifred'],
+];
+// After those, ordinary post: no more oddities for the shelf, but there's still something useful in it.
+export const PLAIN = [
+  ['“Just because”', 'Winifred says she was passing the post office. She works in the post office.'],
+  ['“Thinking of you all”', 'Mostly tissue paper, all of it ironed.'],
+  ['“No reason”', 'There’s a biscuit in with it. There was.'],
+  ['“Mornings only”', 'It’s wrapped in the crossword, and she’s left us seven down.'],
+  ['“Not from the bottom shelf”', 'New string! She’s showing off.'],
+  ['“For the kelpie to open”', 'So it’s a bit chewed, but the thought’s intact.'],
+];
+// What else is in the box, dealt round in this order. Every one is worth having at any size of farm.
+export const GIFTS = ['sparks', 'seeds', 'cash', 'hand', 'goodwill', 'sparks', 'cash', 'seeds'];

@@ -1,6 +1,9 @@
 // The weather. It changes every few hours of real time, the same for everyone at the same moment,
 // and blends smoothly from one spell to the next. Pure logic, so it can be tested without a screen.
 
+import { oddSpell } from './calendar.js';
+import { ODD } from './weeks/odd.js';
+
 const SPELL_H = 6; // a spell of weather lasts 6 real hours
 const BLEND_H = 1.5; // and takes 1.5 hours to drift into the next one
 
@@ -32,6 +35,8 @@ export const WEATHER = {
   },
 };
 const ORDER = Object.keys(WEATHER);
+// One day a week it does something odd instead (calendar.js says when). Never by chance.
+for (const [id, w] of Object.entries(ODD)) WEATHER[id] = Object.assign({ chance: 0 }, w);
 export const PARAMS = ['cover', 'cloudDark', 'haze', 'dust', 'wind', 'sunDim'];
 
 function hash(n) {
@@ -46,6 +51,8 @@ function hash(n) {
 
 // Which kind of weather a given 6-hour spell has. Storms never follow storms.
 export function spellKind(index) {
+  const odd = oddSpell(index);
+  if (odd) return odd;
   const r = hash(index + 7919);
   let acc = 0;
   for (const k of ORDER) {
@@ -74,6 +81,7 @@ export function weatherAt(t, force) {
     const w = WEATHER[force];
     const out = { kind: force, name: w.name, icon: w.icon, quip: w.quip };
     for (const p of PARAMS) out[p] = w[p];
+    out.odd = ODD[force] ? { id: force, k: 1 } : null;
     return out;
   }
   const hours = t / 3600000;
@@ -87,5 +95,7 @@ export function weatherAt(t, force) {
   const b = WEATHER[kind];
   const out = { kind, name: b.name, icon: b.icon, quip: b.quip };
   for (const p of PARAMS) out[p] = a[p] + (b[p] - a[p]) * k;
+  // How much of an odd day's look is showing (sky.js and world/oddsky.js): it comes and goes with the blend.
+  out.odd = ODD[kind] ? { id: kind, k: prev === kind ? 1 : k } : ODD[prev] && k < 1 ? { id: prev, k: 1 - k } : null;
   return out;
 }

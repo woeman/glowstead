@@ -37,7 +37,8 @@ import { cropArt, famList } from './crop-art.js';
 import {
   fillBoard, starterPatch, nextProject, shortOf, handBrings, townStudyLeft, HAND_EVERY, TOWN_STUDY_DAY, FOCUS_PER_ANSWER,
 } from './town.js';
-import { weatherAt } from './weather.js';
+import { weatherAt, WEATHER } from './weather.js';
+import { ODD } from './weeks/odd.js';
 import { renderPaper, editionDay, PAPERS, wirePost } from './paper.js';
 import { farmNews } from './paper-farm.js';
 import { PHONE } from './world/quality.js';
@@ -1758,7 +1759,7 @@ function officeFair(t, E) {
     <p class="muted">${best ? `Your heaviest pumpkin so far is ${best} kg.` : 'A Prize Pumpkin takes a week to grow. Rich soil and watering make it heavier.'}</p>`;
   const rib = E.ribbons.length ? `<h3>Ribbons</h3><p>${E.ribbons.map((r) => `${esc(r.ribbon)} (${r.kg} kg)`).join(', ')}</p>` : '';
   return {
-    html: `${html}<p class="muted">Prizes: ${PRIZES.map((p) => money(p * glow(state))).join(', ')} for first, second and third.</p>${rib}`,
+    html: `${html}<p class="muted">Prizes: ${PRIZES.map((p) => money(p * glow(state))).join(', ')} for first, second and third.</p><p class="muted">The Show’s judged the same Saturday. Its classes are in Town, under What’s on.</p>${rib}`,
     act: { enter: () => { const r = enterFair(state, now(state)); if (r) officeAct(r.ribbon ? `${r.ribbon}! ${money(r.prize)} for a ${r.kg} kg pumpkin.` : `${r.kg} kg wasn't quite enough this time.`); } },
   };
 }
@@ -2336,10 +2337,10 @@ function openDev() { $('dev').hidden = false; updateDev(); }
 $('devClose').onclick = () => { $('dev').hidden = true; };
 
 // Tap the clock for the weather report.
-$('clock').onclick = () => { const w = scene.weather(); toast(`${w.name.toUpperCase()}. ${w.quip}`); };
+$('clock').onclick = () => { const w = scene.weather(); toast(`${w.name.toUpperCase()}. ${w.quip}${ODD[w.kind] ? ` ${ODD[w.kind].does}` : ''}`); };
 
 // Test tool: step through each kind of weather, then back to the real forecast.
-const WX = [null, 'clear', 'fair', 'overcast', 'haze', 'storm'];
+const WX = [null, ...Object.keys(WEATHER)];
 let wxAt = 0;
 $('devWeather').onclick = () => {
   wxAt = (wxAt + 1) % WX.length;
@@ -2369,6 +2370,7 @@ document.querySelectorAll('[data-skip]').forEach((b) => {
 });
 $('devReset').onclick = confirmReset;
 $('devPost').onclick = () => townUI.hurryPost();
+$('devParcel').onclick = () => townUI.hurryParcel();
 
 // ---------- start ----------
 function start() {

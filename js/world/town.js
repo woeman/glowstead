@@ -8,6 +8,8 @@ import { dress } from './phototex.js';
 import { heightAt } from './ground.js';
 import { bullnose } from './homestead.js';
 import { PHONE } from './quality.js';
+import { createVisitors, GUEST_AT, SHOW_AT } from './visitors.js';
+import { nextShow } from '../weeks.js';
 
 // Where each place stands: [x, z, way it faces (0 = south, towards the farm)].
 export const SITES = {
@@ -751,8 +753,18 @@ export function createTown(scene, T, { plantOf, plantVersion }) {
   let first = true;
   let townSig = '';
   let queue = [];
-  function syncTown(town) {
-    const sig = `${Object.keys(town.built).join()}|${JSON.stringify(town.decor)}`;
+  // Who's in town and whether the Show is on. The show ground is up from the Monday of its week to the
+  // end of the weekend, so for a while after the judging too.
+  const visitors = createVisitors({ M, T, std, add, block, stick, ball, sign, halo, pool, pot, crates, parasol, spin });
+  const about = (town, now) => {
+    const W = town.wk;
+    if (!W || !W.on) return [null, false];
+    const last = W.guests[W.guests.length - 1];
+    return [last ? last.id : null, nextShow(now).at - now < 5 * 86400000 || nextShow(now - 2 * 86400000).at <= now];
+  };
+  function syncTown(town, now) {
+    const [guest, showOn] = about(town, now);
+    const sig = `${Object.keys(town.built).join()}|${JSON.stringify(town.decor)}|${guest}|${showOn}`;
     if (sig === townSig) return;
     townSig = sig;
     const anim = !first;
@@ -768,6 +780,8 @@ export function createTown(scene, T, { plantOf, plantVersion }) {
       const [x, z, ry] = SPOT_AT[spot];
       want.set(`d:${spot}:${item}`, () => put(`d:${spot}:${item}`, x, z, ry, ITEMS[item], anim));
     }
+    if (guest && visitors.guests[guest]) want.set(`g:${guest}`, () => put(`g:${guest}`, ...GUEST_AT, visitors.guests[guest], anim));
+    if (showOn) want.set('show', () => put('show', ...SHOW_AT, visitors.show, anim));
     for (const key of [...up.keys()]) if (!want.has(key)) drop(key);
     const todo = [...want].filter(([key]) => !up.has(key)).map(([, f]) => f);
     // Something just bought goes up now; a whole town being loaded goes up one place a frame.
@@ -855,7 +869,7 @@ export function createTown(scene, T, { plantOf, plantVersion }) {
     const dt = Math.min(0.1, t - lastT);
     lastT = t;
     if (!state.town) return;
-    syncTown(state.town);
+    syncTown(state.town, now);
     if (queue.length) queue.shift()();
     syncForest(state.town, now, age);
     for (const u of up.values()) {
@@ -888,9 +902,9 @@ export function createTown(scene, T, { plantOf, plantVersion }) {
   }
   // Where to look for a place, a spot or a giant.
   function at(kind, id) {
-    const p = kind === 'site' ? SITES[id] : kind === 'spot' ? SPOT_AT[id] : kind === 'giant' ? SLOTS[id % SLOTS.length] : null;
+    const p = kind === 'site' ? SITES[id] : kind === 'spot' ? SPOT_AT[id] : kind === 'giant' ? SLOTS[id % SLOTS.length] : kind === 'guest' ? GUEST_AT : kind === 'show' ? SHOW_AT : null;
     if (!p) return null;
-    const size = kind === 'site' ? { hall: 9, bath: 9, station: 9, pump: 8, stall: 4.5, kitchen: 3.2, bench: 6 }[id] || 7 : kind === 'giant' ? 9 : id === 'north' || id === 'townsquare' ? 5 : 3.4;
+    const size = kind === 'site' ? { hall: 9, bath: 9, station: 9, pump: 8, stall: 4.5, kitchen: 3.2, bench: 6 }[id] || 7 : kind === 'giant' ? 9 : kind === 'guest' ? 5.4 : kind === 'show' ? 9.5 : id === 'north' || id === 'townsquare' ? 5 : 3.4;
     return { x: p[0], y: heightAt(p[0], p[1]), z: p[1], ry: kind === 'giant' ? -Math.PI / 2 : p[2], size };
   }
   return { update, at, signs };

@@ -11,6 +11,8 @@ import { DAY } from './paper-util.js';
 import { CROPS } from './crops.js';
 import { good, RECIPES } from './economy.js';
 import { PADDOCKS, paddockOf } from './farmland.js';
+import { guestOf, oddOf, EPOCH } from './calendar.js';
+import { GUESTS, ODD, CLASSES, begun, seasonOfShow } from './weeks.js';
 import { PROJECTS, projectById, MEALS, DECOR, SPOTS, GIANT_DAYS, stars } from './town.js';
 
 const dayOf = (t) => Math.floor(t / DAY);
@@ -450,6 +452,29 @@ function worded(stories) {
 
 // Everything the papers can say about this farm. Never throws at a save that is missing something:
 // a paper with no farm news is better than no paper.
+// ---- The week's goings-on: who's in town, what the sky did, and how the Show went ----
+function weekStories(s, t) {
+  const out = [];
+  const W = Math.floor((t - EPOCH) / (7 * DAY));
+  for (let w = W - 2; w <= W; w++) {
+    const at = EPOCH + (w * 7 + 1.4) * DAY; // Tuesday, once everybody's had a look
+    if (at <= t && begun(s, at)) { const id = guestOf(w); out.push({ day: dayOf(at), kind: `guest-${id}`, courier: [GUESTS[id].courier], shout: [GUESTS[id].shout] }); }
+    const o = oddOf(w);
+    if (o.from <= t && begun(s, o.from)) out.push({ day: dayOf(o.from), kind: `odd-${o.id}`, courier: [ODD[o.id].courier], shout: [ODD[o.id].shout] });
+  }
+  for (const r of s.town.wk.results) {
+    const [c, e] = Object.entries(r.classes).sort((a, b) => a[1].place - b[1].place)[0] || [];
+    if (!e || !CLASSES[c] || !CROPS[e.crop]) continue;
+    const N = CROPS[e.crop].name; const n = N.toLowerCase(); const C = CLASSES[c].name;
+    const show = `${['Spring', 'Summer', 'Autumn', 'Winter'][seasonOfShow(r.k)]} Show`;
+    out.push({ day: dayOf(r.at), kind: 'show',
+      courier: [e.place === 0 ? [`${up(n)} TAKES BLUE AT ${up(show)}`, `The farm’s ${n} has won ${C} at the ${show}. The judge wrote: “${CLASSES[c].win}” The losing entries shook hands, where they had them.`]
+        : [`${up(show)} JUDGED; NOBODY BITTEN`, `The farm’s ${n} was among the placings in ${C} at the ${show}. The judge wrote: “${e.place < 3 ? CLASSES[c].place : CLASSES[c].also}” Your correspondent entered a paragraph and was told that it wasn’t a vegetable.`]],
+      shout: [e.place === 0 ? [`${up(N)} WINS! TOWN UNBEARABLE!`, `BLUE ROSETTE! ${C}! We’re not going to go on about it. We ARE going to go on about it. It’s pinned up over the bar and you’ve got to salute it.`]
+        : [`${up(N)} WAS ROBBED`, `${C}. We had it! Ask anyone! The judge had a cold! Anyway it was a lovely day, there was cake, and that ${n} held its head up the whole way home.`]] });
+  }
+  return out;
+}
 export function farmNews(s, t) {
   try {
     if (!s || !s.town || !s.econ || !Array.isArray(s.fields)) return { dated: [], standing: { courier: [], shout: [], hours: [] } };
@@ -458,6 +483,7 @@ export function farmNews(s, t) {
       ...Object.entries(s.town.found).map(([id, when]) => bredStory(id, when)),
       ...s.town.forest.flatMap((g) => giantStories(g, t)),
       ...ledgerStories(s.econ),
+      ...weekStories(s, t),
     ].filter(Boolean).sort((a, b) => a.day - b.day);
     return { dated: worded(dated), standing: standing(s, t) };
   } catch (e) {

@@ -14,7 +14,7 @@ const b64 = (f) => `data:${MIME[extname(f)]};base64,${readFileSync(f).toString('
 
 execFileSync('npx', ['--yes', 'esbuild', 'js/main.js', '--bundle', '--format=esm', '--minify', '--alias:three=./vendor/three.module.min.js', '--alias:three/addons=./vendor/addons', `--outfile=${out}/app.js`], { stdio: 'inherit' });
 
-const css = ['style.css', 'ui-polish.css', 'tutorial.css', 'town.css', 'works.css'].map((f) => readFileSync(f, 'utf8')).join('\n')
+const css = ['style.css', 'ui-polish.css', 'tutorial.css', 'town.css', 'works.css', 'weeks.css'].map((f) => readFileSync(f, 'utf8')).join('\n')
   .replace(/url\(['"]?((?:art|vendor)\/[^)'"]+)['"]?\)/g, (_, f) => `url(${b64(f)})`);
 writeFileSync(`${out}/app.css`, css);
 

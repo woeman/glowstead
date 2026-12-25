@@ -25,6 +25,9 @@ import { createPond } from './world/pond.js';
 import { createTracks } from './world/tracks.js';
 import { createGarden } from './world/garden.js';
 import { createTown, SITES, SPOT_AT, FOREST } from './world/town.js';
+import { GUEST_AT, SHOW_AT } from './world/visitors.js';
+import { createOddSky } from './world/oddsky.js';
+import { ODD } from './weeks/odd.js';
 import { giantAge } from './town.js';
 import { swapPair, underpaint, streakUnder } from './world/phototex.js';
 import { heightAt, BACK_POND, GUMS } from './world/ground.js';
@@ -104,6 +107,7 @@ LAYOUT.field.spots.near = FIELD_POS.length;
 const ROOM = { station: 13, bath: 10 };
 LAYOUT.keepOff = [
   ...Object.entries(SITES).map(([id, [x, z]]) => [x, z, ROOM[id] || 6]), ...Object.values(SPOT_AT).map(([x, z]) => [x, z, 2.6]),
+  [GUEST_AT[0], GUEST_AT[1], 5], [SHOW_AT[0], SHOW_AT[1], 10],
   [FOREST.x, FOREST.z, 13], [FOREST.x, FOREST.z - 9, 9], [FOREST.x, FOREST.z + 9, 9],
 ];
 
@@ -191,6 +195,7 @@ export function createScene(canvas) {
   const clampV = new THREE.Vector3();
   function clampTarget() {
     clampV.copy(controls.target);
+    if (focused && focused.kind === 'show') return; // the show ground is a little past the edge
     controls.target.x = THREE.MathUtils.clamp(controls.target.x, BOUND.x0, BOUND.x1);
     controls.target.z = THREE.MathUtils.clamp(controls.target.z, BOUND.z0, BOUND.z1);
     controls.target.y = THREE.MathUtils.clamp(controls.target.y, 0.3, 3);
@@ -312,6 +317,8 @@ export function createScene(canvas) {
   // Storm dust: streaks of red grit blowing through, only when the wind brings dust.
   const grit = makePoints(700, { x: 2, z: 0, w: 60, d: 40, h: 7 }, '#d88a5a', 0.16);
   grit.mat.blending = THREE.NormalBlending;
+
+  const oddSky = createOddSky(scene);
 
   // Steam from Mabel's chimney while she runs.
   const puffs = [];
@@ -461,7 +468,7 @@ export function createScene(canvas) {
     toT.y += lift;
     toP = toP.clone();
     toP.y += lift;
-    toT.x = THREE.MathUtils.clamp(toT.x, BOUND.x0, BOUND.x1);
+    if (!focused || focused.kind !== 'show') toT.x = THREE.MathUtils.clamp(toT.x, BOUND.x0, BOUND.x1);
     toT.z = THREE.MathUtils.clamp(toT.z, BOUND.z0, BOUND.z1);
     glide = { fT: controls.target.clone(), fP: camera.position.clone(), toT, toP, start: performance.now(), dur: dur * 1000 };
   }
@@ -475,6 +482,13 @@ export function createScene(canvas) {
   // `hands` is a list of tiles about to be picked by hand: come in on those, from higher up.
   function focusOn(kind, i, { hands = null } = {}) {
     let at;
+    if (kind === 'sky') {
+      // Out by the front fence, looking level across the farm, so half the picture is sky.
+      if (!focused) back = { t: controls.target.clone(), p: camera.position.clone() };
+      focused = { kind, i };
+      glideTo(new THREE.Vector3(-7, 4.6, 4), new THREE.Vector3(-1, 4.2, 27), 1.1);
+      return;
+    }
     if (kind === 'reactor') at = new THREE.Vector3(LAYOUT.mabel.x, LAYOUT.mabel.y + 1.2, LAYOUT.mabel.z);
     else if (town.at(kind, i)) { focusPlace(town.at(kind, i), kind, i); return; }
     else if (kind === 'field') { const b = hands ? tileBox(hands) : fieldBox(i); at = new THREE.Vector3(b.cx, heightAt(b.x, b.z) + 0.3, b.cz); }
@@ -517,10 +531,10 @@ export function createScene(canvas) {
     if (!focused) back = { t: controls.target.clone(), p: camera.position.clone() };
     focused = { kind, i };
     controls.minDistance = 2.5;
-    const dist = p.size * (home.portrait ? 2.5 : 1.75);
-    const a = p.ry + 0.42;
+    const dist = p.size * (home.portrait ? (kind === 'guest' || kind === 'show' ? 3.3 : 2.5) : 1.75); // the visitors are wide, a phone isn't
+    const a = p.ry + (kind === 'show' ? 0 : 0.42);
     const toT = new THREE.Vector3(p.x, Math.min(3, p.y + p.size * (home.portrait ? 0.02 : 0.3)), p.z);
-    const toP = new THREE.Vector3(p.x + Math.sin(a) * dist * 0.94, p.y + dist * 0.32, p.z + Math.cos(a) * dist * 0.94);
+    const toP = new THREE.Vector3(p.x + Math.sin(a) * dist * 0.94, p.y + dist * (kind === 'show' ? 0.26 : 0.32), p.z + Math.cos(a) * dist * 0.94);
     glideTo(toT, toP, 1.1);
   }
   function unfocus() {
@@ -724,13 +738,21 @@ export function createScene(canvas) {
     hemi.color.copy(L.hemiS).lerp(cA.set('#b8b4ac'), w.cloudDark * 0.5 * (1 - night));
     hemi.groundColor.copy(L.hemiG);
     hemi.intensity = L.hemiI * (1 + w.sunDim * 0.45);
+    // An odd sky colours the land under it too: green under the lights, warm under two suns.
+    if (w.odd) {
+      const { sky: skyCol, aurora, sun2 } = ODD[w.odd.id].look;
+      hemi.color.lerp(cA.set(skyCol), w.odd.k * (aurora || sun2 ? 0.8 : 0.35));
+      if (aurora || sun2) hemi.intensity *= 1 + w.odd.k * (aurora ? 0.25 + night * 0.9 : 0.5);
+    }
     dustCol.copy(cA.set('#c8703e')).lerp(L.fog, 0.35).multiplyScalar(1 - night * 0.75);
     scene.fog.color.copy(L.fog).lerp(cB.set('#b8b2ac').multiplyScalar(1 - night * 0.8), w.cloudDark * 0.35).lerp(dustCol, w.dust * 0.8);
+    if (w.odd) scene.fog.color.lerp(cA.set(ODD[w.odd.id].look.sky).multiplyScalar(1 - night * 0.8), w.odd.k * ODD[w.odd.id].look.k * 1.2);
     if (dormant) scene.fog.color.lerp(cA.set('#b89a7a'), 0.4);
     scene.fog.near = dormant ? 22 : 30 - w.haze * 18;
     scene.fog.far = 420 - w.haze * 300 - w.dust * 60;
     groundCol.copy(L.hemiG);
     sky.update({ dir, night, sunCol: L.sun, time: t, camera, groundCol, weather: w, dustCol, now: info.now });
+    oddSky.update({ t, weather: w, camera, target: controls.target, night, height: vh * renderer.getPixelRatio(), now: info.now });
     distance.update({ horizon: scene.fog.color, night, sun: L.sun, t, dust: w.dust });
     const high = camera.position.y > (highUp ? 15 : 17); // a little slack, so it never flickers between the two
     if (high !== highUp) { highUp = high; ground.setFar(high); beds.setFar(high); }
