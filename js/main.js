@@ -28,6 +28,7 @@ import { randomBulletin } from './gags.js';
 import { musicOn, toggleMusic } from './music.js';
 import { sfx, sfxOn, toggleSfx } from './sfx.js';
 import { createTownUI } from './town-ui.js';
+import { radioFor } from './story.js';
 import {
   fillBoard, starterPatch, nextProject, shortOf, handBrings, townStudyLeft, HAND_EVERY, TOWN_STUDY_DAY, FOCUS_PER_ANSWER,
 } from './town.js';
@@ -1810,6 +1811,7 @@ function showModal(html, look) {
   $('modal').classList.toggle('welcoming', look === 'welcome');
   $('modalCard').classList.toggle('welcome', look === 'welcome');
   $('modal').classList.toggle('built', look === 'built');
+  $('modal').classList.toggle('post', look === 'post'); // a letter, on its own paper
   $('modal').hidden = false;
 }
 function closeModal() {
@@ -1891,6 +1893,7 @@ function fieldGuide(fromWelcome) {
       <li>To start over, tap the menu button (three lines, top of the screen) and choose Reset farm. It's also at the foot of the Farm office. Both ask first.</li>
       <li><b>Nell</b> sits above the bottom bar and says what’s worth doing next. Her button does it. Tap her face for the order board and the town.</li>
       <li><b>Orders</b> pay better than the market and earn goodwill. Goodwill, cash and crops build the town up the road, and each place brings somebody back and something useful.</li>
+      <li><b>Letters</b> come a few a day once the stall is up. Everybody in town has a story, and Nell has a long one. Letters keep, so nothing is missed. They’re under Town.</li>
       <li><b>Sparks</b> turn up when you pick. They run the splicing bench, where two crops make a new one, and the forest, where one crop makes an enormous one.</li>
       <li>Swipe to flick between the farm's cameras.</li>
     </ul>
@@ -2267,6 +2270,7 @@ document.querySelectorAll('[data-skip]').forEach((b) => {
   };
 });
 $('devReset').onclick = confirmReset;
+$('devPost').onclick = () => townUI.hurryPost();
 
 // ---------- start ----------
 function start() {
@@ -2378,7 +2382,7 @@ $('camHome').onclick = () => {
 // ---------- the wireless: what's left of broadcasting ----------
 let lastBulletin = null;
 function wireless() {
-  const b = randomBulletin(lastBulletin);
+  const b = randomBulletin(lastBulletin, radioFor(state));
   lastBulletin = b;
   showModal(`<button class="sheet-close" id="mClose" aria-label="Close">×</button>
     <h2>The wireless</h2>

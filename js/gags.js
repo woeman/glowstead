@@ -25,8 +25,10 @@ export const BULLETINS = [
   { from: 'Bellwether Energy', text: 'Thinking of cracking fusion in your own shed? Please don’t. We have only just printed the brochures.' },
 ];
 
-export function randomBulletin(not) {
+// also: anything else on the air just now (the railway band, as Nell's story goes on).
+export function randomBulletin(not, also = []) {
+  const all = BULLETINS.concat(also);
   let b;
-  do b = BULLETINS[Math.floor(Math.random() * BULLETINS.length)]; while (BULLETINS.length > 1 && b === not);
+  do b = all[Math.floor(Math.random() * all.length)]; while (all.length > 1 && not && b.text === not.text);
   return b;
 }

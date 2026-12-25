@@ -6,6 +6,7 @@ import { CROPS, CROP_ORDER, HYBRIDS } from './crops.js';
 import { good } from './economy.js';
 import { formatDuration, HOUR, DAY, SEASONS, seasonOf, SEASON_FAVOURS } from './state.js';
 import * as T from './town.js';
+import { createLetters } from './story-ui.js';
 import { sfx } from './sfx.js';
 
 const $ = (id) => document.getElementById(id);
@@ -32,6 +33,12 @@ export function createTownUI(ctx) {
     const f = isMoney ? money : (n) => Math.floor(n).toLocaleString('en-AU');
     return `<span class="tw-need${ok ? ' ok' : ''}" style="--p:${Math.min(100, (have / Math.max(1, want)) * 100)}%"><span>${label}</span><b>${ok ? '✓ ' : `${f(Math.min(have, want))} / `}${f(want)}</b></span>`;
   };
+
+  const letters = createLetters(ctx, {
+    money, dot, face, need, btn, changed,
+    nellPic: (window.__glowAssets && window.__glowAssets[NELL]) || NELL,
+    plantFor: (id) => act({ act: 'plantfor', order: id }),
+  });
 
   // ---------- Nell's line ----------
   const bar = document.createElement('div');
@@ -79,6 +86,8 @@ export function createTownUI(ctx) {
     else if (a.act === 'study') ctx.study();
     else if (a.act === 'tab') open(a.tab);
     else if (a.act === 'decor') decorate(a.spot, a.item);
+    else if (a.act === 'letter') letters.open(a.who);
+    else if (a.act === 'special') letters.send(a.who);
     else if (a.act === 'handorder') helpOrder(a.order);
     else if (a.act === 'handplace') helpPlace();
     else if (a.act === 'cook') cook(a.pot);
@@ -91,7 +100,9 @@ export function createTownUI(ctx) {
         toast(`Planted ${r.n} ${CROPS[r.crop].name}.${r.bought ? ` Bought ${r.bought} seed.` : ''}`);
       }
       changed();
+      return !!r;
     }
+    return true;
   }
   function changed() {
     ctx.save();
@@ -209,7 +220,7 @@ export function createTownUI(ctx) {
   }
 
   // ---------- the sheet ----------
-  const TABS = [['orders', 'Orders'], ['town', 'Town'], ['kitchen', 'Galah'], ['splice', 'Splice'], ['pretty', 'Pretty'], ['forest', 'Forest'], ['almanac', 'Almanac']];
+  const TABS = [['orders', 'Orders'], ['letters', 'Letters'], ['town', 'Town'], ['kitchen', 'Galah'], ['splice', 'Splice'], ['pretty', 'Pretty'], ['forest', 'Forest'], ['almanac', 'Almanac']];
   function open(which) {
     if (which) tab = which;
     sfx('page');
@@ -246,6 +257,7 @@ export function createTownUI(ctx) {
       return `<p class="muted">Pinned up at the Galah. They pay about half as much again as the market, and they never run out of patience.${wait}</p>${rows}
         <p class="muted">${s.town.delivered} delivered so far. Every fifth one comes with a spark.</p>${handsNote(s)}`;
     },
+    letters: (s, t) => letters.tab(s, t),
     town(s) {
       const next = T.nextProject(s);
       let html = '';
@@ -363,7 +375,7 @@ export function createTownUI(ctx) {
     const t = now();
     // Only redrawn when something on it has changed, so a button never moves from under a thumb.
     const T0 = s.town;
-    const key = JSON.stringify([tab, pot, pair, spot, s.crate, Math.floor(s.cash), T0.goodwill, T0.hands, T0.learn, T0.sparks, T0.orders.map((o) => [o.id, o.qty]), T0.menu, T0.built, T0.decor, T0.forest.length, Math.floor(t / 600000), t < T0.swapAt, s.fields.filter((p) => p.crop).length]);
+    const key = JSON.stringify([tab, pot, pair, spot, s.crate, Math.floor(s.cash), T0.goodwill, T0.hands, T0.learn, T0.sparks, T0.orders.map((o) => [o.id, o.qty]), T0.menu, T0.built, T0.decor, T0.forest.length, Math.floor(t / 600000), t < T0.swapAt, s.fields.filter((p) => p.crop).length, letters.key(s)]);
     if (!force && key === lastKey) return;
     lastKey = key;
     const el = $('sheet');
@@ -371,9 +383,9 @@ export function createTownUI(ctx) {
     const y = same ? el.scrollTop : 0;
     const oldTabs = el.querySelector('.tw-tabs');
     const x = oldTabs ? oldTabs.scrollLeft : 0;
-    ctx.show(`<h2>${{ orders: 'The order board', town: 'The town plan', kitchen: 'The Galah’s kitchen', splice: 'The splicing bench', pretty: 'Making it pretty', forest: 'The forest', almanac: 'The almanac' }[tab]}</h2>
+    ctx.show(`<h2>${{ orders: 'The order board', letters: 'Letters', town: 'The town plan', kitchen: 'The Galah’s kitchen', splice: 'The splicing bench', pretty: 'Making it pretty', forest: 'The forest', almanac: 'The almanac' }[tab]}</h2>
       <p class="of-sum"><span>Cash <b>${money(s.cash)}</b></span><span>Goodwill <b>${T0.goodwill}</b></span><span>Sparks <b>✦ ${T0.sparks}</b></span></p>
-      <div class="seg of-tabs tw-tabs">${TABS.map(([k, n]) => `<button data-tab="${k}" aria-pressed="${tab === k}">${n}</button>`).join('')}</div>
+      <div class="seg of-tabs tw-tabs">${TABS.map(([k, n]) => `<button data-tab="${k}" aria-pressed="${tab === k}">${n}${k === 'letters' && letters.waiting() ? '<i class="tab-dot"></i>' : ''}</button>`).join('')}</div>
       <div class="of-body tw">${DRAW[tab](s, t)}</div>`);
     el.dataset.tw = tab;
     el.scrollTop = y;
@@ -402,11 +414,13 @@ export function createTownUI(ctx) {
     } else if (what === 'unpair') { pair[+arg] = null; draw(true); } else if (what === 'splice') splice(pair[0], pair[1]);
     else if (what === 'spot') { spot = spot === arg ? null : arg; sfx('tap'); draw(true); } else if (what === 'decor') { const [a, b] = arg.split(':'); decorate(a, b); } else if (what === 'clearspot') { T.clearSpot(s, arg); sfx('thud'); changed(); } else if (what === 'giant') giant(arg);
     else if (what === 'gather') gather();
+    else if (letters.tap(what, arg)) draw(true);
   }
   return {
     open,
-    tick() { tickNell(); if (ctx.isOpen()) draw(false); },
+    tick() { letters.tick(); tickNell(); if (ctx.isOpen()) draw(false); },
     refresh() { stepKey = ''; hold = 0; tickNell(); },
-    ready: () => st().town.orders.filter((o) => T.canDeliver(st(), o)).length,
+    hurryPost: letters.hurry,
+    ready: () => st().town.orders.filter((o) => T.canDeliver(st(), o)).length + letters.waiting(),
   };
 }

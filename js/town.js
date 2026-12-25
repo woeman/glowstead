@@ -7,6 +7,8 @@ import { FIELD_POS, tileAtSquare } from './farmland.js';
 import { CROPS, CROP_ORDER, HYBRIDS } from './crops.js';
 import { good, earn, seedPrice, inShop, buySeeds, RECIPES, canCook } from './economy.js';
 import { HAND_EVERY, townStudyLeft } from './town-state.js';
+import { orderLine } from './order-lines.js';
+import { storyAdvice, specialNeeds, nameOf } from './story.js';
 import {
   simulate, dayKey, plant, plantMany, isRipe, hoursLeft, growRate, favoured, book, seasonOf, SEASONS, SEASON_FAVOURS, HOUR, DAY,
 } from './state.js';
@@ -112,17 +114,6 @@ export function orderable(s, t) {
   if (d >= 6 && s.econ.animals.chooks) out.push('bread');
   return out;
 }
-const WHY = {
-  merv: ['The stall looks bare and people have started making eye contact.', 'A bus is due. It has been due since March, but still.', 'Somebody asked if we had “anything”. I would like to say yes.', 'Stocktake. I found the stock. There was not any.'],
-  dot: ['The lunch crowd is six people and they are early.', 'Specials board says “ask”. They keep asking.', 'I have promised a pie to a man with a very long memory.', 'It’s for soup. Everything is for soup if you wait.'],
-  pru: ['For science. And tea.', 'Mine have started leaning towards the kettle. I need normal ones to compare.', 'I am proving someone wrong. He has passed on, but the principle stands.', 'I need a control group. Do not name them this time.'],
-  ilse: ['Dye. You will not believe the brown.', 'I trade boots for dinner. It has been a good week for boots.', 'My apprentice eats like a shearer. She is nine.', 'For the window display. People look at the food, then at their boots.'],
-  kev: ['New flavour. I’ll tell you after.', 'The freezer hums better when it is full.', 'Last batch set. That was the problem, it set.', 'It’s for a sundae. It’s Tuesday, but the name holds.'],
-  jan: ['The pump crew works for food. I am the pump crew.', 'I fixed the council’s pipe. They paid me in thanks.', 'Swapping it for a valve. It is a very good valve.', 'Nobody asks a plumber to lunch, so I bring my own.'],
-  bruno: ['Swim club barbecue. There are two of us, but we have ambitions.', 'You can’t dive on an empty stomach. You can’t dive on a full one. So, half.', 'Prizes for the bombing competition we do not have.', 'The kiosk needs something that is not a pie.'],
-  viv: ['Snacks for the late showing. The film has no sound, so nothing crunchy. Ignore that.', 'The critic is coming. It’s Merv. He has asked for a hat.', 'Something to throw at the villain.', 'For the interval. It’s longer than the film.'],
-  stan: ['The dining car has been running on biscuits.', 'For the coast. They have the sea, but they do not have these.', 'The driver will stop if there is lunch. That is the whole timetable.', 'Freight. I have always wanted to say freight.'],
-};
 const FIRST = [
   { good: 'saltbush', tiles: 2, who: 'merv', why: 'First thing off your farm in years. I’ll put it out the front where people can see it.' },
   { good: 'sparkbeet', tiles: 2, who: 'dot', why: 'I said I would never put beetroot on another burger. I have thought about it.' },
@@ -145,12 +136,14 @@ export function writeOrder(s, t) {
     tiles = Math.max(2, Math.min(45, Math.round((2 + level * 1.7) * (0.7 + 0.8 * h(2)))));
     const folk = ['merv', 'dot'].concat(PROJECTS.filter((p) => p.who && has(s, p.id)).map((p) => p.who));
     who = folk[Math.floor(h(3) * folk.length)];
-    why = WHY[who][Math.floor(h(4) * WHY[who].length)];
+    T.story.said[who] = (T.story.said[who] || 0) + 1;
+    why = orderLine(who, T.story.said[who], seedOf(s));
   }
   const c = CROPS[id];
   const qty = c ? tiles * c.yield : Math.max(2, Math.round(tiles / 2));
   // Orders pay well over the odds: half as much again, plus a bit for the trouble.
-  const pay = Math.round(good(id).price * qty * (1.5 + 0.3 * h(5)) + 5);
+  // Every chapter of a local's story you've seen through makes them pay 1% more.
+  const pay = Math.round((good(id).price * qty * (1.5 + 0.3 * h(5)) + 5) * (1 + 0.01 * (T.story.done[who] || 0)));
   const goodwill = Math.round(4 + Math.min(16, Math.sqrt(good(id).price * qty)));
   return { id: `o${k}`, good: id, qty, pay, goodwill, who, why, at: t };
 }
@@ -495,6 +488,8 @@ export function advice(s, t) {
   if (ready) add('deliver', `${FOLK[ready.who].name}’s order is sitting in the crate. ${ready.qty} ${good(ready.good).name}, $${orderPay(s, ready)}.`, 'Deliver it', 'deliver', { order: ready.id });
   const P = nextProject(s);
   if (P && !shortOf(s, P)) add(`build-${P.id}`, `We’ve got everything for the ${P.name.replace(/^The /, '')}. Shall we?`, 'Build it', 'build', { project: P.id });
+  const post = storyAdvice(s);
+  out.push(...post.first);
   const ripe = F.filter(isRipe).length;
   if (ripe) add('harvest', ripe === 1 ? 'There’s one ripe out there. It’s waving.' : `${ripe} ripe and glowing. Go on, that’s the good bit.`, 'Harvest', 'harvest');
   // A helping hand: finish an order with it if that does it, otherwise put it towards the next place.
@@ -510,7 +505,7 @@ export function advice(s, t) {
   const empties = F.filter((p) => !p.crop).length;
   if (empties) {
     // Plant for an order first: the soonest to be ready among those not already in the ground.
-    const want = T.orders.filter((o) => CROPS[o.good]).map((o) => ({ o, n: tilesNeeded(s, o) })).filter((x) => x.n > 0)
+    const want = T.orders.concat(specialNeeds(s)).filter((o) => CROPS[o.good]).map((o) => ({ o, n: tilesNeeded(s, o) })).filter((x) => x.n > 0)
       .sort((a, b) => CROPS[a.o.good].growH - CROPS[b.o.good].growH);
     for (const { o, n } of want) {
       const have = s.seeds[o.good] || 0;
@@ -518,7 +513,7 @@ export function advice(s, t) {
       const cost = buy ? seedPrice(o.good, t) * buy : 0;
       if (buy && (!inShop(o.good, t, s) || s.cash < cost)) continue;
       if (n > empties) continue;
-      add(`plant-${o.id}`, `${FOLK[o.who].name} wants ${o.qty} ${good(o.good).name}. ${plural(n, 'tile')} more would cover it.${buy ? ` Seed’s $${cost}.` : ''}`, buy ? `Buy and plant ${n}` : `Plant ${n}`, 'plantfor', { order: o.id });
+      add(`plant-${o.id}`, `${o.who === 'nell' ? 'I’d like' : `${nameOf(o.who)} wants`} ${o.qty} ${good(o.good).name}. ${plural(n, 'tile')} more would cover it.${buy ? ` Seed’s $${cost}.` : ''}`, buy ? `Buy and plant ${n}` : `Plant ${n}`, 'plantfor', { order: o.id });
       break;
     }
   }
@@ -531,6 +526,7 @@ export function advice(s, t) {
     if (m) add('cook', `The Galah’s menu is empty and we can do a ${m.name}.`, 'Cook it', 'cook', { pot: m.pot });
     else if (CROP_ORDER.filter((id) => !CROPS[id].prize && (s.crate[id] || 0) >= PER_POT).length >= 2) add('pot', 'Dot’s grill is cold. Chuck three things in a pot and see what happens.', 'To the kitchen', 'tab', { tab: 'kitchen' });
   }
+  out.push(...post.later);
   const seeds = CROP_ORDER.reduce((a, id) => a + (s.seeds[id] || 0), 0);
   if (empties >= 6 && seeds >= 4) add('fill', `${empties} tiles are still grass and there’s ${plural(seeds, 'seed')} in the tin.`, 'Plant more', 'plant');
   if (has(s, 'bench') && T.sparks >= 2) {
@@ -567,11 +563,11 @@ export function snooze(s, t, id) {
   for (const [k, v] of Object.entries(s.town.snooze)) if (v < t) delete s.town.snooze[k];
   s.town.snooze[id] = t + SNOOZE_MIN * 60000;
 }
-// "Plant for this order": buys whatever seed is short and puts it in the first empty tiles, all in
+// "Plant for this order" (one on the board, or a special one from a letter): buys whatever seed is short and puts it in the first empty tiles, all in
 // the paddock with the most room so it lands in one patch.
 export function plantForOrder(s, t, id, roomiest) {
   simulate(s, t);
-  const o = s.town.orders.find((x) => x.id === id);
+  const o = s.town.orders.concat(specialNeeds(s)).find((x) => x.id === id);
   if (!o || !CROPS[o.good]) return null;
   const n = tilesNeeded(s, o);
   const empty = s.fields.map((p, i) => (p.crop ? -1 : i)).filter((i) => i >= 0);
