@@ -1013,7 +1013,8 @@ function startPicking(f) {
   $('sheet').hidden = true;
   sheetFor = { kind: 'pick', f };
   picking = { f, A: newTally(), at: null, r: 0 };
-  scene.focusOn('field', f, { hands: true });
+  scene.focusOn('field', f, { hands: tilesOf(f).filter((i) => isRipe(state.fields[i])) });
+  document.body.classList.add('picking');
   $('pickBar').hidden = false;
   pickLine();
   townUI.tick();
@@ -1055,16 +1056,21 @@ function pickUp() { if (picking) { picking.at = null; save(); } }
 function endPicking(close = true) {
   const A = picking.A;
   picking = null;
+  document.body.classList.remove('picking');
   $('pickBar').hidden = true;
   save();
   if (A.n) tellTally(A);
+  if (coach === 'harvest' && state.fields.some(isRipe)) coachShow('harvest');
   if (close) { closeSheet(); updateHUD(); if (A.n) maybeInstallTip(); }
 }
 $('pickDone').onclick = () => endPicking();
 $('pickRest').onclick = () => {
   const ids = tilesOf(picking.f).filter((i) => isRipe(state.fields[i]));
   const A = picking.A;
+  const was = coach;
+  coach = null; // the rest is coming in on its own, so no "tap Harvest all" card
   endPicking(false);
+  coach = was;
   sheetFor = { kind: 'pick' };
   A.n = 0;
   harvestWave(ids);
@@ -1752,6 +1758,7 @@ function showModal(html, look) {
   $('modalCard').innerHTML = html;
   $('modal').classList.toggle('welcoming', look === 'welcome');
   $('modalCard').classList.toggle('welcome', look === 'welcome');
+  $('modal').classList.toggle('built', look === 'built');
   $('modal').hidden = false;
 }
 function closeModal() {
@@ -1885,7 +1892,13 @@ function plantHint() {
   startCoach();
 }
 function startCoach() {
-  if (state.fields.some(isRipe)) { coachShow('harvest'); return; }
+  if (state.fields.some(isRipe)) {
+    // The first minute is the best bit: straight in close to the ripe corner, picking by hand.
+    coach = 'harvest';
+    const f = bestToPick();
+    if (f >= 0) startPicking(f); else coachShow('harvest');
+    return;
+  }
   if (!state.fields.some((p) => !p.crop)) { toast('Every tile is planted already. Tap Harvest all when the crops are ripe.'); return; }
   coachFrom = state.fields.filter((p) => p.crop).length;
   coachShow('plant');
@@ -1893,7 +1906,7 @@ function startCoach() {
 function quickestTwo() {
   return CROP_ORDER.filter((id) => (state.seeds[id] || 0) > 0)
     .sort((a, b) => CROPS[a].growH - CROPS[b].growH).slice(0, 2)
-    .map((id) => { const h = CROPS[id].growH; return `${CROPS[id].name} is ripe in ${h < 24 ? `${h} hours` : formatDuration(h)}`; });
+    .map((id) => { const h = CROPS[id].growH; return `${CROPS[id].name} is ripe in ${h < 1 ? `${Math.round(h * 60)} minutes` : h < 24 ? `${h} hours` : formatDuration(h)}`; });
 }
 function coachShow(step) {
   coach = step;
@@ -1947,7 +1960,7 @@ function coachCheck() {
   if (!coach || coach === 'done') return;
   const t = now(state);
   const planted = state.fields.filter((p) => p.crop);
-  if (coach === 'harvest') { if (!waving && !state.fields.some(isRipe)) { coachFrom = planted.length; coachShow('plant'); } return; }
+  if (coach === 'harvest') { if (!waving && !picking && !state.fields.some(isRipe)) { coachFrom = planted.length; coachShow('plant'); } return; }
   if ((coach === 'plant' || coach === 'pick') && planted.length > coachFrom) coachShow('water');
   else if (coach === 'water' && planted.length && planted.every((p) => p.wetUntil > t)) coachShow('done');
 }
@@ -2100,7 +2113,7 @@ function isStandalone() {
 }
 
 function maybeInstallTip() {
-  if (isStandalone() || state.seen.installTip || !$('sheet').hidden) return;
+  if (isStandalone() || state.seen.installTip || !$('sheet').hidden || coach) return;
   state.seen.installTip = true;
   save();
   $('installTip').hidden = false;

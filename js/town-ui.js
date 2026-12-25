@@ -124,7 +124,7 @@ export function createTownUI(ctx) {
     setTimeout(() => {
       ctx.modal(`<h2>${esc(p.name)}</h2><p>${esc(p.done)}</p>${p.who ? `<p class="tw-who">${face(p.who, 'big')}<span><b>${T.FOLK[p.who].name}</b>${esc(T.FOLK[p.who].role)}</span></p>` : ''}
         <p class="tw-perk">${esc(p.perk)}</p>
-        <div class="row"><button class="btn" id="twOk">${{ kitchen: 'Cook something', bench: 'Try the bench', gate: 'See the forest' }[id] || 'Lovely'}</button></div>`);
+        <div class="row"><button class="btn" id="twOk">${{ kitchen: 'Cook something', bench: 'Try the bench', gate: 'See the forest' }[id] || 'Lovely'}</button></div>`, 'built');
       $('twOk').onclick = () => { ctx.closeModal(); scene.unfocus(); const go = { kitchen: 'kitchen', bench: 'splice', gate: 'forest' }[id]; if (go) open(go); };
     }, 2700);
   }

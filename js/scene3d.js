@@ -465,11 +465,19 @@ export function createScene(canvas) {
     toT.z = THREE.MathUtils.clamp(toT.z, BOUND.z0, BOUND.z1);
     glide = { fT: controls.target.clone(), fP: camera.position.clone(), toT, toP, start: performance.now(), dur: dur * 1000 };
   }
-  function focusOn(kind, i, { hands = false } = {}) {
+  function tileBox(ids) {
+    const xs = ids.map((k) => FIELD_POS[k].x);
+    const zs = ids.map((k) => FIELD_POS[k].z);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    return { x: cx, z: cz, cx, cz, w: x1 - x0 + 1, d: z1 - z0 + 1 };
+  }
+  // `hands` is a list of tiles about to be picked by hand: come in on those, from higher up.
+  function focusOn(kind, i, { hands = null } = {}) {
     let at;
     if (kind === 'reactor') at = new THREE.Vector3(LAYOUT.mabel.x, LAYOUT.mabel.y + 1.2, LAYOUT.mabel.z);
     else if (town.at(kind, i)) { focusPlace(town.at(kind, i), kind, i); return; }
-    else if (kind === 'field') { const b = fieldBox(i); at = new THREE.Vector3(b.cx, heightAt(b.x, b.z) + 0.3, b.cz); }
+    else if (kind === 'field') { const b = hands ? tileBox(hands) : fieldBox(i); at = new THREE.Vector3(b.cx, heightAt(b.x, b.z) + 0.3, b.cz); }
     else at = new THREE.Vector3(LAYOUT.beds[i].x, 0.45, LAYOUT.beds[i].z);
     if (!focused) back = { t: controls.target.clone(), p: camera.position.clone() };
     focused = { kind, i };
@@ -478,8 +486,11 @@ export function createScene(canvas) {
     const dir = camera.position.clone().sub(controls.target).setY(0).normalize();
     // A paddock can be 30 m across, so stand back far enough to see all of it (a section, less).
     let close = home.portrait ? (kind === 'reactor' ? 7 : 6.2) : (kind === 'reactor' ? 6 : 5);
-    if (kind === 'field') { const b = fieldBox(i); close = THREE.MathUtils.clamp(Math.max(b.w, b.d) * (home.portrait ? 1.05 : 0.8), 9, 34); }
-    const toP = at.clone().addScaledVector(dir, close * 0.82).add(new THREE.Vector3(0, close * 0.55, 0));
+    if (kind === 'field') {
+      const b = hands ? tileBox(hands) : fieldBox(i);
+      close = THREE.MathUtils.clamp(Math.max(b.w, b.d) * (home.portrait ? (hands ? 1.7 : 1.05) : 0.8), hands ? 7 : 9, hands ? 30 : 34);
+    }
+    const toP = at.clone().addScaledVector(dir, close * (hands ? 0.62 : 0.82)).add(new THREE.Vector3(0, close * (hands ? 0.85 : 0.55), 0));
     // On phones the sheet covers the bottom half of the screen, so the bed has to sit in the top
     // half. Aim at a spot on the ground just in front of it, found by trying the finished view (with
     // the lens shift) until the bed lands where we want it. The aim stays inside the bounds the
