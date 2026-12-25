@@ -39,7 +39,12 @@
     "path": "art/crops/wheat.jpg"
    }
   ],
-  "models": [],
+  "models": [
+   {
+    "name": "farmer",
+    "path": "art/models/farmer.glb"
+   }
+  ],
   "music": [
    {
     "name": "glowstead-1",
