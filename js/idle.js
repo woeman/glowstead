@@ -8,6 +8,7 @@ import {
 } from './state.js';
 import { good, earn, stallShare, glut, inShop, seedPrice } from './economy.js';
 import { specialNeeds } from './story.js';
+import { areaNeeds } from './areas.js';
 import { has, nextProject, goodsFor, tilesNeeded, gatherWindfalls, setForeman } from './town.js';
 import {
   WORKS, WORK_IDS, level, running, maxed, workCost, roverRate, vanRate, glow, bounty, plateRate, plateBonus, fx, emptyWorks, startLevels, stopNeeds, stopAt, dollars,
@@ -48,6 +49,7 @@ function planner(s, t) {
     for (const o of s.town.orders.concat(specialNeeds(s))) need[o.good] = (need[o.good] || 0) + o.qty;
     const P = nextProject(s);
     if (P) for (const [id, n] of Object.entries(goodsFor(s, P))) need[id] = (need[id] || 0) + n;
+    for (const [id, n] of Object.entries(areaNeeds(s))) need[id] = (need[id] || 0) + n;
     for (const [id, qty] of Object.entries(need)) if (CROPS[id]) want[id] = tilesNeeded(s, { good: id, qty });
   }
   const cap = Math.max(4, F.length * SHARE);
@@ -121,6 +123,7 @@ export function holdBack(s) {
     const P = nextProject(s);
     if (P) for (const [id, n] of Object.entries(goodsFor(s, P))) keep[id] = (keep[id] || 0) + n;
   }
+  for (const [id, n] of Object.entries(areaNeeds(s))) keep[id] = (keep[id] || 0) + n;
   for (const c of s.econ.contracts) if (!c.done) keep[c.good] = (keep[c.good] || 0) + c.qty;
   return keep;
 }

@@ -1,8 +1,9 @@
-// Run with: node tests/almanac.test.mjs. Eighty crops, sixty dishes, strays, clues and the family tree.
+// Run with: node tests/almanac.test.mjs. Eighty crops, seventy dishes, strays, clues and the family tree.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CROPS, CROP_ORDER, HYBRIDS, STRAYS, depthOf, fairValue } from '../js/crops.js';
 import { MEALS, COURSES } from '../js/meals.js';
+import { AREA_CROPS, AREA_CROP_IDS } from '../js/areas-data.js';
 import * as A from '../js/almanac.js';
 import { STRAY_ODDS, STRAY_SEEDS, MILES } from '../js/strays.js';
 import { newState, simulate, harvest, serialise, parseSave, HOUR, DAY } from '../js/state.js';
@@ -41,15 +42,15 @@ const at = (hour, dusty) => {
   throw new Error('no such hour');
 };
 
-test('eighty crops and sixty dishes, each with its own name and words', () => {
+test('eighty crops and seventy dishes, each with its own name and words', () => {
   assert.equal(CROP_ORDER.length, 80);
   assert.equal(new Set(CROP_ORDER).size, 80);
   assert.deepEqual(new Set(CROP_ORDER), new Set(Object.keys(CROPS)));
-  assert.equal(MEALS.length, 60);
+  assert.equal(MEALS.length, 70);
   for (const key of ['name', 'blurb', 'hint']) { const all = CROP_ORDER.map((id) => CROPS[id][key]).filter(Boolean); assert.equal(new Set(all).size, all.length, key); }
-  for (const key of ['id', 'name', 'hint', 'review', 'text']) assert.equal(new Set(MEALS.map((m) => m[key])).size, 60, key);
+  for (const key of ['id', 'name', 'hint', 'review', 'text']) assert.equal(new Set(MEALS.map((m) => m[key])).size, 70, key);
   for (const id of HYBRIDS.concat(STRAYS)) assert.ok(CROPS[id].hint, id);
-  for (const m of MEALS) { assert.ok(COURSES[m.course], m.id); for (const id of m.pot) assert.ok(CROPS[id] && !CROPS[id].prize, `${m.id}: ${id}`); }
+  for (const m of MEALS) { assert.ok(COURSES[m.course], m.id); for (const id of m.pot) assert.ok(AREA_CROPS[id] || (CROPS[id] && !CROPS[id].prize), `${m.id}: ${id}`); }
 });
 
 test('every crop is good for something: a dish, and a cross that isn’t the end of the line', () => {
@@ -153,9 +154,10 @@ test('crosses cost more the deeper they go, and the whole almanac can be filled'
   assert.equal(s.town.pages.crops, 8);
   assert.equal(s.town.news.filter((x) => x.k === 'crops').length, 7);
   for (const id of CROP_ORDER) assert.deepEqual(A.stillToFind(s, id), { all: 0, now: 0 });
+  for (const id of AREA_CROP_IDS) s.crate[id] = 99;
   for (const m of MEALS) { s.town.menu = []; assert.ok(T.cookPot(s, T0, m.pot).isNew, m.id); }
-  assert.equal(A.mealCount(s), 60);
-  assert.equal(s.town.pages.meals, 6);
+  assert.equal(A.mealCount(s), 70);
+  assert.equal(s.town.pages.meals, 7);
 });
 
 test('a farm from before the big almanac keeps what it bred and gets the new pages', () => {

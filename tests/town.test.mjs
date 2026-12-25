@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { CROPS, HYBRIDS, CROP_ORDER } from '../js/crops.js';
 import { newState, simulate, plant, harvest, harvestMany, water, serialise, parseSave, hoursLeft, growRate, isRipe, seasonOf, answer, startFocus, finishFocus, favoured, HOUR, DAY } from '../js/state.js';
 import { sell, inShop, buySeeds, good, cashDays } from '../js/economy.js';
+import { AREA_CROP_IDS } from '../js/areas.js';
 import * as T from '../js/town.js';
 import { buyWork, lightStop } from '../js/idle.js';
 import { turnWeeks, openParcel, meet, treat, enterShow, enterable, nextShow } from '../js/weeks.js';
@@ -138,6 +139,7 @@ test('seasons help two families and slow nobody', () => {
 test('the kitchen: every dish is a different pot, sell by the plate, and stop when they run out', () => {
   assert.equal(new Set(T.MEALS.map((m) => [...m.pot].sort().join())).size, T.MEALS.length);
   const s = calm(); buildAll(s); s.econ.earned = 0; s.cash = 0;
+  for (const id of AREA_CROP_IDS) s.crate[id] = 99;
   for (const m of T.MEALS) {
     s.town.menu = [];
     const r = T.cookPot(s, T0, [...m.pot].reverse());

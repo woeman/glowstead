@@ -6,7 +6,8 @@ const { chromium } = require('playwright');
 const fs = require('fs');
 (async () => {
   const { CROP_ORDER } = await import('../js/crops.js');
-  const ids = process.argv.slice(2).length ? process.argv.slice(2) : CROP_ORDER.filter((id) => !fs.existsSync(`art/crops/${id}.jpg`));
+  const { AREA_CROP_IDS } = await import('../js/areas-data.js');
+  const ids = process.argv.slice(2).length ? process.argv.slice(2) : [...CROP_ORDER, ...AREA_CROP_IDS].filter((id) => !fs.existsSync(`art/crops/${id}.jpg`));
   fs.mkdirSync('art/crop-models', { recursive: true });
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await b.newPage({ viewport: { width: 520, height: 520 } });

@@ -29,6 +29,7 @@ import { GUEST_AT, SHOW_AT } from './world/visitors.js';
 import { createOddSky } from './world/oddsky.js';
 import { ODD } from './weeks/odd.js';
 import { giantAge } from './town.js';
+import { createGums } from './world/gums.js';
 import { swapPair, underpaint, streakUnder } from './world/phototex.js';
 import { heightAt, BACK_POND, GUMS } from './world/ground.js';
 import { FIELD_POS, fieldBox, fieldOf, tileAtPoint } from './farmland.js';
@@ -191,14 +192,15 @@ export function createScene(canvas) {
   }
   setDragMode('move');
   // Keep the camera over the farm: the point it looks at can't wander past the fields' outer edge.
-  const BOUND = { x0: -36, x1: 62, z0: -84, z1: 21 }; // west to Mabel by the caravan, north to the railway, east to the forest
+  const FARM_BOUND = { x0: -36, x1: 62, z0: -84, z1: 21, y1: 3 }; // west to Mabel by the caravan, north to the railway, east to the forest
+  let BOUND = FARM_BOUND; // the places further out have their own
   const clampV = new THREE.Vector3();
   function clampTarget() {
     clampV.copy(controls.target);
     if (focused && focused.kind === 'show') return; // the show ground is a little past the edge
     controls.target.x = THREE.MathUtils.clamp(controls.target.x, BOUND.x0, BOUND.x1);
     controls.target.z = THREE.MathUtils.clamp(controls.target.z, BOUND.z0, BOUND.z1);
-    controls.target.y = THREE.MathUtils.clamp(controls.target.y, 0.3, 3);
+    controls.target.y = THREE.MathUtils.clamp(controls.target.y, 0.3, BOUND.y1);
     clampV.sub(controls.target);
     if (clampV.lengthSq() > 0) camera.position.sub(clampV);
   }
@@ -219,11 +221,16 @@ export function createScene(canvas) {
   sun.shadow.normalBias = 0.035;
   scene.add(sun);
   scene.add(sun.target);
-  const SHADOW_CENTRE = new THREE.Vector3(3.5, 0, -2.5);
+  const FARM_SHADOW = new THREE.Vector3(3.5, 0, -2.5);
+  const SHADOW_CENTRE = FARM_SHADOW.clone();
   sun.target.position.copy(SHADOW_CENTRE);
 
   // ---- The world ----
+  const beforeSky = new Set(scene.children);
   const sky = createSky(scene, renderer, T);
+  // The lights and the sky are the same wherever you are (see visit).
+  const everywhere = new Set(scene.children);
+  for (const o of scene.children) if (!beforeSky.has(o)) everywhere.add(o);
   const distance = createDistance(scene, T);
   let forcedWeather = null;
   let lastWeather = weatherAt(Date.now());
@@ -318,7 +325,9 @@ export function createScene(canvas) {
   const grit = makePoints(700, { x: 2, z: 0, w: 60, d: 40, h: 7 }, '#d88a5a', 0.16);
   grit.mat.blending = THREE.NormalBlending;
 
+  const beforeOdd = new Set(scene.children);
   const oddSky = createOddSky(scene);
+  for (const o of scene.children) if (!beforeOdd.has(o)) everywhere.add(o);
 
   // Steam from Mabel's chimney while she runs.
   const puffs = [];
@@ -393,6 +402,7 @@ export function createScene(canvas) {
   const burstPts = new THREE.Points(burstGeo, burstMat);
   burstPts.frustumCulled = false;
   scene.add(burstPts);
+  everywhere.add(burstPts).add(dust.pts).add(grit.pts);
   let bNext = 0;
   let lastBurstT = 0;
   const bTint = new THREE.Color();
@@ -482,6 +492,7 @@ export function createScene(canvas) {
   // `hands` is a list of tiles about to be picked by hand: come in on those, from higher up.
   function focusOn(kind, i, { hands = null } = {}) {
     let at;
+    if (area) { const p = area.at(kind, i); if (p) focusPlace(p, kind, i); return; }
     if (kind === 'sky') {
       // Out by the front fence, looking level across the farm, so half the picture is sky.
       if (!focused) back = { t: controls.target.clone(), p: camera.position.clone() };
@@ -531,10 +542,24 @@ export function createScene(canvas) {
     if (!focused) back = { t: controls.target.clone(), p: camera.position.clone() };
     focused = { kind, i };
     controls.minDistance = 2.5;
-    const dist = p.size * (home.portrait ? (kind === 'guest' || kind === 'show' ? 3.3 : 2.5) : 1.75); // the visitors are wide, a phone isn't
-    const a = p.ry + (kind === 'show' ? 0 : 0.42);
-    const toT = new THREE.Vector3(p.x, Math.min(3, p.y + p.size * (home.portrait ? 0.02 : 0.3)), p.z);
-    const toP = new THREE.Vector3(p.x + Math.sin(a) * dist * 0.94, p.y + dist * (kind === 'show' ? 0.26 : 0.32), p.z + Math.cos(a) * dist * 0.94);
+    const dist = p.size * (home.portrait ? (kind === 'guest' || kind === 'show' ? 3.3 : area && kind === 'bed' ? 3.2 : 2.5) : area && kind === 'bed' ? 2.6 : 1.75) * (p.back || 1); // the visitors are wide, a phone isn't
+    const a = p.ry + (kind === 'show' ? 0 : p.turn === undefined ? 0.42 : p.turn);
+    const toT = new THREE.Vector3(p.x, Math.min(BOUND.y1, p.y + p.size * (home.portrait ? 0.02 : 0.3)), p.z);
+    const toP = new THREE.Vector3(p.x + Math.sin(a) * dist * 0.94, p.y + dist * (p.lift || (kind === 'show' ? 0.26 : 0.32)), p.z + Math.cos(a) * dist * 0.94);
+    // A bed's sheet covers the bottom half of the screen, so aim in front of it until it sits above that.
+    if (area && kind === 'bed') {
+      const probe = camera.clone();
+      const side = new THREE.Vector3(Math.sin(a), 0, Math.cos(a));
+      const at = new THREE.Vector3(p.x, p.y + 0.3, p.z);
+      for (let k = 0; k < 6; k++) {
+        probe.position.copy(toP);
+        probe.lookAt(toT);
+        probe.updateMatrixWorld();
+        toT.addScaledVector(side, (0.5 - at.clone().project(probe).y) * 1.2);
+      }
+      toT.x = THREE.MathUtils.clamp(toT.x, BOUND.x0, BOUND.x1);
+      toT.z = THREE.MathUtils.clamp(toT.z, BOUND.z0, BOUND.z1);
+    }
     glideTo(toT, toP, 1.1);
   }
   function unfocus() {
@@ -587,7 +612,7 @@ export function createScene(canvas) {
   // ---------- security cameras: fixed views of the farm, flicked between like CCTV ----------
   // Each camera looks at a spot (t) from a spot (p). The first is the usual view of the paddock,
   // worked out to fit the screen. Phones stand upright, so their cameras step back a little (pull).
-  const CAMS = [
+  const FARM_CAMS = [
     // Will, Dec 17: the cameras should "usefully see large amounts of the farmable land". So they sit
     // on tall poles round the rim, each looking in over one side of the fields, plus one high over the
     // whole farm, one straight down for planning, and Mabel and the house up close. On a phone, pt and
@@ -613,6 +638,7 @@ export function createScene(canvas) {
     // Out east, past the gate, where things don't stop growing. Only once the gate is up.
     { name: 'THE FOREST', t: [51, 3, -1.5], p: [31, 7, -14], pt: [51.5, -1, 0], pp: [25, 13, -17], when: (st) => !!(st && st.town && st.town.built.gate) },
   ];
+  let CAMS = FARM_CAMS;
   let lastState = null;
   let camMode = 'fixed';
   controls.enabled = false;
@@ -657,7 +683,7 @@ export function createScene(canvas) {
   function stepSway(ms) {
     if (camMode !== 'fixed' || glide || focused) return;
     const k = Math.min(1, Math.max(0, (ms - swayFrom) / 2500));
-    const yaw = 0.06 * Math.sin(ms / 1000 * 0.22) * k;
+    const yaw = (area ? 0.04 : 0.06) * Math.sin(ms / 1000 * 0.22) * k;
     swayOff.copy(camBase.p).sub(camBase.t).applyAxisAngle(THREE.Object3D.DEFAULT_UP, yaw);
     controls.target.copy(camBase.t);
     camera.position.copy(camBase.t).add(swayOff);
@@ -666,7 +692,8 @@ export function createScene(canvas) {
   // ---------- screen positions, for the labels that float over each bed ----------
   const projV = new THREE.Vector3();
   function project(kind, i) {
-    if (kind === 'reactor') projV.set(LAYOUT.mabel.x, LAYOUT.mabel.y + 3.1, LAYOUT.mabel.z);
+    if (area) { const p = area.at(kind, i); if (!p) return { x: 0, y: 0, on: false, d: 0 }; projV.set(p.x, p.y + (p.tag || 1), p.z); }
+    else if (kind === 'reactor') projV.set(LAYOUT.mabel.x, LAYOUT.mabel.y + 3.1, LAYOUT.mabel.z);
     else if (kind === 'tile') { const q = FIELD_POS[i]; projV.set(q.x, heightAt(q.x, q.z) + 0.7, q.z); }
     else if (town.at(kind, i)) { const q = town.at(kind, i); projV.set(q.x, q.y + 2, q.z); }
     else if (kind === 'field') { const b = fieldBox(i); projV.set(b.x, heightAt(b.x, b.z) + 1.2, b.z); }
@@ -682,6 +709,11 @@ export function createScene(canvas) {
   function pick(x, y) {
     ndc.set((x / vw) * 2 - 1, -(y / vh) * 2 + 1);
     ray.setFromCamera(ndc, camera);
+    if (area) {
+      // A secret beats whatever it's sitting on.
+      const got = ray.intersectObjects(area.hits.filter((o) => o.visible), false);
+      return got.length ? (got.find((g) => g.object.userData.kind === 'secret') || got[0]).object.userData : null;
+    }
     const hits = ray.intersectObjects(hitTargets, false);
     if (hits.length) return hits[0].object.userData;
     // Otherwise the tile under the finger, if any: where the ray meets the ground (stepped onto the
@@ -709,51 +741,10 @@ export function createScene(canvas) {
   const dustCol = new THREE.Color();
   const puffOff = new THREE.Vector3();
   let lastPuff = 0;
-  function render(info) {
-    const t = info.time / 1000;
-    const state = info.state;
-    lastState = state;
-    const dormant = state.fuel <= 0;
-    const fuelFrac = Math.max(0, Math.min(1, state.fuel / FUEL_MAX_H));
-    lightAt(info.hour, L);
-    const night = L.night;
-    const w = weatherAt(info.now, forcedWeather);
-    lastWeather = w;
-    const wind = (0.8 + 0.35 * Math.sin(t * 0.13) + 0.15 * Math.sin(t * 0.47)) * w.wind;
-
-    // Sun by day, moonlight by night (from the same side, so shadows stay sensible).
-    const h = info.hour;
-    const dayK = (h - 5.6) / (19.4 - 5.6);
-    const sunUp = dayK > 0 && dayK < 1;
-    const ang = sunUp ? dayK * Math.PI : ((h + 24 - 19.4) % 24) / 10.2 * Math.PI;
-    const elev = sunUp ? Math.sin(ang) : -0.2;
-    dir.set(-Math.cos(ang) * 0.9, elev * 0.8, -0.45).normalize();
-    const lightDir = dir.clone();
-    lightDir.y = Math.max(0.12, lightDir.y);
-    if (!sunUp) lightDir.set(0.4, 0.75, 0.3).normalize();
-    sun.position.copy(SHADOW_CENTRE).addScaledVector(lightDir, 70);
-    sun.color.copy(L.sun);
-    sun.intensity = L.sunI * (1 - w.sunDim);
-    // Cloud and dust soften shadows: less direct sun, more sky light.
-    hemi.color.copy(L.hemiS).lerp(cA.set('#b8b4ac'), w.cloudDark * 0.5 * (1 - night));
-    hemi.groundColor.copy(L.hemiG);
-    hemi.intensity = L.hemiI * (1 + w.sunDim * 0.45);
-    // An odd sky colours the land under it too: green under the lights, warm under two suns.
-    if (w.odd) {
-      const { sky: skyCol, aurora, sun2 } = ODD[w.odd.id].look;
-      hemi.color.lerp(cA.set(skyCol), w.odd.k * (aurora || sun2 ? 0.8 : 0.35));
-      if (aurora || sun2) hemi.intensity *= 1 + w.odd.k * (aurora ? 0.25 + night * 0.9 : 0.5);
-    }
-    dustCol.copy(cA.set('#c8703e')).lerp(L.fog, 0.35).multiplyScalar(1 - night * 0.75);
-    scene.fog.color.copy(L.fog).lerp(cB.set('#b8b2ac').multiplyScalar(1 - night * 0.8), w.cloudDark * 0.35).lerp(dustCol, w.dust * 0.8);
-    if (w.odd) scene.fog.color.lerp(cA.set(ODD[w.odd.id].look.sky).multiplyScalar(1 - night * 0.8), w.odd.k * ODD[w.odd.id].look.k * 1.2);
-    if (dormant) scene.fog.color.lerp(cA.set('#b89a7a'), 0.4);
-    scene.fog.near = dormant ? 22 : 30 - w.haze * 18;
-    scene.fog.far = 420 - w.haze * 300 - w.dust * 60;
-    groundCol.copy(L.hemiG);
-    sky.update({ dir, night, sunCol: L.sun, time: t, camera, groundCol, weather: w, dustCol, now: info.now });
-    oddSky.update({ t, weather: w, camera, target: controls.target, night, height: vh * renderer.getPixelRatio(), now: info.now });
-    distance.update({ horizon: scene.fog.color, night, sun: L.sun, t, dust: w.dust });
+  let lastAreaT = 0;
+  let seenKids = 0;
+  // Everything on the farm that moves or changes. Skipped while you're away somewhere else.
+  function updateFarm(t, { info, state, dormant, fuelFrac, night, wind, w }) {
     const high = camera.position.y > (highUp ? 15 : 17); // a little slack, so it never flickers between the two
     if (high !== highUp) { highUp = high; ground.setFar(high); beds.setFar(high); }
     ground.update(t, wind);
@@ -786,11 +777,80 @@ export function createScene(canvas) {
       p.s.scale.set(sz, sz, 1);
       p.s.material.opacity = a * (0.28 - night * 0.12);
     }
+  }
+  function render(info) {
+    const t = info.time / 1000;
+    const state = info.state;
+    lastState = state;
+    const dormant = state.fuel <= 0;
+    const fuelFrac = Math.max(0, Math.min(1, state.fuel / FUEL_MAX_H));
+    lightAt(info.hour, L);
+    const night = L.night;
+    const w = weatherAt(info.now, forcedWeather);
+    lastWeather = w;
+    const away = area ? area.air : null; // a place can keep its own light: it's always the same time down a mine
+    const wind = (0.8 + 0.35 * Math.sin(t * 0.13) + 0.15 * Math.sin(t * 0.47)) * w.wind;
+
+    // Sun by day, moonlight by night (from the same side, so shadows stay sensible).
+    const h = info.hour;
+    const dayK = (h - 5.6) / (19.4 - 5.6);
+    const sunUp = dayK > 0 && dayK < 1;
+    const ang = sunUp ? dayK * Math.PI : ((h + 24 - 19.4) % 24) / 10.2 * Math.PI;
+    const elev = sunUp ? Math.sin(ang) : -0.2;
+    dir.set(-Math.cos(ang) * 0.9, elev * 0.8, -0.45).normalize();
+    const lightDir = dir.clone();
+    lightDir.y = Math.max(0.12, lightDir.y);
+    if (!sunUp) lightDir.set(0.4, 0.75, 0.3).normalize();
+    sun.position.copy(SHADOW_CENTRE).addScaledVector(lightDir, 70);
+    sun.color.copy(L.sun);
+    sun.intensity = L.sunI * (1 - w.sunDim);
+    // Cloud and dust soften shadows: less direct sun, more sky light.
+    hemi.color.copy(L.hemiS).lerp(cA.set('#b8b4ac'), w.cloudDark * 0.5 * (1 - night));
+    hemi.groundColor.copy(L.hemiG);
+    hemi.intensity = L.hemiI * (1 + w.sunDim * 0.45);
+    // An odd sky colours the land under it too: green under the lights, warm under two suns.
+    if (w.odd) {
+      const { sky: skyCol, aurora, sun2 } = ODD[w.odd.id].look;
+      hemi.color.lerp(cA.set(skyCol), w.odd.k * (aurora || sun2 ? 0.8 : 0.35));
+      if (aurora || sun2) hemi.intensity *= 1 + w.odd.k * (aurora ? 0.25 + night * 0.9 : 0.5);
+    }
+    dustCol.copy(cA.set('#c8703e')).lerp(L.fog, 0.35).multiplyScalar(1 - night * 0.75);
+    scene.fog.color.copy(L.fog).lerp(cB.set('#b8b2ac').multiplyScalar(1 - night * 0.8), w.cloudDark * 0.35).lerp(dustCol, w.dust * 0.8);
+    if (w.odd) scene.fog.color.lerp(cA.set(ODD[w.odd.id].look.sky).multiplyScalar(1 - night * 0.8), w.odd.k * ODD[w.odd.id].look.k * 1.2);
+    if (dormant) scene.fog.color.lerp(cA.set('#b89a7a'), 0.4);
+    scene.fog.near = dormant ? 22 : 30 - w.haze * 18;
+    scene.fog.far = 420 - w.haze * 300 - w.dust * 60;
+    if (away && away.fog) {
+      scene.fog.color.set(away.fog);
+      scene.fog.near = away.near;
+      scene.fog.far = away.far;
+      hemi.color.set(away.hemiS);
+      hemi.groundColor.set(away.hemiG);
+      hemi.intensity = away.hemiI;
+      sun.color.set(away.sun);
+      sun.intensity = away.sunI;
+      sun.position.copy(SHADOW_CENTRE).addScaledVector(lightDir.set(...away.dir).normalize(), 40);
+    }
+    groundCol.copy(L.hemiG);
+    sky.update({ dir, night, sunCol: L.sun, time: t, camera, groundCol, weather: w, dustCol, now: info.now });
+    // There's no sky down a mine.
+    oddSky.update({ t, weather: away && away.fog ? { ...w, odd: null } : w, camera, target: controls.target, night, height: vh * renderer.getPixelRatio(), now: info.now });
+    distance.update({ horizon: scene.fog.color, night, sun: L.sun, t, dust: w.dust });
+    if (area) {
+      // Anything that turned up on the farm since we left (Nell's model loads late) waits there.
+      if (scene.children.length !== seenKids) {
+        seenKids = scene.children.length;
+        for (const o of scene.children) if (o.visible && o !== area.root && o !== area.lights && !everywhere.has(o) && !o.userData.far) { hidden.push([o, true]); o.visible = false; }
+      }
+      town.kit.lampsUp(t, away && away.night !== undefined ? away.night : night);
+      area.update(t, { state, now: info.now, night, wind, weather: w, hour: info.hour, camera, dt: Math.min(0.1, t - lastAreaT) });
+      lastAreaT = t;
+    } else updateFarm(t, { info, state, dormant, fuelFrac, night, wind, w });
 
     // Spores, moths and dust drift.
-    const gritOn = w.dust > 0.3;
+    const gritOn = w.dust > 0.3 && !(away && away.fog);
     grit.pts.visible = gritOn;
-    for (const P of gritOn ? [sporesG, sporesP, moths, dust, grit] : [sporesG, sporesP, moths, dust]) {
+    for (const P of area ? (gritOn ? [dust, grit] : [dust]) : gritOn ? [sporesG, sporesP, moths, dust, grit] : [sporesG, sporesP, moths, dust]) {
       const n = P.seed.length;
       for (let i = 0; i < n; i++) {
         const s = P.seed[i];
@@ -830,7 +890,67 @@ export function createScene(canvas) {
     governor.tick(performance.now(), info.full !== false);
     // Dormant: the finishing pass drains the colour from the whole scene.
     const cutK = Math.max(0, 1 - (performance.now() - cutAt) / 260);
-    post.render(t, { night, dust: w.dust, dormant, cctv: camMode === 'fixed' && !focused ? 1 : 0, cut: cutK });
+    post.render(t, { night: away && away.night !== undefined ? away.night : night, dust: away && away.fog ? 0 : w.dust, dormant, cctv: camMode === 'fixed' && !focused ? 1 : 0, cut: cutK });
+  }
+
+  // ---------- further out: the creek, the mine and the lake (js/world/areas/) ----------
+  // A place is only fetched and built when somebody goes there. While you're away nothing on the
+  // farm is drawn or moved, so a place costs a phone less than the farm does, not more. The last
+  // place visited is kept, so popping back is instant; going somewhere else clears it out.
+  let area = null;
+  let kept = null;
+  const hidden = [];
+  let farmCam = { i: 0, mode: 'fixed' };
+  async function visit(id, state) {
+    if (area && area.id === id) return true;
+    if (!kept || kept.id !== id) {
+      const { createArea } = await import('./world/areas/index.js');
+      if (kept) { if (area === kept) leave(); kept.dispose(); kept = null; }
+      const next = await createArea(id, { T, kit: town.kit, gums: createGums, state });
+      // Get its materials ready before switching over, so nothing hitches on arrival.
+      const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
+      renderer.setRenderTarget(rt);
+      const compiled = renderer.compileAsync(next.root, camera, scene);
+      renderer.setRenderTarget(null);
+      await Promise.race([compiled, new Promise((ok) => setTimeout(ok, 6000))]).catch(() => {});
+      rt.dispose();
+      kept = next;
+    }
+    if (area) leave();
+    farmCam = { i: camIx, mode: camMode };
+    for (const o of scene.children) if (!everywhere.has(o) && !o.userData.far) { hidden.push([o, o.visible]); o.visible = false; }
+    if (kept.air && kept.air.fog) for (const o of scene.children) if (o.userData.far) { hidden.push([o, o.visible]); o.visible = false; }
+    area = kept;
+    seenKids = 0;
+    scene.environmentIntensity = area.air && area.air.env !== undefined ? area.air.env : 1;
+    scene.add(area.root, area.lights);
+    BOUND = area.bound;
+    SHADOW_CENTRE.copy(area.shadow);
+    sun.target.position.copy(SHADOW_CENTRE);
+    CAMS = area.cams;
+    camMode = 'fixed';
+    controls.enabled = false;
+    glide = null;
+    setCam(0);
+    renderer.shadowMap.needsUpdate = true;
+    return true;
+  }
+  function leave() {
+    if (!area) return;
+    scene.remove(area.root, area.lights);
+    area = null;
+    for (const [o, v] of hidden) o.visible = v;
+    hidden.length = 0;
+    scene.environmentIntensity = 1;
+    BOUND = FARM_BOUND;
+    SHADOW_CENTRE.copy(FARM_SHADOW);
+    sun.target.position.copy(SHADOW_CENTRE);
+    CAMS = FARM_CAMS;
+    glide = null;
+    camMode = farmCam.mode;
+    controls.enabled = camMode === 'free';
+    setCam(farmCam.i);
+    renderer.shadowMap.needsUpdate = true;
   }
 
   // For the private test tools: lets a test script move the camera.
@@ -853,7 +973,10 @@ export function createScene(canvas) {
     placeAt: (kind, id) => town.at(kind, id),
     burstPlace: (kind, id, colour) => { const p = town.at(kind, id); if (p) burstAt('build', p.x, p.y, p.z, colour || '#ffd890', 160); },
     camIndex: () => camIx,
-    camCount: CAMS.length,
+    get camCount() { return CAMS.length; },
+    visit, leave,
+    place: () => (area ? area.id : null),
+    burstThere: (kind, i, colour, n = 40) => { const p = area && area.at(kind, i); if (p) burstAt(kind === 'build' ? 'build' : 'harvest', p.x, p.y, p.z, colour, n); },
     camName: () => CAMS[camIx].name,
     camMode: () => camMode,
     setCamMode,

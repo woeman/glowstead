@@ -4,6 +4,8 @@
 // nothing about the rest of the game, so state.js can use it. What the machines actually do each hour,
 // and buying them, is in idle.js. Tested in tests/idle.test.mjs.
 
+import { areaSpeed, areaGlow, areaOrders } from './areas-state.js';
+
 // Levels go up for good (until the machines go down the line). lift: how much dearer each level is.
 export const WORKS = {
   rover: { name: 'The Rustler', base: 80, lift: 1.38,
@@ -69,15 +71,15 @@ export const fx = (s, k) => (s.fx && s.fx[k]) || 1;
 
 export const roverRate = (s, L = level(s, 'rover')) => ROVER_TILES * L * doubled(L) * (perk(s, 'sundown') ? 2 : 1) * fx(s, 'machines');
 export const vanRate = (s, L = level(s, 'van')) => VAN_GOODS * L * doubled(L) * fx(s, 'machines');
-export const speed = (s) => (1 + DRIP_EACH * level(s, 'drip')) * (perk(s, 'twodog') ? 1.1 : 1) * fx(s, 'grow');
+export const speed = (s) => (1 + DRIP_EACH * level(s, 'drip')) * (perk(s, 'twodog') ? 1.1 : 1) * fx(s, 'grow') * areaSpeed(s);
 export const bounty = (s) => 1 + HEAP_EACH * level(s, 'heap');
 export const plateRate = (s) => (1 + GRILL_EACH * level(s, 'grill')) * fx(s, 'plates');
 export const plateBonus = (s) => (perk(s, 'biscuit') ? 2 : 1);
-export const orderBonus = (s) => (perk(s, 'copper') ? 1.25 : 1) * fx(s, 'orders');
+export const orderBonus = (s) => (perk(s, 'copper') ? 1.25 : 1) * fx(s, 'orders') * areaOrders(s);
 export const windfallBonus = (s) => (perk(s, 'echo') ? 2 : 1);
 // What everything sells for, times this: Mabel's tuning, the towns down the line and a good name.
 export const glow = (s) => TUNE_EACH ** level(s, 'tune') * LINE_GLOW ** (s.works ? s.works.line : 0)
-  * (1 + GOODWILL_EACH * Math.floor(((s.town && s.town.goodwill) || 0) / 100)) * fx(s, 'glow');
+  * (1 + GOODWILL_EACH * Math.floor(((s.town && s.town.goodwill) || 0) / 100)) * fx(s, 'glow') * areaGlow(s);
 
 export function workCost(s, k, L = level(s, k)) {
   const W = WORKS[k];

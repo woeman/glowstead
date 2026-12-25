@@ -3,8 +3,10 @@
 // Pure logic, tested in tests/almanac.test.mjs. The screens are in almanac-ui.js.
 import { CROPS, CROP_ORDER, HYBRIDS, depthOf, mustFind } from './crops.js';
 import { MEALS } from './meals.js';
+import { AREA_CROPS, AREA_CROP_IDS } from './areas-data.js';
+import { canGrow } from './areas-state.js';
 
-export const FAMILY = { root: 'Roots', tuber: 'Tubers', gourd: 'Gourds', herb: 'Herbs', grain: 'Grains', legume: 'Legumes' };
+export const FAMILY = { root: 'Roots', tuber: 'Tubers', gourd: 'Gourds', herb: 'Herbs', grain: 'Grains', legume: 'Legumes', further: 'Further out' };
 export const known = (s, id) => !!CROPS[id] && (!mustFind(id) || !!s.town.found[id]);
 export const knownCount = (s) => CROP_ORDER.filter((id) => known(s, id)).length;
 export const mealCount = (s) => MEALS.filter((m) => s.town.meals[m.id]).length;
@@ -31,7 +33,8 @@ export function dishesWith(s, id) {
   return { cooked: all.filter((m) => s.town.meals[m.id]), more: all.filter((m) => !s.town.meals[m.id]).length };
 }
 // Dishes whose ingredients this farm has all met, so Dot's hint is worth reading.
-export const cookable = (s, m) => m.pot.every((id) => known(s, id));
+export const cookable = (s, m) => m.pot.every((id) => (AREA_CROPS[id] ? canGrow(s, id) : known(s, id)));
+export const furtherKnown = (s) => AREA_CROP_IDS.filter((id) => canGrow(s, id));
 
 // ---- asking Pru
 // She names one parent for a spark, then the other for two. The one the farm already knows comes first,

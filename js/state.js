@@ -2,6 +2,7 @@
 // Pure logic: no DOM here, so it can be tested in Node.
 import { CROPS, STRAYS } from './crops.js';
 import { emptyTown, cleanTown, studyForTown, dropIn, FOCUS_PER_ANSWER } from './town-state.js';
+import { emptyAreas, cleanAreas, bringHome } from './areas-state.js';
 import { emptyWorks, cleanWorks, running, speed, bounty, glow, plateRate, plateBonus, fx } from './works.js';
 import { spellKind } from './weather.js';
 import { EPOCH, weekFx } from './calendar.js';
@@ -188,6 +189,7 @@ export function newState(t) {
     econ: emptyEcon(t),
     hazards: true,
     town: emptyTown(t),
+    areas: emptyAreas(),
     works: emptyWorks(t),
   };
 }
@@ -361,6 +363,8 @@ export function simulate(s, t) {
     a = b;
   }
 
+  // The flying fox, the skips and the land yacht, if they're up (areas-state.js).
+  result.further = bringHome(s, t, bounty(s));
   s.fx = weekFx(s, t);
   s.fuel = FUEL_MAX_H;
   weekly(s, t, result);
@@ -710,6 +714,7 @@ export function parseSave(text) {
   if (typeof merged.cash !== 'number') merged.cash = START_CASH;
   if (merged.hazards == null) merged.hazards = true;
   merged.town = cleanTown(s.town, merged.lastSim || merged.created);
+  merged.areas = cleanAreas(s.areas, merged.lastSim || merged.created);
   merged.works = cleanWorks(s.works, merged.lastSim || merged.created);
   // The picker and the market runner (hired hands, until v1.4) are machines now: a farm that had them
   // gets the machines that do their jobs, well along, and stops paying wages.
@@ -843,8 +848,9 @@ export function formatDuration(h) {
   if (h < 1 / 60) return 'moments';
   if (h < 1) return `${Math.round(h * 60)} min`;
   if (h < 24) {
-    const hh = Math.floor(h);
-    const mm = Math.round((h - hh) * 60);
+    const all = Math.round(h * 60); // whole minutes first, so 7.999 hours is 8 h and not 7 h 60 min
+    const hh = Math.floor(all / 60);
+    const mm = all % 60;
     return mm && hh < 10 ? `${hh} h ${mm} min` : `${Math.round(h)} h`;
   }
   const totalH = Math.round(h);

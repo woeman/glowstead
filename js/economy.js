@@ -8,6 +8,7 @@ import {
   emptyEcon, dayKey, studyDays, cashRate, loanRate, pestFamily, PESTS, SEASONS, book, INCOME, COSTS, WEEK, weekStart, isRipe,
 } from './state.js';
 import { glow } from './works.js';
+import { AREA_CROPS } from './areas-data.js';
 
 // Everything that can sit in the crate, with its usual price.
 const MADE = {
@@ -21,6 +22,7 @@ const MADE = {
 };
 export function good(id) {
   if (CROPS[id]) return { name: CROPS[id].name, price: CROPS[id].price, glow: CROPS[id].glow };
+  if (AREA_CROPS[id]) return { name: AREA_CROPS[id].name, price: AREA_CROPS[id].price, glow: AREA_CROPS[id].glow };
   return MADE[id] || { name: id, price: 1, glow: '#ffffff' };
 }
 

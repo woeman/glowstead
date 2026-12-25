@@ -863,6 +863,21 @@ export function createTown(scene, T, { plantOf, plantVersion }) {
   flies.frustumCulled = false;
   root.add(flies);
 
+  // Lamps, windows and neon come up as it gets dark (the places further out use the same materials).
+  function lampsUp(t, night) {
+    M.window.emissiveIntensity = night * 0.42;
+    M.bulb.emissiveIntensity = 0.35 + night * 2.4;
+    M.neon.emissiveIntensity = 0.4 + night * 1.8;
+    M.neonG.emissiveIntensity = 0.5 + night * 2.2;
+    M.coals.emissiveIntensity = 0.9 + 0.25 * Math.sin(t * 5) * Math.sin(t * 2.3) + night * 0.8;
+    M.pumpkin.emissiveIntensity = 0.04 + night * 0.35;
+    M.water.emissiveIntensity = 0.12 + night * 0.7;
+    M.lavender.emissiveIntensity = 0.1 + night * 0.6;
+    M.petal.emissiveIntensity = 0.12 + night * 0.2;
+    M.lamp.opacity = night * 0.34;
+    for (const s of signs) s.emissiveIntensity = night * s.userData.lit * 0.6;
+    for (const m of Object.values(prodMats)) m.emissiveIntensity = 0.1 + night * 0.6;
+  }
   const outBack = (k) => 1 + 2.2 * (k - 1) ** 3 + 1.2 * (k - 1) ** 2;
   let lastT = 0;
   function update(t, { state, now, night, wind, age, forestOn }) {
@@ -879,18 +894,7 @@ export function createTown(scene, T, { plantOf, plantVersion }) {
     }
     for (const [o, axis, sp] of spin) o.rotation[axis] += dt * sp * (axis === 'z' ? wind : 1);
     for (const G of giants.values()) for (const im of G.group.children) { const m = im.material; if (m.emissive) m.emissiveIntensity = (m.userData.from.emissiveIntensity || 0) * 0.32; }
-    M.window.emissiveIntensity = night * 0.42;
-    M.bulb.emissiveIntensity = 0.35 + night * 2.4;
-    M.neon.emissiveIntensity = 0.4 + night * 1.8;
-    M.neonG.emissiveIntensity = 0.5 + night * 2.2;
-    M.coals.emissiveIntensity = 0.9 + 0.25 * Math.sin(t * 5) * Math.sin(t * 2.3) + night * 0.8;
-    M.pumpkin.emissiveIntensity = 0.04 + night * 0.35;
-    M.water.emissiveIntensity = 0.12 + night * 0.7;
-    M.lavender.emissiveIntensity = 0.1 + night * 0.6;
-    M.petal.emissiveIntensity = 0.12 + night * 0.2;
-    M.lamp.opacity = night * 0.34;
-    for (const s of signs) s.emissiveIntensity = night * s.userData.lit * 0.6;
-    for (const m of Object.values(prodMats)) m.emissiveIntensity = 0.1 + night * 0.6;
+    lampsUp(t, night);
     flies.visible = forestOn && state.town.forest.length > 0;
     if (flies.visible) {
       const n = Math.min(fn, 14 + state.town.forest.length * 6);
@@ -907,5 +911,7 @@ export function createTown(scene, T, { plantOf, plantVersion }) {
     const size = kind === 'site' ? { hall: 9, bath: 9, station: 9, pump: 8, stall: 4.5, kitchen: 3.2, bench: 6 }[id] || 7 : kind === 'giant' ? 9 : kind === 'guest' ? 5.4 : kind === 'show' ? 9.5 : id === 'north' || id === 'townsquare' ? 5 : 3.4;
     return { x: p[0], y: heightAt(p[0], p[1]), z: p[1], ry: kind === 'giant' ? -Math.PI / 2 : p[2], size };
   }
-  return { update, at, signs };
+  // The materials and the building helpers, lent to the places further out (js/world/areas/).
+  const kit = { M, std, add, block, stick, ball, sheet, sign, halo, pool, pot, lampsUp };
+  return { update, at, signs, kit };
 }
