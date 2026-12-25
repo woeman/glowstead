@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { bakeGroup, contactShadow, rng, canvasTex } from './util.js';
 
 export const GUEST_AT = [-8.4, -43.4, -Math.PI / 2 + 0.12]; // facing the road
-export const SHOW_AT = [-43, -42, Math.PI / 2];
+export const SHOW_AT = [-43, -42, -0.1]; // facing south, clear of the radio mast and the old ruin
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
@@ -33,8 +33,7 @@ export function createVisitors(kit) {
     }
     return out;
   }
-  function wheel(g, x, z, r = 0.38) {
-    const side = Math.sign(z) || 1;
+  function wheel(g, x, z, side, r = 0.38) {
     for (const [rad, w, m, o] of [[r, 0.2, tyre, 0], [r * 0.58, 0.05, M.cream, 0.1], [r * 0.26, 0.05, chrome, 0.13]]) { const c = add(g, new THREE.CylinderGeometry(rad, rad, w, 20), m, x, r, z + side * o); c.rotation.x = Math.PI / 2; }
   }
   const pane = (g, w, h, x, y, z, ry = 0) => { const p = add(g, new THREE.PlaneGeometry(w, h), M.window, x, y, z, ry); p.castShadow = false; return p; };
@@ -48,7 +47,7 @@ export function createVisitors(kit) {
     body(g, [[-1.75, 0.5], [0, 0.5], [0, 2.0], [-0.72, 2.02], [-1.06, 1.36], [-1.75, 1.22]], w - 0.12, cab, { x: c, z, r: 0.12 });
     for (const s of [-1, 1]) {
       pane(g, 0.62, 0.52, c - 0.42, 1.6, z + s * (w / 2 - 0.05), s < 0 ? Math.PI : 0);
-      wheel(g, c - 1.1, z + s * (w / 2 - 0.08)); wheel(g, x + rear - 1.1, z + s * (w / 2 - 0.08));
+      wheel(g, c - 1.1, z + s * (w / 2 - 0.04), s); wheel(g, x + rear - 1.1, z + s * (w / 2 - 0.04), s);
       ball(g, 0.13, M.bulb, c - 1.84, 0.95, z + s * 0.62, 1, 10);
     }
     const ws = pane(g, 1.5, 0.66, c - 0.99, 1.7, z, -Math.PI / 2); ws.rotation.x = 0; ws.rotation.z = 0;
@@ -64,7 +63,7 @@ export function createVisitors(kit) {
     for (const a of [-1.15, 1.15]) { block(g, 0.95, 0.72, 0.03, M.cream, x + a, 1.68, f - 0.01); pane(g, 0.8, 0.58, x + a, 1.68, f + 0.02); }
     block(g, 0.68, 1.5, 0.04, bottom, x, 1.36, f); ball(g, 0.04, M.brass, x + 0.24, 1.35, f + 0.04, 1, 8);
     block(g, 0.7, 0.16, 0.35, M.timber, x, 0.24, f + 0.25);
-    wheel(g, x + 0.9, f - 0.1); wheel(g, x + 0.9, z - 0.9);
+    wheel(g, x + 0.9, f - 0.02, 1); wheel(g, x + 0.9, z - 0.98, -1);
     stick(g, V(x - l / 2, 0.6, z), V(x - l / 2 - 1.0, 0.5, z), 0.05, M.dark, 6); stick(g, V(x - l / 2 - 0.8, 0.5, z), V(x - l / 2 - 0.8, 0, z), 0.04, M.steel, 6);
     contactShadow(g, x, z, l / 2 + 0.5, 1.4, 0.55);
     return f;
@@ -160,7 +159,7 @@ export function createVisitors(kit) {
     },
     circus(g) {
       tent(g, 2.5, 1.9, 4.6, 0.7, -0.9);
-      sign(g, 2.3, 0.62, [['THE SMALLEST CIRCUS', 0.32], ['IN THE WORLD', 0.32]], { bg: '#22406a', ink: '#ffe09a', x: 0.7, y: 2.35, z: 2.02, lit: true });
+      sign(g, 2.6, 0.62, [['THE SMALLEST CIRCUS', 0.27], ['IN THE WORLD', 0.32]], { bg: '#22406a', ink: '#ffe09a', x: 0.7, y: 2.35, z: 2.02, lit: true });
       for (const x of [-0.3, 1.7]) stick(g, V(x, 0, 2.0), V(x, 2.7, 2.0), 0.04, M.brass);
       // Ticket box, the strongman's weights, and a stand for a goat.
       block(g, 0.85, 1.9, 0.8, M.red, -2.8, 0.98, 1.2); block(g, 0.98, 0.1, 0.94, M.brass, -2.8, 1.98, 1.2); add(g, new THREE.CircleGeometry(0.24, 18), M.dark, -2.8, 1.3, 1.61); sign(g, 0.7, 0.3, [['TICKETS', 0.5]], { bg: '#f4e6c4', ink: '#7a2a20', x: -2.8, y: 1.72, z: 1.62 });
@@ -173,7 +172,7 @@ export function createVisitors(kit) {
       const blue = paint('#3f86bf');
       body(g, [[-3.9, 0.55], [3.8, 0.55], [3.85, 2.5], [3.5, 2.85], [-3.3, 2.85], [-3.8, 2.3], [-3.95, 1.3]], 2.2, blue, { x: 0, z: -1.0, r: 0.16 });
       block(g, 7.5, 0.34, 2.24, M.cream, 0, 1.12, -1.0); block(g, 6.6, 0.1, 1.7, M.cream, 0, 2.96, -1.0);
-      for (const s of [-1, 1]) { for (let k = 0; k < 6; k++) pane(g, 0.86, 0.72, -2.3 + k * 1.02, 1.98, -1.0 + s * 1.125, s < 0 ? Math.PI : 0); for (const x of [-2.7, 2.5]) wheel(g, x, -1.0 + s * 1.0, 0.44); ball(g, 0.15, M.bulb, -3.96, 0.92, -1.0 + s * 0.7, 1, 10); }
+      for (const s of [-1, 1]) { for (let k = 0; k < 6; k++) pane(g, 0.86, 0.72, -2.3 + k * 1.02, 1.98, -1.0 + s * 1.125, s < 0 ? Math.PI : 0); for (const x of [-2.7, 2.5]) wheel(g, x, -1.0 + s * 1.04, s, 0.44); ball(g, 0.15, M.bulb, -3.96, 0.92, -1.0 + s * 0.7, 1, 10); }
       pane(g, 1.8, 0.86, -3.96, 1.94, -1.0, -Math.PI / 2);
       sign(g, 5.2, 0.32, [['WRONG TURN COACH TOURS', 0.72]], { bg: '#f0dfb8', ink: '#24507a', x: 0, y: 1.12, z: 0.13, frame: false });
       for (let k = 0; k < 5; k++) block(g, 0.5 + (k % 2) * 0.2, 0.3, 0.8, [M.leather, M.red, M.navy, M.green, M.leather][k], -1.6 + k * 0.8, 3.15, -1.0);
@@ -194,7 +193,7 @@ export function createVisitors(kit) {
       // A rack of everything with an edge.
       table(g, -1.9, 0.5, 1.7, 0.7); block(g, 2.0, 1.0, 0.06, M.timber, -1.9, 1.55, 0.1); for (let k = 0; k < 9; k++) { const x = -2.72 + k * 0.2; const h = 0.3 + (k % 4) * 0.1; block(g, 0.08, h, 0.012, chrome, x, 1.62, 0.15); block(g, 0.06, 0.16, 0.03, M.leather, x, 1.62 + h / 2 + 0.07, 0.15); }
       for (let k = 0; k < 4; k++) block(g, 0.24, 0.01, 0.05, chrome, -2.4 + k * 0.34, 0.8, 0.55, k * 0.4);
-      board(g, 0.2, 2.8, 1.9, 0.66, [['SHARPENED', 0.36], ['mind the sign', 0.24]], { bg: '#3a4a50' });
+      board(g, 3.1, 1.8, 1.7, 0.6, [['SHARPENED', 0.36], ['mind the sign', 0.24]], { bg: '#3a4a50' });
       halo(g, 1.4, 0.2, 1.9, 0.4); pool(g, 2.8, 0.2, 1.2);
     },
     ida(g) {
@@ -274,10 +273,10 @@ export function createVisitors(kit) {
       const red = paint('#b04028');
       body(g, [[-3.1, 0.55], [3.2, 0.55], [3.2, 2.4], [2.9, 2.65], [-2.2, 2.65], [-2.4, 1.5], [-3.1, 1.3]], 2.1, red, { x: 0.2, z: -1.2, r: 0.16 });
       block(g, 5.4, 0.16, 2.14, M.cream, 0.5, 1.42, -1.2);
-      for (const s of [-1, 1]) { for (let k = 0; k < 5; k++) pane(g, 0.78, 0.64, -1.4 + k * 0.96, 1.98, -1.2 + s * 1.075, s < 0 ? Math.PI : 0); for (const x of [-2.1, 2.3]) wheel(g, x, -1.2 + s * 0.96, 0.42); }
+      for (const s of [-1, 1]) { for (let k = 0; k < 5; k++) pane(g, 0.78, 0.64, -1.4 + k * 0.96, 1.98, -1.2 + s * 1.075, s < 0 ? Math.PI : 0); for (const x of [-2.1, 2.3]) wheel(g, x, -1.2 + s * 1.0, s, 0.42); }
       // Bonnet up, and a wisp of steam that has been there since Tuesday.
       const bon = block(g, 0.85, 0.05, 1.7, red, -2.62, 1.86, -1.2); bon.rotation.z = -0.95; stick(g, V(-2.9, 1.3, -0.6), V(-2.85, 1.98, -0.6), 0.015, chrome, 5); block(g, 0.6, 0.3, 1.2, M.dark, -2.65, 1.3, -1.2);
-      sign(g, 3.6, 0.36, [['THE FLAT BATTERY BRASS BAND', 0.6]], { bg: '#f0dfb8', ink: '#7a2a18', x: 0.7, y: 1.02, z: -0.12 });
+      sign(g, 3.6, 0.36, [['THE FLAT BATTERY BRASS BAND', 0.6]], { bg: '#f0dfb8', ink: '#7a2a18', x: 0.6, y: 2.98, z: -0.5 });
       M.brass.side = THREE.DoubleSide;
       // Tubas on their chairs, the big drum, and music stands.
       [[-2.3, 1.5], [-1.1, 1.9], [1.5, 1.9], [2.7, 1.5]].forEach(([x, z], k) => { chair(g, x, z, x > 0 ? -0.35 : 0.35, M.dark); const t = new THREE.Group(); t.position.set(x, 0.55, z + 0.02); t.rotation.y = (k % 2 ? 0.5 : -0.4); g.add(t); add(t, new THREE.TorusGeometry(0.2, 0.05, 8, 20), M.brass, 0, 0.24, 0); add(t, new THREE.TorusGeometry(0.12, 0.035, 8, 16), M.brass, 0.05, 0.22, 0.06); add(t, new THREE.LatheGeometry([[0.05, 0], [0.06, 0.3], [0.1, 0.5], [0.2, 0.64], [0.32, 0.7]].map(([a, b]) => new THREE.Vector2(a, b)), 20), M.brass, -0.16, 0.24, 0); stick(g, V(x, 0, z + 0.75), V(x, 0.95, z + 0.75), 0.015, chrome, 5); const p = block(g, 0.42, 0.3, 0.015, M.cream, x, 1.08, z + 0.75); p.rotation.x = 0.35; });
@@ -305,12 +304,22 @@ export function createVisitors(kit) {
   // A ridge tent.
   function tarp(g, w, h, x, z, mat) {
     const d = 2.4;
-    for (const s of [-1, 1]) { const L = Math.hypot(w / 2 + 0.25, h); const p = add(g, new THREE.PlaneGeometry(L, d, 6, 1), mat, x + s * (w / 4 + 0.12), h / 2, z); const q = p.geometry.attributes.position; for (let i = 0; i < q.count; i++) q.setZ(i, -0.12 * Math.sin(((q.getX(i) / L) + 0.5) * Math.PI)); p.geometry.computeVertexNormals(); p.rotation.set(-Math.PI / 2, s * Math.atan2(h, w / 2 + 0.25), 0); }
+    const half = w / 2 + 0.25;
+    const canvas = new THREE.PlaneGeometry(2, d, 16, 6);
+    canvas.rotateX(-Math.PI / 2);
+    const q = canvas.attributes.position;
+    for (let i = 0; i < q.count; i++) {
+      const across = q.getX(i); // -1 to 1, over the ridge; the cloth sags a little between ropes
+      const off = Math.abs(across);
+      q.setXYZ(i, across * half, h * (1 - off) - 0.16 * Math.sin(off * Math.PI) - 0.05 * Math.cos((q.getZ(i) / d) * Math.PI), q.getZ(i));
+    }
+    canvas.computeVertexNormals();
+    add(g, canvas, mat, x, 0.06, z);
     stick(g, V(x, 0, z + d / 2), V(x, h + 0.2, z + d / 2), 0.04, M.timber); stick(g, V(x, 0, z - d / 2), V(x, h + 0.2, z - d / 2), 0.04, M.timber); stick(g, V(x, h, z - d / 2), V(x, h, z + d / 2), 0.03, M.timber);
     contactShadow(g, x, z, w * 0.62, d * 0.7, 0.5);
   }
   function mapMat() {
-    return made.map || (made.map = std({ map: canvasTex(256, 140, (c, w, h) => { c.fillStyle = '#ecdfb8'; c.fillRect(0, 0, w, h); const R = rng(9); c.strokeStyle = 'rgba(140,100,50,.55)'; for (let k = 0; k < 16; k++) { c.beginPath(); const y = R() * h; c.moveTo(0, y); for (let x = 0; x <= w; x += 16) c.lineTo(x, y + Math.sin(x * 0.03 + k) * 14); c.stroke(); } c.strokeStyle = '#b03a2c'; c.lineWidth = 2; c.beginPath(); c.moveTo(20, h); c.lineTo(110, 60); c.lineTo(w, 30); c.stroke(); c.clearRect(140, 60, 60, 46); c.fillStyle = '#fffbe8'; c.fillRect(140, 60, 60, 46); c.fillStyle = '#5a4a30'; c.font = 'italic 10px serif'; c.fillText('nothing', 153, 86); }) }));
+    return made.map || (made.map = std({ map: canvasTex(256, 140, (c, w, h) => { c.fillStyle = '#ecdfb8'; c.fillRect(0, 0, w, h); const R = rng(9); c.strokeStyle = 'rgba(120,80,30,.9)'; for (let k = 0; k < 16; k++) { c.beginPath(); const y = R() * h; c.moveTo(0, y); for (let x = 0; x <= w; x += 16) c.lineTo(x, y + Math.sin(x * 0.03 + k) * 14); c.stroke(); } c.strokeStyle = '#b03a2c'; c.lineWidth = 2; c.beginPath(); c.moveTo(20, h); c.lineTo(110, 60); c.lineTo(w, 30); c.stroke(); c.clearRect(140, 60, 60, 46); c.fillStyle = '#fffbe8'; c.fillRect(140, 60, 60, 46); c.fillStyle = '#5a4a30'; c.font = 'italic 10px serif'; c.fillText('nothing', 153, 86); }) }));
   }
   function poleMat() {
     return made.pole || (made.pole = std({ roughness: 0.25, map: canvasTex(64, 128, (c, w, h) => { c.fillStyle = '#f6efe0'; c.fillRect(0, 0, w, h); ['#c23430', '#f6efe0', '#2f58a8', '#f6efe0'].forEach((col, k) => { c.fillStyle = col; for (let y = -w; y < h + w; y += 64) { c.beginPath(); c.moveTo(0, y + k * 16); c.lineTo(w, y + k * 16 - 64); c.lineTo(w, y + k * 16 - 48); c.lineTo(0, y + k * 16 + 16); c.fill(); } }); }) }));
@@ -346,7 +355,9 @@ export function createVisitors(kit) {
     const veg = ['#e87a1c', '#c8406a', '#8ac04a', '#e0c46a', '#a060c8', '#f0b83a', '#5ab0a0'];
     [[-1.0, 2.9], [1.6, 3.5], [4.4, 3.2]].forEach(([x, z], i) => { table(g, x, z, 2.1, 0.8, M.white); for (let k = 0; k < 5; k++) { const r = 0.13 + ((k * 7 + i * 3) % 4) * 0.03; const c = veg[(k * 2 + i) % 7]; produce(g, x - 0.8 + k * 0.4, 0.79 + r * 0.9, z, r, c, k % 3 === 1 ? 1.5 : 0.85); add(g, new THREE.ConeGeometry(0.05, 0.16, 6), M.leaf, x - 0.8 + k * 0.4, 0.84 + r * (k % 3 === 1 ? 2.5 : 1.75), z); block(g, 0.14, 0.09, 0.01, M.cream, x - 0.8 + k * 0.4, 0.85, z + 0.34); } });
     ball(g, 0.95, M.pumpkin, -3.6, 0.7, 2.6, 0.78, 26); stick(g, V(-3.6, 1.38, 2.6), V(-3.45, 1.7, 2.65), 0.09, M.leaf, 7); contactShadow(g, -3.6, 2.6, 1.3, 1.2, 0.5);
-    const ros = V(-3.1, 1.2, 3.42); add(g, new THREE.CircleGeometry(0.2, 18), paint('#2f62b8'), ros.x, ros.y, ros.z, 0.45); add(g, new THREE.CircleGeometry(0.1, 14), M.cream, ros.x + 0.01, ros.y, ros.z + 0.02, 0.45);
+    // Its blue ribbon, on a stake: pinned to the pumpkin itself it looked like an eye.
+    stick(g, V(-5.0, 0, 3.2), V(-5.0, 1.0, 3.2), 0.03, M.timber, 6); block(g, 0.5, 0.36, 0.03, M.cream, -5.0, 1.0, 3.22);
+    const blue = paint('#2f62b8', { roughness: 0.7 }); add(g, new THREE.CircleGeometry(0.15, 18), blue, -5.0, 1.04, 3.25); add(g, new THREE.CircleGeometry(0.07, 14), M.cream, -5.0, 1.04, 3.26); for (const a of [-0.05, 0.05]) block(g, 0.06, 0.24, 0.01, blue, -5.0 + a, 0.84, 3.25);
     // Fairy floss, bunting and lights all round.
     block(g, 1.4, 1.0, 0.9, M.pink, 7.2, 0.55, 1.0); for (const s of [-0.65, 0.65]) stick(g, V(7.2 + s, 1, 0.7), V(7.2 + s, 2.2, 0.7), 0.03, M.white, 6); const top = add(g, new THREE.PlaneGeometry(1.8, 1.3), M.stripe, 7.2, 2.28, 0.9); top.rotation.x = -Math.PI / 2 + 0.2; for (let k = 0; k < 4; k++) { stick(g, V(6.8 + k * 0.26, 1.05, 1.2), V(6.8 + k * 0.26, 1.35, 1.2), 0.012, M.cream, 4); ball(g, 0.14, paint('#ffb0d4', { roughness: 1, metalness: 0 }), 6.8 + k * 0.26, 1.46, 1.2, 1.15, 10); } sign(g, 1.2, 0.36, [['FAIRY FLOSS', 0.55]], { bg: '#f8e0e8', ink: '#a83a70', x: 7.2, y: 0.62, z: 1.46 });
     const posts = [[-6.8, 4.6], [-2.4, 5.4], [2.8, 5.6], [7.8, 4.4]].map(([x, z]) => { stick(g, V(x, 0, z), V(x, 3.0, z), 0.05, M.timber); return V(x, 2.95, z); });

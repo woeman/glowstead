@@ -26,3 +26,9 @@ Check here before writing anything (papers, lessons, new towns) that mentions th
 - **Viv:** her great-aunt Connie Vance's unfinished film shows the town in 1959, with Nell in it.
 - **Stan Whitlow:** a stationmaster for twenty-two years with no train, who has never been on one. The driver is Col.
 - The town is forty-one people and a dog.
+
+## Visitors and Winifred (v1.5, `js/weeks/`)
+- They come through once in twelve weeks and stay at the Galah. None of them lives here, so none counts in the forty-one.
+- **Odette** travels with eleven hives. **Bernard Tull** tunes pianos, gates and bells. **Marguerite** runs the smallest circus in the world. **Gordon** drives Wrong Turn Coach Tours, thirty-one passengers. **Ferdie** sharpens things from a bicycle. **Captain Ida Plume** flies a balloon and can't always land it.
+- **Mr Percival Locke** is from the Department of Maps, which says the town isn't there. **Dr Yasmin** has a telescope on a caravan. **Luigi** is the barber, of Luigi & Sons. **Walter** finds water whether he wants to or not. **The Flat Battery** is a brass band whose bus won't start. **Harriet** drives the travelling library.
+- **Winifred Abernathy** had the farm before the player, and sends the parcels. Her notes are in `js/weeks/parcels.js`.

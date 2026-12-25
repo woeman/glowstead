@@ -133,7 +133,7 @@ export function createOddSky(scene) {
     // Round the spot in front of the camera, from the ground up.
     u.mid.value.copy(target).sub(camera.position).clampLength(0, 20).add(camera.position);
     u.mid.value.y = Math.max(-1, Math.min(u.mid.value.y, camera.position.y) - BOX[1] * 0.55);
-    if (L.aurora) { aurora.visible = true; aurora.position.copy(camera.position); au.time.value = t % 3600; au.amount.value = k * (0.32 + night * 0.75); }
+    if (L.aurora) { aurora.visible = true; aurora.position.copy(camera.position); au.time.value = t % 3600; au.amount.value = k * (0.12 + night * 0.24); }
     if (L.sun2) {
       // It sets over the paddocks to the north, slowly, and starts again.
       const s = (now / 3600000) % 1;

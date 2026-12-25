@@ -38,7 +38,7 @@ export function createWeeks(ctx, h) {
   }
   function step(s) {
     const n = s.town.wk.step;
-    return `<article class="tw-order ready wk-step"><header><span class="wk-box" aria-hidden="true"></span><div><b>${n === 1 ? 'A parcel on the step' : `${n} parcels on the step`}</b><span>${esc(K.nextParcel(s).label)}</span></div></header><footer><span class="muted">They keep.</span>${btn('parcel', '', 'Open it')}</footer></article>`;
+    return `<article class="tw-order ready wk-parcel"><header><span class="wk-box" aria-hidden="true"></span><div><b>${n === 1 ? 'A parcel on the step' : `${n} parcels on the step`}</b><span>${esc(K.nextParcel(s).label)}</span></div></header><footer><span class="muted">They keep.</span>${btn('parcel', '', 'Open it')}</footer></article>`;
   }
   function guests(s, t) {
     const list = [...s.town.wk.guests].reverse();
@@ -62,7 +62,7 @@ export function createWeeks(ctx, h) {
     const o = oddOf(weekIndex(t));
     const on = oddAt(t);
     const W = on ? K.ODD[on] : null;
-    const line = W ? `<b>${W.icon} ${esc(W.name)}</b><span>${esc(W.quip)}</span><span class="tw-perk">${esc(W.does)}</span><small>Easing in about ${formatDuration((o.to - t) / HOUR)}.</small>`
+    const line = W ? `<b>${W.icon} ${esc(W.name)}</b><span>${esc(W.quip)}</span><span class="tw-perk">${esc(W.does)}</span><small>Easing in about ${formatDuration((o.to - t) / HOUR)}.</small>${btn('look', 'sky:now', 'Look up')}`
       : t < o.from ? `<b>Something odd on ${dayName(o.from)}</b><span>The bureau says to expect weather, and won’t be drawn on what sort.</span>`
         : `<b>${K.ODD[o.id].icon} ${esc(K.ODD[o.id].name)}, ${dayName(o.from)}</b><span>That was this week’s. Nell’s written it up: “${esc(K.ODD[o.id].book)}”</span>`;
     return `<h3>Odd weather</h3><div class="wk-sky${on ? ' on' : ''}">${line}</div>`;
