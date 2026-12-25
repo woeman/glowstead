@@ -1,4 +1,4 @@
-// The papers' stories about the places further out (v1.5): a road opened, something put up, and a place
+// The papers' stories about the places further out (v1.6): a road opened, something put up, and a place
 // with nothing left to find. Each runs on the day it happened, like the town's (paper-farm.js uses this).
 // The people and the facts are in docs/stories.md.
 import { DAY } from './paper-util.js';

@@ -27,7 +27,7 @@ Check here before writing anything (papers, lessons, new towns) that mentions th
 - **Stan Whitlow:** a stationmaster for twenty-two years with no train, who has never been on one. The driver is Col.
 - The town is forty-one people and a dog. The six below are among the forty-one; they just don't come in much.
 
-## Further out (v1.5; words in `js/stories/further.js`, places in `js/areas-data.js`)
+## Further out (v1.6; words in `js/stories/further.js`, places in `js/areas-data.js`)
 - **Tilly Quill** (the creek): poles a punt over a creek you can step across; nine minutes, with a biscuit. She ran the big ferry at Halcyon Heads after her dad, until the bridge. Its bell, off the Meridian Queen, came back to her. Old Cliff rides at ten past two every day and never gets off. The council's plank became a bench for the queue.
 - **Reg Moss** (the creek): has counted frogs since March 1988 for a Department that closed in 1991. Dr Amina Shah found his thirty-eight boxes in a university basement. Frog number forty-one turns out to be a new kind, and is named after him.
 - **Nance Dillon** (the mine): thirty years a window dresser on the coast; prefers the dark; reads aloud to the mushrooms. Hadn't been up in daylight since 2019 until Viv's picture hall and then a sunrise. Call her Nance, not Mrs or Miss.
@@ -35,3 +35,9 @@ Check here before writing anything (papers, lessons, new towns) that mentions th
 - **Captain Flo Marsh** (the lake): skipper of the Perhaps, on a lake dry since 1974. Fifty-one years a sailor who had never seen the sea; Stan gave her the ticket. Her galah is Bosun.
 - **Ned Sparrow** (the lake): rakes salt and races a three-seater sofa. His sister Peg beat him in 1996 while asleep on it (78 km/h). Now they race it together (81).
 - The mine closed in 1894. Harold Pratt went down in 1911 to prove a point, came up for tea, and drew the opal wall in the lid of his lunch tin. Nell and Joe left a survey peg at the creek in 1957.
+
+## Visitors and Winifred (v1.5, `js/weeks/`)
+- They come through once in twelve weeks and stay at the Galah. None of them lives here, so none counts in the forty-one.
+- **Odette** travels with eleven hives. **Bernard Tull** tunes pianos, gates and bells. **Marguerite** runs the smallest circus in the world. **Gordon** drives Wrong Turn Coach Tours, thirty-one passengers. **Ferdie** sharpens things from a bicycle. **Captain Ida Plume** flies a balloon and can't always land it.
+- **Mr Percival Locke** is from the Department of Maps, which says the town isn't there. **Dr Yasmin** has a telescope on a caravan. **Luigi** is the barber, of Luigi & Sons. **Walter** finds water whether he wants to or not. **The Flat Battery** is a brass band whose bus won't start. **Harriet** drives the travelling library.
+- **Winifred Abernathy** (Miss) works in the Sorting Room at the post office in Port Halcyon, where the town's undeliverable post sat on a shelf for sixty years because no map had the town on it. She sends it on, a parcel at a time, and stays a friend. She has never lived here. Her notes, in order, are in `js/weeks/parcels.js`.

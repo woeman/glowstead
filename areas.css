@@ -1,4 +1,4 @@
-/* v1.5: further out. The map, the trip and the screens for the creek, the mine and the lake. Loaded last. */
+/* v1.6: further out. The map, the trip and the screens for the creek, the mine and the lake. Loaded last. */
 .away-bar[hidden] { display: none; }
 .away .hud-bottom:not(.away-bar), .away .cam-ctrl, .away #showcaseBtn, .away #tags { display: none; }
 .away-bar .act { position: relative; }

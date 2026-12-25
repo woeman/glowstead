@@ -66,17 +66,20 @@ export const nextStepLevel = (L) => STEPS.find((x) => x > L) || null;
 export const running = (s, k) => level(s, k) > 0 && !s.works.off[k];
 const perk = (s, id) => LINE.findIndex((x) => x.id === id) < (s.works ? s.works.line : 0);
 
-export const roverRate = (s, L = level(s, 'rover')) => ROVER_TILES * L * doubled(L) * (perk(s, 'sundown') ? 2 : 1);
-export const vanRate = (s, L = level(s, 'van')) => VAN_GOODS * L * doubled(L);
-export const speed = (s) => (1 + DRIP_EACH * level(s, 'drip')) * (perk(s, 'twodog') ? 1.1 : 1) * areaSpeed(s);
+// What this week's visitor and weather add (calendar.js): state.js keeps s.fx up to date as time passes.
+export const fx = (s, k) => (s.fx && s.fx[k]) || 1;
+
+export const roverRate = (s, L = level(s, 'rover')) => ROVER_TILES * L * doubled(L) * (perk(s, 'sundown') ? 2 : 1) * fx(s, 'machines');
+export const vanRate = (s, L = level(s, 'van')) => VAN_GOODS * L * doubled(L) * fx(s, 'machines');
+export const speed = (s) => (1 + DRIP_EACH * level(s, 'drip')) * (perk(s, 'twodog') ? 1.1 : 1) * fx(s, 'grow') * areaSpeed(s);
 export const bounty = (s) => 1 + HEAP_EACH * level(s, 'heap');
-export const plateRate = (s) => 1 + GRILL_EACH * level(s, 'grill');
+export const plateRate = (s) => (1 + GRILL_EACH * level(s, 'grill')) * fx(s, 'plates');
 export const plateBonus = (s) => (perk(s, 'biscuit') ? 2 : 1);
-export const orderBonus = (s) => (perk(s, 'copper') ? 1.25 : 1) * areaOrders(s);
+export const orderBonus = (s) => (perk(s, 'copper') ? 1.25 : 1) * fx(s, 'orders') * areaOrders(s);
 export const windfallBonus = (s) => (perk(s, 'echo') ? 2 : 1);
 // What everything sells for, times this: Mabel's tuning, the towns down the line and a good name.
 export const glow = (s) => TUNE_EACH ** level(s, 'tune') * LINE_GLOW ** (s.works ? s.works.line : 0)
-  * (1 + GOODWILL_EACH * Math.floor(((s.town && s.town.goodwill) || 0) / 100)) * areaGlow(s);
+  * (1 + GOODWILL_EACH * Math.floor(((s.town && s.town.goodwill) || 0) / 100)) * fx(s, 'glow') * areaGlow(s);
 
 export function workCost(s, k, L = level(s, k)) {
   const W = WORKS[k];

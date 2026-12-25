@@ -10,6 +10,7 @@ import { isOpen, hasBuilt, canGrow, AREA_CROPS, ORDER_UNIT } from './areas.js';
 import { good, earn } from './economy.js';
 import { simulate, HOUR } from './state.js';
 import { orderPay, FOLK } from './town.js';
+import { guestNeeds, GUESTS } from './weeks.js';
 
 export { STORIES };
 export const GAP_H = 8; // between one letter and the next, whoever it's from
@@ -20,7 +21,7 @@ export const LETTER_GOODWILL = 3; // for an answer
 export const SPECIAL_GOODWILL = 8; // for a special order
 export const KEEP_SPARKS = 3; // with each keepsake
 
-export const nameOf = (who) => (who === 'nell' ? 'Nell' : FOLK[who].name);
+export const nameOf = (who) => (who === 'nell' ? 'Nell' : (FOLK[who] || GUESTS[who]).name);
 export const chapterOf = (who, n) => STORIES[who].chapters[n - 1];
 export const doneOf = (s, who) => s.town.story.done[who] || 0;
 export const openLetter = (s, who) => s.town.story.open.find((l) => l.who === who) || null;
@@ -116,10 +117,11 @@ export function sendSpecial(s, t, who) {
   s.town.goodwill += SPECIAL_GOODWILL;
   return { reply: chapterOf(who, l.n).thanks, pay, goodwill: SPECIAL_GOODWILL, keep: finish(s, t, l) };
 }
-// Each crop a special order wants, shaped like an order on the board, so planting for one works the same.
+// Each crop a special order or a visiting traveller wants, shaped like an order on the board, so planting for one works the same.
 export function specialNeeds(s) {
   return s.town.story.open.filter((l) => l.goods && l.read)
-    .flatMap((l) => Object.entries(l.goods).map(([id, qty]) => ({ id: `special-${l.who}-${id}`, who: l.who, good: id, qty })));
+    .flatMap((l) => Object.entries(l.goods).map(([id, qty]) => ({ id: `special-${l.who}-${id}`, who: l.who, good: id, qty })))
+    .concat(guestNeeds(s));
 }
 
 // Every keepsake earned so far: [{ who, n, name, text }].

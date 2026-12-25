@@ -14,6 +14,7 @@ import { glow, bounty, dollars, orderBonus, windfallBonus } from './works.js';
 import { orderLine } from './order-lines.js';
 import { areaAdvice, areaFolk, orderableThere, ORDER_UNIT, AREA_CROPS, FURTHER_FOLK } from './areas.js';
 import { storyAdvice, specialNeeds, nameOf } from './story.js';
+import { weekAdvice } from './weeks.js';
 import {
   simulate, dayKey, plant, plantMany, isRipe, hoursLeft, growRate, favoured, book, seasonOf, SEASONS, SEASON_FAVOURS, HOUR, DAY,
 } from './state.js';
@@ -507,6 +508,8 @@ export function advice(s, t) {
   out.push(...further.first);
   const post = storyAdvice(s);
   out.push(...post.first); // letters come a few a day, so they can't crowd out the orders
+  const week = weekAdvice(s, t);
+  out.push(...week.first);
   if (ready) add('deliver', `${FOLK[ready.who].name}’s order is sitting in the crate. ${ready.qty} ${good(ready.good).name}, ${dollars(orderPay(s, ready))}.`, 'Deliver it', 'deliver', { order: ready.id });
   if (build && ready && !T.built.stall) add(...build);
   const ripe = F.filter(isRipe).length;
@@ -547,7 +550,7 @@ export function advice(s, t) {
     if (m) add('cook', `The Galah’s menu is empty and we can do a ${m.name}.`, 'Cook it', 'cook', { pot: m.pot });
     else if (CROP_ORDER.filter((id) => !CROPS[id].prize && (s.crate[id] || 0) >= PER_POT).length >= 2) add('pot', 'Dot’s grill is cold. Chuck three things in a pot and see what happens.', 'To the kitchen', 'tab', { tab: 'kitchen' });
   }
-  out.push(...post.later, ...further.later);
+  out.push(...post.later, ...week.later, ...further.later);
   const seeds = CROP_ORDER.reduce((a, id) => a + (s.seeds[id] || 0), 0);
   if (empties >= 6 && empties > (crew.picks || 0) && seeds >= 4) add('fill', `${empties} tiles are still grass and there’s ${plural(seeds, 'seed')} in the tin.`, 'Plant more', 'plant');
   if (has(s, 'bench') && T.sparks >= 2) {

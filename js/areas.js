@@ -1,4 +1,4 @@
-// Further out (v1.5): opening the three places, growing and picking there, their buildings and their
+// Further out (v1.6): opening the three places, growing and picking there, their buildings and their
 // secrets, and what Nell says about them. The words are in areas-data.js, the save in areas-state.js.
 // Pure logic, no DOM and no 3D, tested in tests/areas.test.mjs. Every action simulates to t first.
 import { AREAS, AREA_IDS, AREA_CROPS, AREA_CROP_IDS, FURTHER_FOLK, KEEPS, START_BEDS, buildOf, secretOf } from './areas-data.js';

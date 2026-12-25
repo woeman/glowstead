@@ -1,4 +1,4 @@
-// The six who live further out (v1.5): Tilly and Reg at the creek, Nance and Albie down the mine, Flo and
+// The six who live further out (v1.6): Tilly and Reg at the creek, Nance and Albie down the mine, Flo and
 // Ned at the salt lake. Six chapters each. area: they write once that place is open. there: a building
 // there that has to be up first. The rest is as in index.js; the facts are in docs/stories.md.
 export const tilly = {

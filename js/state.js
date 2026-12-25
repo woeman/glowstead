@@ -2,9 +2,10 @@
 // Pure logic: no DOM here, so it can be tested in Node.
 import { CROPS, STRAYS } from './crops.js';
 import { emptyTown, cleanTown, studyForTown, dropIn, FOCUS_PER_ANSWER } from './town-state.js';
-import { emptyWorks, cleanWorks, running, speed, bounty, glow, plateRate, plateBonus } from './works.js';
 import { emptyAreas, cleanAreas, bringHome } from './areas-state.js';
+import { emptyWorks, cleanWorks, running, speed, bounty, glow, plateRate, plateBonus, fx } from './works.js';
 import { spellKind } from './weather.js';
+import { EPOCH, weekFx } from './calendar.js';
 import { circumstances, lookForStray } from './strays.js';
 import { FIELD_COUNT, FIELD_POS, FROM_LAYOUT_5, layout6Square, layout7Square, LAYOUT_7_COUNT, tileAtSquare, cleanSplits, setSplits, PADDOCKS, SPLITS } from './farmland.js';
 
@@ -43,7 +44,7 @@ const KEY = 'glowstead-save-v1';
 // The game's clock. devOffset is only ever changed by the time-travel tool.
 // ---- The farm economy (v1.1). Weeks and seasons are the same for everyone, so a class shares them. ----
 export const WEEK = 7 * DAY;
-export const EPOCH = Date.UTC(2026, 0, 4, 13); // Monday 5 January 2026, midnight in Sydney
+export { EPOCH }; // Monday 5 January 2026, midnight in Sydney
 export const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
 export const START_CASH = 150;
 export const STORM_RATE = 0.5; // a dust storm halves growth while it blows
@@ -253,7 +254,7 @@ function serveMenu(s, h, t, result) {
   if (!menu || !menu.length) return;
   const help = running(s, 'grill');
   for (const d of menu) {
-    d.prog = (d.prog || 0) + (h * (help ? plateRate(s) : 1)) / PLATE_H;
+    d.prog = (d.prog || 0) + (h * (help ? plateRate(s) : fx(s, 'plates'))) / PLATE_H;
     let n = 0;
     restock(s, d);
     while (d.left > 0 && d.prog >= 1 - 1e-9) {
@@ -315,6 +316,7 @@ export function simulate(s, t) {
     const h = (b - a) / HOUR;
     const storm = s.hazards !== false && spellKind(spell) === 'storm';
     const rate = storm ? STORM_RATE : 1;
+    s.fx = weekFx(s, a); // what this week's visitor and weather are doing (works.js reads it)
     let growing = false;
     for (const where of ['plots', 'fields']) list(s, where).forEach((p) => {
       if (!p.crop) return;
@@ -363,6 +365,7 @@ export function simulate(s, t) {
 
   // The flying fox, the skips and the land yacht, if they're up (areas-state.js).
   result.further = bringHome(s, t, bounty(s));
+  s.fx = weekFx(s, t);
   s.fuel = FUEL_MAX_H;
   weekly(s, t, result);
   s.lastSim = t;
@@ -614,7 +617,7 @@ export function yieldOf(s, i, where = 'fields', t) {
   const pest = t != null && pestFamily(t) === c.family ? 0.7 : 1;
   const tractor = s.econ && s.econ.tractor ? 1 : 0;
   if (c.prize) return 1;
-  return Math.max(1, Math.round(c.yield * (1 + 0.15 * ((p.traits && p.traits.big) || 0)) * (p.soil || 1) * (herb ? 1.25 : 1) * pest * bounty(s))) + tractor;
+  return Math.max(1, Math.round(c.yield * (1 + 0.15 * ((p.traits && p.traits.big) || 0)) * (p.soil || 1) * (herb ? 1.25 : 1) * pest * bounty(s) * fx(s, 'harvest'))) + tractor;
 }
 
 // Soil after a crop of this family: the same family twice wears it, a change rests it,
@@ -661,7 +664,7 @@ export function reap(s, i, t, where = 'fields', byMachine = false) {
     // Now and then a plant leaves a spark behind: what the splicing bench runs on. The very first
     // harvest always does. Brighter strains and the boot workshop make them likelier.
     if (!byMachine) {
-      const chance = (0.04 + 0.015 * ((p.traits && p.traits.bright) || 0)) * (T.built.boots ? 2 : 1);
+      const chance = (0.04 + 0.015 * ((p.traits && p.traits.bright) || 0)) * (T.built.boots ? 2 : 1) * fx(s, 'sparks');
       // Each one found today makes the next less likely, so a full farm isn't an avalanche of them.
       const day = Math.floor(t / DAY);
       if (T.sparkDay !== day) { T.sparkDay = day; T.sparkN = 0; }

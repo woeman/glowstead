@@ -1,4 +1,4 @@
-// Further out (v1.5): the map of the three places, the trip out and back, and everything on the screen
+// Further out (v1.6): the map of the three places, the trip out and back, and everything on the screen
 // while you're there: a bar along the bottom in place of the farm's, a tag over each bed, and one sheet
 // with the beds, the next building and what there is to find. The rules are in areas.js and the places
 // themselves in js/world/areas/. `ctx` is what it needs from main.js.

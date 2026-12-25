@@ -250,7 +250,7 @@ function edition(dayIndex, { latest, weather, farm }) {
   const fuelLine = latest && farm && typeof farm.fuelH === 'number'
     ? 'Mabel: humming'
     : 'Mabel: humming';
-  const wxText = latest && weather ? WX[weather] || WX.clear : WX[['clear', 'fair', 'clear', 'overcast', 'haze'][Math.floor(R() * 5)]];
+  const wxText = latest && weather ? WX[weather] || (ODD[weather] && `${ODD[weather].name}. ${ODD[weather].quip}`) || WX.clear : WX[['clear', 'fair', 'clear', 'overcast', 'haze'][Math.floor(R() * 5)]];
 
   return `<section class="np-ed${latest ? ' np-latest' : ''}">
     <div class="np-edbar"><span>${esc(dateStr)}</span><span>No. ${issue}</span><span>${latest ? 'TODAY’S EDITION' : 'BACK ISSUE'}</span></div>

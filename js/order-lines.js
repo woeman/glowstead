@@ -110,7 +110,7 @@ export const ORDER_LINES = {
     'The timetable has a footnote now. The footnote says “bring an appetite”. I’ll need to back that up.', 'Student group. They’ve missed breakfast, and I suspect several of them have missed Tuesday.', 'I’m obliged to report that the biscuits have run out. The report’s in triplicate.', 'Platform sale! For charity. The charity’s the platform.',
     'They want samples. I’ve told them they’ll want more than samples.', 'A small box, for the lady who reinstates things. No note. She’ll know.', 'Loaded by four, whistle at nine past, away at ten. I do love a day with a shape to it.', 'Yours is the best-kept freight on the line. I tell every train. I tell some of them twice.',
   ],
-  // ---- the six who live further out (v1.5): twenty each, as they don't write as often
+  // ---- the six who live further out (v1.6): twenty each, as they don't write as often
   tilly: [
     'The biscuit tin’s light, and so’s the punt. I can’t have both.', 'There’s a queue. It’s two people, but they’re standing in a line.', 'I’ve promised a hot lunch at the halfway mark.', 'A family of five’s coming. That’s forty-five minutes, if I do them one at a time, and I will.',
     'It’s for ballast, and then it’s for tea.', 'Somebody stepped over yesterday. I want to show them what they missed.', 'I’m doing a dinner cruise. It’s twenty-seven minutes. We go round again.', 'The kelpie’s got a season ticket and she expects catering.',

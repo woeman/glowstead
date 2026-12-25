@@ -1,0 +1,34 @@
+/* What's on (js/weeks-ui.js): travellers, odd weather, the Show and parcels. Built on town.css. */
+.wk-face { border-radius: 12px; }
+.wk-box { flex: none; position: relative; width: 38px; height: 32px; border-radius: 4px; background: linear-gradient(90deg, transparent 44%, #f2e2bd 44% 56%, transparent 56%), linear-gradient(transparent 44%, #f2e2bd 44% 56%, transparent 56%), linear-gradient(160deg, #c08a50, #8f5f33); box-shadow: inset 0 -4px 8px rgba(0, 0, 0, 0.28); }
+.wk-box.open { background: linear-gradient(160deg, #7a4f2a, #4d3119); box-shadow: inset 0 5px 0 #c08a50, 0 0 18px rgba(200, 255, 130, 0.75); }
+.wk-sky { display: grid; gap: 5px; padding: 12px 13px; border-radius: 16px; border: 1px solid var(--line); background: var(--wash); line-height: 1.35; }
+.wk-sky.on { border-color: rgba(160, 210, 255, 0.55); background: linear-gradient(170deg, rgba(110, 160, 230, 0.2), rgba(255, 170, 210, 0.12)); }
+.wk-sky b { font: 700 18px/1.2 var(--head); }
+.wk-sky small { font-size: 13px; color: var(--cream-dim); }
+.wk-class { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.wk-class .chips { margin-top: 9px; }
+.wk-row { display: flex; align-items: center; gap: 11px; }
+.wk-row > div { flex: 1; min-width: 0; line-height: 1.25; }
+.wk-row b { display: block; font: 700 16.5px/1.2 var(--head); }
+.wk-row span { font-size: 13.5px; color: var(--cream-dim); }
+.wk-row img, .wk-row .wk-plate { flex: none; width: 46px; height: 46px; border-radius: 50%; object-fit: cover; }
+.wk-row .wk-plate { display: grid; place-items: center; border: 2px dashed var(--line-2); font: 700 20px/1 var(--head); }
+.wk-note { margin: 6px 0 10px; padding: 11px 13px; border-radius: 6px; background: #e9dcbf; color: #2c2015; font: italic 400 16px/1.45 'Courier Body', Georgia, serif; }
+.wk-note p { margin: 0 0 7px; color: inherit; font: inherit; }
+.wk-ros { flex: none; position: relative; display: grid; place-items: center; width: 38px; height: 38px; margin-bottom: 9px; border-radius: 50%; font: 700 16px/1 var(--head); font-style: normal; color: #fff; background: radial-gradient(circle, var(--r2) 0 42%, var(--r) 44%); box-shadow: 0 0 0 3px var(--r2), 0 0 0 6px var(--r); }
+.wk-ros::after { content: ''; position: absolute; z-index: -1; top: 30px; width: 20px; height: 20px; background: linear-gradient(90deg, var(--r) 44%, transparent 44% 56%, var(--r) 56%); }
+.wk-ros.blue { --r: #2f62b8; --r2: #5b8fe6; } .wk-ros.red { --r: #a8302c; --r2: #d85a50; }
+.wk-ros.yellow { --r: #c08a1c; --r2: #e0b040; } .wk-ros.green { --r: #4a7a3c; --r2: #74a860; }
+.wk-ros.none { --r: transparent; --r2: rgba(255, 240, 210, 0.12); opacity: 0.7; }
+.wk-board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px 8px; padding: 14px 0; isolation: isolate; }
+.wk-board div { display: grid; justify-items: center; gap: 8px; text-align: center; font-size: 13px; line-height: 1.2; }
+.wk-res { margin: 14px 0; padding-bottom: 8px; border-bottom: 1px dashed rgba(90, 60, 25, 0.45); isolation: isolate; }
+.wk-res .wk-row { gap: 16px; padding: 4px 6px; }
+.lt .wk-row span { color: var(--soft); font: 600 14.5px/1.3 var(--plate); }
+.lt .wk-res p { margin: 6px 0 8px; font-style: italic; }
+.wk-res ol { margin: 0; padding: 0; list-style: none; font: 500 14px/1.3 var(--plate); }
+.wk-res li { display: flex; justify-content: space-between; gap: 10px; padding: 4px 8px; border-radius: 6px; }
+.wk-res li.me { background: rgba(110, 160, 60, 0.3); font-weight: 700; }
+.wk-res li i { font: 400 14px/1.3 var(--mono); }
+.tw-tabs + .wk-parcel, .tw-tabs + * > .wk-parcel:first-child { margin-top: 12px; }

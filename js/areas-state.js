@@ -1,4 +1,4 @@
-// What the save keeps about the places further out (v1.5), the clock their beds run on, and the four
+// What the save keeps about the places further out (v1.6), the clock their beds run on, and the four
 // ways they help the farm. Kept apart from areas.js so state.js, works.js and economy.js can use it
 // without a circle of imports.
 import { AREAS, AREA_IDS, AREA_CROPS, AREA_BEDS, START_BEDS, KEEPS } from './areas-data.js';

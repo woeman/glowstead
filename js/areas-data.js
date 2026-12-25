@@ -1,4 +1,4 @@
-// Further out (v1.5): three places past the farm, each with its own crops, people, buildings and
+// Further out (v1.6): three places past the farm, each with its own crops, people, buildings and
 // secrets. This file is only the words and numbers, with no imports, so anything can use it.
 // The rules are in areas.js, the screens in areas-ui.js and the places themselves in js/world/areas/.
 // Facts about the people are in docs/stories.md.
