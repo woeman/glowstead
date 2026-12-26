@@ -161,9 +161,9 @@ const weather = {
 const crops = {
   title: 'Things that glow', farm: 'late', shots: [
     { s: 12, t: 500, hour: [17.6, 18.4], weather: 'fair', fov: 40, path: [[-18.6, 1.6, 19.4, -14, 0.6, 8], [-10, 1.8, 20.4, -12, 0.6, 8]] },
-    portrait(0, 0, 'lantern', { hour: 18.2 }), portrait(1, 0, 'discogourd', { hour: 17.9 }), portrait(2, 2, 'duskspud', { hour: 18 }),
-    portrait(1, 2, 'cometgourd', { hour: 17.9 }), portrait(2, 2, 'sparkbeet', { hour: 18.7 }), portrait(1, 0, 'torchcarrot', { hour: 19 }),
-    portrait(1, 1, 'milkyway', { hour: 19.6, r: 7 }), portrait(0, 1, 'aurora', { hour: 20.6, s: 9 }),
+    portrait(0, 0, 'lantern', { hour: 18.2 }), portrait(1, 0, 'discogourd', { hour: 17.9 }), portrait(0, 0, 'duskspud', { hour: 18 }),
+    portrait(1, 2, 'cometgourd', { hour: 17.9 }), portrait(1, 2, 'sparkbeet', { hour: 18.7 }), portrait(1, 0, 'torchcarrot', { hour: 19 }),
+    portrait(1, 1, 'milkyway', { hour: 18.8, r: 7 }), portrait(0, 1, 'aurora', { hour: 20.6, s: 9 }),
     { s: 16, hour: [21, 22], weather: 'clear', fov: 42, act: (s) => { fill(s, GLOW_MIX); return null; }, path: [[-34, 15, 24, -8, 0, 0], [-8, 17, 34, 2, 0, -4], [20, 20, 34, 6, 0, -8]] },
   ],
 };
@@ -277,7 +277,7 @@ const dawn = {
 const mainStreet = {
   title: 'Main Street', farm: 'day', shots: [
     { s: 14, t: 1500, hour: [16.4, 16.8], weather: 'fair', flat: true, fov: 46, path: [roadKey(-24, 1.7, 13), roadKey(-44, 1.8, 13), roadKey(-60, 1.8, 13)] },
-    { s: 12, hour: [16.9, 17.2], weather: 'fair', flat: true, fov: 46, path: [roadKey(-60, 1.8, 13), roadKey(-84, 1.8, 13)] },
+    { s: 12, hour: [16.9, 17.2], weather: 'fair', flat: true, fov: 46, path: [roadKey(-82, 1.9, -13), roadKey(-62, 1.9, -13)] },
   ],
 };
 
