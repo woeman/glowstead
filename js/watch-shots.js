@@ -9,7 +9,7 @@ import {
 } from './watch-farm.js';
 import { SITES } from './world/town.js';
 import { HOARDINGS, roadX } from './watch-ads.js';
-import { HOUR as H } from './state.js';
+import { nextShow } from './weeks.js';
 
 export const FARMS = {
   first: firstFarm,
@@ -136,7 +136,7 @@ const town = {
 const galah = {
   title: 'The Galah, after dark', farm: 'late', shots: [
     { s: 11, t: 300, hour: [18.9, 19.6], weather: 'fair', fov: 40, path: [[8, 1.6, -13.4, -1, 2.6, -25], [2, 1.5, -14.4, -1.4, 2.6, -25]] },
-    { s: 9, hour: 20.4, weather: 'fair', cut: true, fov: 34, path: [[3.6, 1.7, -20.2, 5.6, 4.6, -23.6], [2.4, 1.9, -19.6, 5.2, 4.8, -23.6]] },
+    { s: 9, hour: 20.4, weather: 'fair', cut: true, fov: 34, path: [[-3.6, 1.5, -13.4, -8.6, 4.6, -21.8], [-5.0, 1.7, -14.6, -8.6, 5.0, -21.8]] },
     { s: 9, hour: 20.6, weather: 'fair', cut: true, fov: 38, path: [[-7.2, 1.5, -20.4, -1.6, 1.9, -25.6], [-4.4, 1.6, -19.6, -0.6, 1.9, -25.6]] },
     { s: 9, hour: 21, weather: 'fair', cut: true, fov: 38, path: [[-4.6, 1.3, -9.6, -0.9, 0.6, -12.9], [-3.8, 1.4, -15.4, -0.9, 0.7, -12.9]] },
     { s: 9, hour: 21.2, weather: 'fair', cut: true, fov: 38, path: [[6.6, 1.5, -13.2, 2.85, 1.4, -16.6], [5.4, 1.6, -19.0, 2.85, 1.4, -16.6]] },
@@ -160,12 +160,12 @@ const weather = {
 };
 const crops = {
   title: 'Things that glow', farm: 'late', shots: [
-    { s: 12, t: 500, hour: [19.0, 20.2], weather: 'clear', fov: 40, path: [[-18.6, 1.6, 17, -14, 0.6, 8], [-10, 1.8, 18.6, -12, 0.6, 8]] },
-    portrait(0, 0, 'lantern'), portrait(0, 1, 'aurora', { hour: 20.6 }), portrait(1, 0, 'discogourd', { hour: 20.8 }),
-    portrait(1, 1, 'milkyway', { hour: 21 }), portrait(1, 2, 'cometgourd', { hour: 21 }), portrait(5, 1, 'moonbasil', { hour: 21.2 }),
-    portrait(3, 2, 'nightcap', { hour: 21.4 }), portrait(6, 2, 'littlesun', { hour: 21.6 }), portrait(5, 0, 'chandelier', { hour: 21.8 }),
-    portrait(2, 2, 'sparkbeet', { hour: 22 }), portrait(0, 2, 'lighthouse', { hour: 22.2 }),
-    { s: 16, hour: [22.4, 23.2], weather: 'clear', fov: 42, path: [[-30, 6, 18, -8, 0, 0], [-8, 9, 25, 2, 0, -4], [18, 12, 27, 8, 0, -8]] },
+    { s: 12, t: 500, hour: [17.6, 18.4], weather: 'fair', fov: 40, path: [[-18.6, 1.6, 19.4, -14, 0.6, 8], [-10, 1.8, 20.4, -12, 0.6, 8]] },
+    portrait(0, 0, 'lantern', { hour: 18.4 }), portrait(1, 0, 'discogourd', { hour: 18.4 }), portrait(1, 2, 'cometgourd', { hour: 18.5 }),
+    portrait(3, 2, 'nightcap', { hour: 18.5 }), portrait(6, 2, 'littlesun', { hour: 18.4, up: 1.5, look: 1.0, r: 4 }), portrait(2, 2, 'sparkbeet', { hour: 18.8 }),
+    portrait(5, 0, 'chandelier', { hour: 18.7 }), portrait(1, 0, 'torchcarrot', { hour: 19 }), portrait(0, 2, 'lighthouse', { hour: 18.8, r: 3.4 }),
+    portrait(5, 1, 'moonbasil', { hour: 19.4 }), portrait(1, 1, 'milkyway', { hour: 20 }), portrait(0, 1, 'aurora', { hour: 20.6 }),
+    { s: 16, hour: [21, 22], weather: 'clear', fov: 42, act: (s) => { fill(s, GLOW_MIX); return null; }, path: [[-30, 6, 18, -8, 0, 0], [-8, 9, 25, 2, 0, -4], [18, 12, 27, 8, 0, -8]] },
   ],
 };
 const creek = {
@@ -198,19 +198,21 @@ const lake = {
 };
 const forest = {
   title: 'Where things don’t stop', farm: 'late', shots: [
-    { s: 12, t: 700, hour: [16.8, 17.6], weather: 'fair', fov: 42, path: [[31, 2.0, -7, 40, 3.2, -2.6], [35, 1.9, -4, 44, 3.6, -2.5]] },
-    { s: 16, hour: [17.6, 19.2], weather: 'fair', walk: true, fov: 48, path: [[40.5, 1.6, -2.5, 47, 3.4, -2.6], [46, 1.6, -2.4, 53, 4.4, -2.0], [52, 1.7, -2.5, 60, 5, -3]] },
-    { s: 12, hour: 20.4, weather: 'clear', cut: true, fov: 52, path: [[50, 1.2, -2.4, 48, 7, -8], [50.4, 1.2, -2.4, 53, 7.4, 3]] },
-    { s: 14, hour: [20.8, 21.6], weather: 'clear', fov: 42, path: [[30, 8, -22, 51, 2, 0], [27, 10, -6, 51, 2, 0], [32, 11, 14, 51, 2, 0]] },
+    { s: 12, t: 700, hour: [8.2, 8.7], weather: 'fair', fov: 42, path: [[31, 2.0, -7, 40, 3.2, -2.6], [35, 1.9, -4, 44, 3.6, -2.5]] },
+    { s: 16, hour: [8.8, 9.6], weather: 'fair', walk: true, fov: 50, path: [[40.5, 1.6, -2.5, 47, 3.0, -2.6], [46, 1.6, -2.4, 53, 3.4, -2.0], [52, 1.7, -2.5, 60, 3.8, -3]] },
+    { s: 11, hour: [17.9, 18.3], weather: 'fair', fov: 48, path: [[44.6, 1.3, -2.4, 50, 5.2, -7], [46.4, 1.3, -2.4, 52, 5.6, 1]] },
+    { s: 14, hour: [18.3, 19.0], weather: 'fair', fov: 42, path: [[30, 8, -22, 51, 2, 0], [27, 10, -6, 51, 2, 0], [32, 11, 14, 51, 2, 0]] },
   ],
 };
+// The show ground is only up in the week of the Show, so this goes to that Saturday's eve.
+const SHOW_T = (nextShow(START + 800 * HOUR).at - START) / HOUR - 40;
 const show = {
   title: 'Somebody’s in town', farm: 'late', shots: [
-    { s: 9, t: 800, hour: [16.6, 17], weather: 'fair', fov: 38, path: [[-17.4, 2.2, -38.6, -8.4, 1.9, -43.4], [-18, 2.0, -43.6, -8.4, 1.9, -43.4]], act: guest('circus') },
-    { s: 9, hour: [17.4, 17.8], weather: 'fair', fov: 38, path: [[-18, 2.0, -47.4, -8.4, 1.9, -43.4], [-17.4, 2.2, -42.0, -8.4, 1.9, -43.4]], act: guest('ferdie') },
-    { s: 9, hour: [18.2, 18.7], weather: 'fair', fov: 38, path: [[-17.4, 2.2, -38.6, -8.4, 2.2, -43.4], [-18, 2.0, -43.6, -8.4, 2.2, -43.4]], act: guest('band') },
-    { s: 13, hour: [18.9, 19.8], weather: 'fair', fov: 44, path: [[-31, 2.2, -24, -43, 3.2, -42], [-38, 2.0, -23, -43.4, 3.4, -42]] },
-    { s: 12, hour: 20.6, weather: 'clear', fov: 42, path: [[-46, 1.8, -27, -43, 3.6, -42], [-41, 1.9, -28, -43, 3.6, -42]] },
+    { s: 9, t: 800, hour: [8.6, 9], weather: 'fair', fov: 42, path: [[-15.4, 2.0, -40.2, -8.4, 1.7, -43.4], [-16, 1.9, -43.6, -8.4, 1.7, -43.4]], act: guest('circus') },
+    { s: 9, hour: [9.2, 9.6], weather: 'fair', fov: 42, path: [[-16, 1.9, -46.6, -8.4, 1.7, -43.4], [-15.4, 2.0, -42.4, -8.4, 1.7, -43.4]], act: guest('ferdie') },
+    { s: 9, hour: [10, 10.5], weather: 'fair', fov: 42, path: [[-15.4, 2.0, -40.2, -8.4, 2.0, -43.4], [-16, 1.9, -43.6, -8.4, 2.0, -43.4]], act: guest('band') },
+    { s: 14, t: SHOW_T, hour: [16.8, 17.6], weather: 'fair', fov: 44, path: [[-31, 2.2, -24, -43, 3.2, -42], [-38, 2.0, -23, -43.4, 3.4, -42]] },
+    { s: 13, hour: [18.4, 19.2], weather: 'fair', fov: 42, path: [[-46, 1.8, -27, -43, 3.6, -42], [-41, 1.9, -28, -43, 3.6, -42]] },
   ],
 };
 function guest(id) { return (s) => { const W = s.town.wk; W.on = true; W.guests = [{ id, at: s.clock, met: false, done: false }]; return null; }; }
@@ -227,7 +229,7 @@ const harvestHome = {
 const goodnight = {
   title: 'Goodnight', farm: 'late', shots: [
     { s: 14, t: 1000, hour: [18.2, 19.4], weather: 'fair', fov: 38, act: (s) => { fill(s, GLOW_MIX); return null; }, path: [[4.6, 1.5, 4.6, 11.6, 2.2, -8.4], [8.4, 1.7, 3.6, 12, 2.4, -8.8]] },
-    { s: 12, hour: 20.4, weather: 'clear', fov: 36, path: [[2.6, 1.3, 1.4, 6.05, 1.2, 1.2], [3.4, 1.35, 3.4, 6.05, 1.1, 1.3]] },
+    { s: 12, hour: 19.1, weather: 'fair', fov: 36, path: [[2.6, 1.3, 1.4, 6.05, 1.2, 1.2], [3.4, 1.35, 3.4, 6.05, 1.1, 1.3]] },
     { s: 26, hour: [20.8, 22.6], weather: 'clear', fov: 44, path: [[3, 4, 22, 2, 1, -6], [3, 18, 36, 2, 0, -8], [3, 30, 52, 2, 16, -40]] },
   ],
 };
@@ -256,8 +258,8 @@ const strollTown = {
 };
 const strollForest = {
   title: 'Past the gate', farm: 'late', shots: [
-    { s: 16, t: 1200, hour: [19.6, 20.2], weather: 'clear', walk: true, flat: true, fov: 50, path: [[33, 1.62, -4.6, 41, 2.8, -2.8], [40.4, 1.62, -2.6, 48, 3.6, -2.5]] },
-    { s: 26, hour: [20.4, 21.4], weather: 'clear', walk: true, flat: true, fov: 52, path: [[42, 1.62, -2.5, 49, 4.4, -4], [48, 1.62, -2.5, 54, 4.4, 1], [54, 1.62, -2.5, 60, 5.4, -4]] },
+    { s: 16, t: 1200, hour: [18.2, 18.5], weather: 'fair', walk: true, flat: true, fov: 50, path: [[33, 1.62, -4.6, 41, 2.8, -2.8], [40.4, 1.62, -2.6, 48, 3.6, -2.5]] },
+    { s: 26, hour: [18.6, 19.4], weather: 'fair', walk: true, flat: true, fov: 52, path: [[42, 1.62, -2.5, 49, 4.4, -4], [48, 1.62, -2.5, 54, 4.4, 1], [54, 1.62, -2.5, 60, 5.4, -4]] },
   ],
 };
 // The night shift: the glow, close and wide, from dusk to first light.

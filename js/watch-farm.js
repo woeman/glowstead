@@ -30,7 +30,8 @@ export const strips = (p, n) => sections(p, n);
 export const isTall = (id) => ['tree', 'vine'].includes(CROPS[id].model) || id === 'saltbush' || id === 'rattlebean';
 // The crops that look best, by the hour they look best at.
 export const DAY_MIX = ['wheat', 'saltbush', 'embercorn', 'lantern', 'rattlebean', 'sherbetpea', 'miragemelon', 'fairybread', 'torchcarrot', 'billabonglily', 'sparkbeet', 'duskspud', 'gossipfern', 'matinee', 'cathedral', 'eskymint', 'postcard', 'grandfinal'];
-export const GLOW_MIX = ['lantern', 'discogourd', 'aurora', 'moonbasil', 'milkyway', 'sparkbeet', 'cometgourd', 'littlesun', 'chandelier', 'nightcap', 'lighthouse', 'bluelight', 'torchcarrot', 'thunderbeet', 'nightyam', 'bedside', 'headlight', 'drivein'];
+// After dark the biggest, palest glowers read as flat shapes, so these are the ones that keep their detail.
+export const GLOW_MIX = ['lantern', 'aurora', 'torchcarrot', 'moonbasil', 'sparkbeet', 'wheat', 'milkyway', 'duskspud', 'embercorn', 'discogourd', 'drivein', 'thunderbeet', 'matinee', 'fairybread', 'rattlebean', 'headlight'];
 export function fill(s, mix, k = 1, cut = 3, skip = []) {
   let n = 0;
   const next = (low) => { let id; do id = mix[(n++ * 5) % mix.length]; while (low && isTall(id)); return id; };
@@ -44,7 +45,7 @@ export function raiseTown(s, t, upTo = PROJECTS.length) {
   for (const p of PROJECTS.slice(0, upTo)) build(s, t, p.id);
 }
 export function dress(s, t) { s.cash = 1e7; for (const x of SPOTS) decorate(s, t, x.id, x.suits); }
-export const GIANTS = ['lantern', 'aurora', 'discogourd', 'milkyway', 'nightcap', 'cathedral', 'littlesun', 'sparkbeet', 'moonbasil', 'cometgourd', 'chandelier', 'wheat', 'bedside', 'miragemelon'];
+export const GIANTS = ['lantern', 'aurora', 'discogourd', 'milkyway', 'nightcap', 'cathedral', 'aurora', 'sparkbeet', 'moonbasil', 'cometgourd', 'chandelier', 'wheat', 'embercorn', 'miragemelon'];
 export function plantForest(s, t, n = FOREST_SLOTS) {
   s.town.sparks = 9999; stock(s);
   for (let i = 0; i < n; i++) growGiant(s, t, GIANTS[(i * 5) % GIANTS.length]);
