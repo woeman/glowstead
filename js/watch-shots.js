@@ -161,11 +161,10 @@ const weather = {
 const crops = {
   title: 'Things that glow', farm: 'late', shots: [
     { s: 12, t: 500, hour: [17.6, 18.4], weather: 'fair', fov: 40, path: [[-18.6, 1.6, 19.4, -14, 0.6, 8], [-10, 1.8, 20.4, -12, 0.6, 8]] },
-    portrait(0, 0, 'lantern', { hour: 18.4 }), portrait(1, 0, 'discogourd', { hour: 18.4 }), portrait(1, 2, 'cometgourd', { hour: 18.5 }),
-    portrait(3, 2, 'nightcap', { hour: 18.5 }), portrait(6, 2, 'littlesun', { hour: 18.4, up: 1.5, look: 1.0, r: 4 }), portrait(2, 2, 'sparkbeet', { hour: 18.8 }),
-    portrait(5, 0, 'chandelier', { hour: 18.7 }), portrait(1, 0, 'torchcarrot', { hour: 19 }), portrait(0, 2, 'lighthouse', { hour: 18.8, r: 3.4 }),
-    portrait(5, 1, 'moonbasil', { hour: 19.4 }), portrait(1, 1, 'milkyway', { hour: 20 }), portrait(0, 1, 'aurora', { hour: 20.6 }),
-    { s: 16, hour: [21, 22], weather: 'clear', fov: 42, act: (s) => { fill(s, GLOW_MIX); return null; }, path: [[-30, 6, 18, -8, 0, 0], [-8, 9, 25, 2, 0, -4], [18, 12, 27, 8, 0, -8]] },
+    portrait(0, 0, 'lantern', { hour: 18.2 }), portrait(1, 0, 'discogourd', { hour: 17.9 }), portrait(2, 2, 'duskspud', { hour: 18 }),
+    portrait(1, 2, 'cometgourd', { hour: 17.9 }), portrait(2, 2, 'sparkbeet', { hour: 18.7 }), portrait(1, 0, 'torchcarrot', { hour: 19 }),
+    portrait(1, 1, 'milkyway', { hour: 19.6, r: 7 }), portrait(0, 1, 'aurora', { hour: 20.6, s: 9 }),
+    { s: 16, hour: [21, 22], weather: 'clear', fov: 42, act: (s) => { fill(s, GLOW_MIX); return null; }, path: [[-34, 15, 24, -8, 0, 0], [-8, 17, 34, 2, 0, -4], [20, 20, 34, 6, 0, -8]] },
   ],
 };
 const creek = {
