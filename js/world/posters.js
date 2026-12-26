@@ -136,35 +136,35 @@ function weather(img, seed) {
   return t;
 }
 
+// Each poster is a slightly bowed sheet of paper that waits for its picture to load.
+export function paper(parent, w, h, x, y, z, rz, ad, seed) {
+  const geo = new THREE.PlaneGeometry(w, h, 6, 1);
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin((p.getX(i) / w + 0.5) * Math.PI) * 0.015);
+  geo.computeVertexNormals();
+  const mat = new THREE.MeshStandardMaterial({ color: '#d8c8a8', roughness: 0.92, alphaTest: 0.5, transparent: false, side: THREE.FrontSide });
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x, y, z);
+  m.rotation.z = rz;
+  m.receiveShadow = true;
+  m.userData.keep = true;
+  parent.add(m);
+  const img = new Image();
+  img.onload = async () => {
+    await paperReady;
+    mat.map = weather(img, seed);
+    mat.color.set('#ffffff');
+    mat.needsUpdate = true;
+  };
+  img.src = src(ad.file);
+  return m;
+}
+
 export function createPosters(scene, L, heightAt) {
   const day = Math.floor(Date.now() / 86400000);
   const pick = (k) => ADS[(day + k) % ADS.length];
   const timber = new THREE.MeshStandardMaterial({ color: '#4a3a2c', roughness: 0.95 });
   const ply = new THREE.MeshStandardMaterial({ color: '#7a6a54', roughness: 0.95 });
-
-  // Each poster is a slightly bowed sheet of paper that waits for its picture to load.
-  function paper(parent, w, h, x, y, z, rz, ad, seed) {
-    const geo = new THREE.PlaneGeometry(w, h, 6, 1);
-    const p = geo.attributes.position;
-    for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin((p.getX(i) / w + 0.5) * Math.PI) * 0.015);
-    geo.computeVertexNormals();
-    const mat = new THREE.MeshStandardMaterial({ color: '#d8c8a8', roughness: 0.92, alphaTest: 0.5, transparent: false, side: THREE.FrontSide });
-    const m = new THREE.Mesh(geo, mat);
-    m.position.set(x, y, z);
-    m.rotation.z = rz;
-    m.receiveShadow = true;
-    m.userData.keep = true;
-    parent.add(m);
-    const img = new Image();
-    img.onload = async () => {
-      await paperReady;
-      mat.map = weather(img, seed);
-      mat.color.set('#ffffff');
-      mat.needsUpdate = true;
-    };
-    img.src = src(ad.file);
-    return m;
-  }
 
   // A tall roadside hoarding facing the farm, on two posts with a strut, plywood backing.
   const hd = new THREE.Group();

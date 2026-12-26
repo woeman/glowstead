@@ -4,6 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
   <title>Glowstead</title>
+  <script>
+    // ?watch=1: the farm plays itself, on a page of its own (watch.html), so nothing here changes.
+    if (/[?&]watch(=|&|$)/.test(location.search)) location.replace('watch.html' + location.search);
+  </script>
   <meta name="description" content="A cosy farming game about a small farm, a fusion reactor and a town that needs feeding.">
   <meta name="theme-color" content="#14120f">
   <link rel="manifest" href="manifest.webmanifest">

@@ -195,7 +195,9 @@ export function createScene(canvas) {
   const FARM_BOUND = { x0: -36, x1: 62, z0: -84, z1: 21, y1: 3 }; // west to Mabel by the caravan, north to the railway, east to the forest
   let BOUND = FARM_BOUND; // the places further out have their own
   const clampV = new THREE.Vector3();
+  let loose = false; // watch mode (js/watch.js) flies its own camera
   function clampTarget() {
+    if (loose) return;
     clampV.copy(controls.target);
     if (focused && focused.kind === 'show') return; // the show ground is a little past the edge
     controls.target.x = THREE.MathUtils.clamp(controls.target.x, BOUND.x0, BOUND.x1);
@@ -988,5 +990,13 @@ export function createScene(canvas) {
     setWeather: (kind) => { forcedWeather = kind || null; },
   };
   if (window.__glowCam) window.__glowScene = api;
+  // For watch mode only (js/watch.js): the scene to add its roadside hoardings to, a camera free of the
+  // farm's bounds, and the patch of ground the sun's shadows are drawn on.
+  api.film = {
+    scene, camera,
+    free() { loose = true; camMode = 'free'; controls.enabled = false; controls.enableDamping = false; glide = null; },
+    shadowAt(x, z) { SHADOW_CENTRE.set(x, 0, z); sun.target.position.copy(SHADOW_CENTRE); renderer.shadowMap.needsUpdate = true; },
+    memory: () => ({ ...renderer.info.memory }),
+  };
   return api;
 }

@@ -1,0 +1,12 @@
+@font-face { font-family: 'Saira Stencil'; src: url('vendor/fonts/saira-stencil.woff2') format('woff2'); font-display: swap; }
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; cursor: none; }
+#scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+.veil { position: fixed; inset: 0; background: #0b0806; opacity: 0; transition: opacity .55s ease; pointer-events: none; }
+.veil.on { opacity: 1; }
+/* The road out to the creek, the mine and the lake: their picture, while the place is put together. */
+.card { position: fixed; inset: -4%; background: #0b0806 center / cover no-repeat; opacity: 0; transition: opacity .6s ease; pointer-events: none; filter: saturate(.9) contrast(.98); }
+.card.on { opacity: 1; animation: drift 16s linear both; }
+@keyframes drift { from { transform: scale(1.02); } to { transform: scale(1.14) translateX(-1.2%); } }
+.cap { position: fixed; left: max(3.2vw, 18px); bottom: max(5vh, 22px); margin: 0; font: 400 clamp(15px, 1.5vw, 30px)/1.2 'Saira Stencil', 'Saira Stencil One', system-ui, sans-serif; letter-spacing: .06em; color: #f3dfb4; text-shadow: 0 1px 10px rgba(0,0,0,.75), 0 0 2px rgba(0,0,0,.6); opacity: 0; transition: opacity .8s ease; pointer-events: none; }
+.cap.on { opacity: .92; }
+@media (prefers-reduced-motion: reduce) { .card.on { animation: none; } }

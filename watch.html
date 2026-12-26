@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Glowstead, playing itself</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="stylesheet" href="watch.css">
+  <script>
+    // Watch mode never sees or touches the player's farm: storage is swapped for a blank pretend one
+    // before anything else runs.
+    (function () {
+      function blank() { var m = {}; return { getItem: function (k) { return k in m ? m[k] : null; }, setItem: function (k, v) { m[k] = String(v); }, removeItem: function (k) { delete m[k]; }, clear: function () { m = {}; }, key: function (i) { return Object.keys(m)[i] || null; }, get length() { return Object.keys(m).length; } }; }
+      ['localStorage', 'sessionStorage'].forEach(function (n) { try { Object.defineProperty(window, n, { value: blank(), configurable: true }); } catch (e) { window.__noBlank = true; } });
+    })();
+  </script>
+</head>
+<body>
+  <canvas id="scene" aria-label="Glowstead, playing itself"></canvas>
+  <div id="card" class="card" aria-hidden="true"></div>
+  <div id="veil" class="veil on"></div>
+  <p id="cap" class="cap" aria-live="off"></p>
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.module.min.js", "three/addons/": "./vendor/addons/" } }
+  </script>
+  <script type="module" src="js/watch.js"></script>
+</body>
+</html>
