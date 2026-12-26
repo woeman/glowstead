@@ -44,7 +44,7 @@ export function createHoardings(scene) {
       const b = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), bulb); b.position.set(x, mid + 2.29, 0.72); g.add(b);
     }
     const m = paper(g, 2.94, 4.3, 0, mid, 0.0, 0, H.ad, 11 + i * 3);
-    m.material.emissive = new THREE.Color('#ffcf94');
+    m.material.emissive = new THREE.Color('#ffeedd');
     m.material.emissiveIntensity = 0;
     sheets.push(m.material);
     root.add(g);
@@ -54,7 +54,7 @@ export function createHoardings(scene) {
     root,
     night(k) {
       bulb.emissiveIntensity = 0.3 + k * 4;
-      for (const m of sheets) { if (m.map && m.emissiveMap !== m.map) { m.emissiveMap = m.map; m.needsUpdate = true; } m.emissiveIntensity = m.map ? k * 0.42 : 0; }
+      for (const m of sheets) { if (m.map && m.emissiveMap !== m.map) { m.emissiveMap = m.map; m.needsUpdate = true; } m.emissiveIntensity = m.map ? k * 0.6 : 0; }
     },
   };
 }

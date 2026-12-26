@@ -14,9 +14,15 @@ const Q = new URLSearchParams(location.search);
 const TV = Q.get('tv') === '1';
 const $ = (id) => document.getElementById(id);
 const HOMES = new Set(['https://woeman.github.io', location.origin]);
+const OUTER = (() => {
+  if (window.parent === window) return location.origin;
+  if (location.ancestorOrigins && location.ancestorOrigins.length) return location.ancestorOrigins[0];
+  try { return new URL(document.referrer).origin; } catch { return ''; }
+})();
 function tell(msg) {
   const m = { app: 'watch', game: 'glowstead', ...msg };
-  for (const o of HOMES) { try { window.parent.postMessage(m, o); } catch { /* not that page */ } }
+  // Straight to the page we're in, when the browser says which that is; otherwise to either.
+  for (const o of HOMES.has(OUTER) ? [OUTER] : HOMES) { try { window.parent.postMessage(m, o); } catch { /* not that page */ } }
 }
 const ids = Object.keys(STYLES);
 const style = STYLES[Q.get('style')] ? Q.get('style') : ids[Math.floor(Math.random() * ids.length)];
@@ -121,7 +127,7 @@ async function go(chapter, index) {
   busy = true;
   const C = run.chapters[chapter];
   const next = C.shots[index];
-  if (index === 0) tell({ event: 'chapter', title: C.title, chapter: chapter + 1 });
+  if (index === 0 && live) tell({ event: 'chapter', title: C.title, chapter: chapter + 1 });
   const where = next.place || null;
   try {
     state = farm(next.farm || C.farm);

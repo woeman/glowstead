@@ -4,7 +4,7 @@
 // grow: farm hours that pass; act(state, scene): returns what to do each moment, by the game's own rules;
 // cut: cut straight to it instead of fading; place: the creek, the mine or the lake; ads: the hoardings.
 import {
-  firstFarm, townFarm, lateFarm, fill, grown, strips, stock, raiseTown, plantForest, openAreas, DAY_MIX, GLOW_MIX,
+  firstFarm, townFarm, lateFarm, fill, grown, strips, stock, raiseTown, plantForest, openAreas, DAY_MIX, GLOW_MIX, isTall,
   FIELD_POS, PADDOCKS, CROPS, PROJECTS, build, plant, water, harvest, isRipe, simulate, START, HOUR, DAY,
 } from './watch-farm.js';
 import { SITES } from './world/town.js';
@@ -42,7 +42,7 @@ const site = (id) => SITES[id];
 // A place in town going up: the camera drifts across its front while it rises.
 function raising(id, s, d, extra = {}) {
   const [x, z, ry] = site(id);
-  const at = (a, r, up) => [x + Math.sin(ry + a) * r, up, z + Math.cos(ry + a) * r, x, d * 0.22, z];
+  const at = (a, r, up) => [x + Math.sin(ry + a) * r, up, z + Math.cos(ry + a) * r, x, d * (extra.look || 0.29), z];
   return {
     s, farm: 'town', fov: 36, path: [at(0.62, d, d * 0.34), at(0.2, d * 0.86, d * 0.27)],
     act: (S, v) => {
@@ -59,13 +59,16 @@ function raising(id, s, d, extra = {}) {
     ...extra,
   };
 }
-// Close on one crop, low in the rows, turning slowly round it.
-function portrait(p, part, crop, { s = 7, r = 2.1, up = 0.75, look = 0.42, a = 0.4, hour = 20.4, fov = 34, turn = 0.5, ...rest } = {}) {
+// Close on one crop at the south edge of its strip, seen from the lane, turning slowly round it.
+function portrait(p, part, crop, { s = 7, hour = 20.4, fov = 34, turn = 0.5, r, up, look, a = -0.3, ...rest } = {}) {
   const ids = strips(p, 3)[part];
-  const mid = near(...ids.reduce((o, i) => [o[0] + FIELD_POS[i].x / ids.length, o[1] + FIELD_POS[i].z / ids.length], [0, 0]))(ids)[0];
-  const { x, z } = FIELD_POS[mid];
+  const south = Math.max(...ids.map((i) => FIELD_POS[i].r));
+  const row = ids.filter((i) => FIELD_POS[i].r === south).sort((i, j) => FIELD_POS[i].c - FIELD_POS[j].c);
+  const { x, z } = FIELD_POS[row[row.length >> 1]];
+  const tall = isTall(crop);
+  r = r || (tall ? 6 : 2.5); up = up || (tall ? 1.5 : 0.95); look = look || (tall ? 1.7 : 0.5);
   const at = (q, k) => [x + Math.sin(q) * r * k, up, z + Math.cos(q) * r * k, x, look, z];
-  return { s, hour, fov, cut: true, path: [at(a, 1.12), at(a + turn, 0.92)], act: (S) => { grown(S, ids, crop); return null; }, ...rest };
+  return { s, hour, fov, cut: true, path: [at(a, 1.15), at(a + turn, 0.92)], act: (S) => { grown(S, ids, crop); return null; }, ...rest };
 }
 function adShot(i, { s = 6.5, hour = 18.6, d = 5.4, ...rest } = {}) {
   const A = HOARDINGS[i];
@@ -104,7 +107,7 @@ const filling = {
   title: 'Paddock by paddock', farm: 'first', shots: [
     { s: 16, t: 60, hour: [7.4, 8.6], weather: 'clear', fov: 42, path: [[-38, 15, 16, -16, 0, -2], [-20, 20, 24, -6, 0, -6], [6, 24, 30, 6, 0, -8]],
       act: (s, v) => { const m = ['duskspud', 'embercorn', 'lantern', 'wheat', 'sherbetpea', 'fairybread', 'torchcarrot', 'sparkbeet', 'miragemelon']; const out = []; [1, 2, 3].forEach((p, a) => strips(p, 3).forEach((ids, k) => out.push(along(rows(ids), 0.5 + a * 3 + k * 1.2, 7.5, planting(s, v, m[a * 3 + k]))))); return all(...out); } },
-    { s: 16, hour: [8.6, 10], weather: 'clear', fov: 42, path: [[46, 13, 8, 26, 0, -8], [38, 17, -22, 16, 0, -24], [14, 17, -48, 6, 0, -28]],
+    { s: 16, hour: [8.6, 10], weather: 'clear', fov: 42, path: [[46, 13, 8, 26, 0, -8], [40, 19, -24, 18, 0, -20], [18, 22, -52, 8, 0, -24]],
       act: (s, v) => { const m = ['matinee', 'saltbush', 'grandfinal', 'cathedral', 'gossipfern', 'embercorn', 'billabonglily', 'postcard', 'wheat', 'rattlebean', 'lantern', 'sparkbeet']; const out = []; [6, 5, 4, 0].forEach((p, a) => strips(p, 3).forEach((ids, k) => out.push(along(rows(ids), 0.3 + a * 2.6 + k, 7, planting(s, v, m[a * 3 + k]))))); return all(...out); } },
     { s: 18, hour: [10, 34.5], grow: 70, weather: ['clear', 'fair'], flat: true, fov: 42, path: [[3, 27, 36, 2, 0, -8], [-2, 24, 33, 2, 0, -8]] },
     { s: 12, hour: [16.9, 17.6], weather: 'fair', fov: 36, path: [[-17.2, 1.5, 8, -17.2, 0.9, -12], [-17.0, 1.9, -8, -17.2, 1.2, -24]], act: (s) => { fill(s, DAY_MIX, 1); return null; } },
@@ -113,18 +116,18 @@ const filling = {
 };
 const mile = {
   title: 'Advertising mile', farm: 'day', shots: [
-    { s: 15, hour: [17.9, 18.3], weather: 'fair', ads: true, flat: true, fov: 46, path: [roadKey(-80, 1.7, 14), roadKey(-98, 1.8, 14), roadKey(-116, 1.9, 14)] },
-    adShot(0, { hour: 18.3 }), adShot(1, { hour: 18.35 }), adShot(2, { hour: 18.4 }), adShot(3, { hour: 18.5 }), adShot(4, { hour: 18.6 }),
-    { s: 12, hour: [18.6, 19.2], weather: 'fair', ads: true, cut: true, flat: true, fov: 46, path: [roadKey(-122, 1.6, 12), roadKey(-140, 1.8, 12)] },
-    adShot(5, { hour: 19.3 }), adShot(6, { hour: 19.6 }), adShot(7, { hour: 20 }), adShot(8, { hour: 20.4 }), adShot(9, { hour: 21 }),
-    { s: 11, hour: 21.3, weather: 'clear', ads: true, fov: 44, path: [[roadX(-152) + 1, 4, -172, roadX(-120), 3.4, -120], [roadX(-150) + 3, 8, -176, roadX(-110), 3, -110]] },
+    { s: 15, t: 1450, hour: [16.4, 16.9], weather: 'fair', ads: true, flat: true, fov: 46, path: [roadKey(-80, 2.4, 14), roadKey(-98, 2.2, 14), roadKey(-116, 2.6, 14, 2.6)] },
+    adShot(0, { hour: 16.9 }), adShot(1, { hour: 17 }), adShot(2, { hour: 17.1 }), adShot(3, { hour: 17.3 }), adShot(4, { hour: 17.5 }),
+    { s: 12, hour: [17.6, 18.4], weather: 'fair', ads: true, cut: true, fov: 44, path: [[roadX(-116) + 7, 7.5, -112, roadX(-140), 2.4, -140], [roadX(-122) - 3, 5.0, -120, roadX(-146), 3.2, -146]] },
+    adShot(5, { hour: 18.4 }), adShot(6, { hour: 18.8 }), adShot(7, { hour: 19.3 }), adShot(8, { hour: 19.9 }), adShot(9, { hour: 20.6 }),
+    { s: 12, hour: [20.8, 21.4], weather: 'clear', ads: true, fov: 42, path: [[roadX(-84) - 2, 4.2, -84, roadX(-120), 3.6, -122], [roadX(-80) + 4, 7.5, -79, roadX(-120), 3, -120]] },
   ],
 };
 const town = {
   title: 'A town goes up', farm: 'town', shots: [
     { s: 11, t: 200, hour: [7.0, 7.5], weather: 'fair', farm: 'town', fov: 40, path: [[-14, 7, -26, -22, 0.6, -56], [-17, 9, -38, -21, 0.6, -70]] },
     raising('stall', 8, 9, { hour: 8 }), raising('kitchen', 8, 8, { hour: 9.5 }), raising('bench', 8, 12, { hour: 11 }),
-    raising('boots', 8, 12, { hour: 13 }), raising('icecream', 8, 12, { hour: 14.6 }), raising('pump', 8, 15, { hour: 15.6 }),
+    raising('boots', 8, 14, { hour: 13 }), raising('icecream', 8, 14, { look: 0.34, hour: 14.6 }), raising('pump', 8, 19, { look: 0.33, hour: 15.6 }),
     raising('bath', 9, 17, { hour: 16.8 }), raising('hall', 9, 17, { hour: 17.8 }), raising('station', 10, 19, { hour: 18.4 }),
     { s: 16, hour: [18.6, 20.6], weather: 'fair', fov: 44, path: [[-16.6, 1.8, -32, -21, 1.8, -50], [-20, 2.0, -50, -22, 2.0, -70], [-22, 2.4, -66, -17, 2.4, -82]] },
     { s: 12, hour: [20.8, 21.3], weather: 'clear', fov: 42, path: [[4, 16, -90, -20, 0, -60], [-4, 20, -100, -20, 0, -52]] },
@@ -149,10 +152,8 @@ const weather = {
     { s: 10, hour: 14, weather: 'frogs', fov: 38, path: [[-6.8, 1.5, -17.4, -1.4, 2.2, -25.4], [-3.4, 1.6, -16.4, -0.8, 2.2, -25.4]] },
     { s: 11, hour: 9.4, weather: 'fluff', fov: 40, path: [[-17.6, 3.0, -30, -21.5, 1.6, -56], [-19.0, 3.0, -40, -22.5, 1.8, -66]] },
     { s: 10, hour: 7.4, weather: 'toast', fov: 40, path: [[-14, 4, 25, 2, 1.6, -4], [-2, 4.6, 27, 4, 1.6, -6]] },
-    { s: 10, hour: 18.8, weather: 'static', fov: 38, path: [[-24, 2, -14, -33, 3, -8], [-24.6, 2.4, -8, -32, 3, -4]] },
     { s: 10, hour: 17.2, weather: 'encore', fov: 44, path: [[-6, 3.4, 30, 0, 7, -10], [4, 3.6, 31, 2, 7, -10]] },
     { s: 10, hour: 16, weather: 'floss', fov: 42, path: [[30, 3, 22, 8, 5, -6], [20, 3.4, 24, 6, 5, -6]] },
-    { s: 10, hour: 13, weather: 'mirage', fov: 42, path: [[-30, 2.6, 24, 2, 3.4, -10], [-20, 2.8, 26, 2, 3.4, -10]] },
     { s: 12, hour: 22, weather: 'stars', fov: 46, path: [[4, 2, 26, 2, 12, -14], [0, 2.2, 27, 0, 13, -14]] },
     { s: 16, hour: [20.8, 22.4], weather: 'aurora', fov: 48, path: [[-10, 1.8, 24, 2, 11, -14], [2, 2.4, 27, 2, 10, -14], [14, 3.4, 26, 4, 8, -12]] },
   ],
@@ -160,10 +161,10 @@ const weather = {
 const crops = {
   title: 'Things that glow', farm: 'late', shots: [
     { s: 12, t: 500, hour: [19.0, 20.2], weather: 'clear', fov: 40, path: [[-18.6, 1.6, 17, -14, 0.6, 8], [-10, 1.8, 18.6, -12, 0.6, 8]] },
-    portrait(0, 0, 'lantern', { r: 2.8, up: 1.0, look: 0.6 }), portrait(0, 1, 'aurora', { hour: 20.6 }), portrait(1, 0, 'discogourd', { r: 2.8, up: 1.1, look: 0.6, hour: 20.8 }),
-    portrait(1, 1, 'milkyway', { hour: 21 }), portrait(2, 0, 'cometgourd', { r: 2.8, up: 1.0, look: 0.6, hour: 21 }), portrait(2, 1, 'moonbasil', { hour: 21.2 }),
-    portrait(3, 1, 'nightcap', { hour: 21.4 }), portrait(6, 0, 'littlesun', { hour: 21.6 }), portrait(6, 1, 'chandelier', { r: 2.8, up: 1.0, look: 0.6, hour: 21.8 }),
-    portrait(3, 2, 'sparkbeet', { hour: 22 }), portrait(5, 1, 'lighthouse', { r: 2.8, up: 1.1, look: 0.6, hour: 22.2 }),
+    portrait(0, 0, 'lantern'), portrait(0, 1, 'aurora', { hour: 20.6 }), portrait(1, 0, 'discogourd', { hour: 20.8 }),
+    portrait(1, 1, 'milkyway', { hour: 21 }), portrait(1, 2, 'cometgourd', { hour: 21 }), portrait(5, 1, 'moonbasil', { hour: 21.2 }),
+    portrait(3, 2, 'nightcap', { hour: 21.4 }), portrait(6, 2, 'littlesun', { hour: 21.6 }), portrait(5, 0, 'chandelier', { hour: 21.8 }),
+    portrait(2, 2, 'sparkbeet', { hour: 22 }), portrait(0, 2, 'lighthouse', { hour: 22.2 }),
     { s: 16, hour: [22.4, 23.2], weather: 'clear', fov: 42, path: [[-30, 6, 18, -8, 0, 0], [-8, 9, 25, 2, 0, -4], [18, 12, 27, 8, 0, -8]] },
   ],
 };

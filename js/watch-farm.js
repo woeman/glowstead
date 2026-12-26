@@ -27,12 +27,15 @@ export function grown(s, ids, crop, k = 1) {
 }
 export const strips = (p, n) => sections(p, n);
 
+export const isTall = (id) => ['tree', 'vine'].includes(CROPS[id].model) || id === 'saltbush' || id === 'rattlebean';
 // The crops that look best, by the hour they look best at.
 export const DAY_MIX = ['wheat', 'saltbush', 'embercorn', 'lantern', 'rattlebean', 'sherbetpea', 'miragemelon', 'fairybread', 'torchcarrot', 'billabonglily', 'sparkbeet', 'duskspud', 'gossipfern', 'matinee', 'cathedral', 'eskymint', 'postcard', 'grandfinal'];
 export const GLOW_MIX = ['lantern', 'discogourd', 'aurora', 'moonbasil', 'milkyway', 'sparkbeet', 'cometgourd', 'littlesun', 'chandelier', 'nightcap', 'lighthouse', 'bluelight', 'torchcarrot', 'thunderbeet', 'nightyam', 'bedside', 'headlight', 'drivein'];
 export function fill(s, mix, k = 1, cut = 3, skip = []) {
   let n = 0;
-  PADDOCKS.forEach((P) => { if (!skip.includes(P.p)) for (const ids of strips(P.p, cut)) grown(s, ids, mix[(n++ * 5) % mix.length], k); else n += cut; });
+  const next = (low) => { let id; do id = mix[(n++ * 5) % mix.length]; while (low && isTall(id)); return id; };
+  // Nothing tree-high beside the west lanes: that's where the camera walks.
+  PADDOCKS.forEach((P) => { if (!skip.includes(P.p)) for (const ids of strips(P.p, cut)) grown(s, ids, next(P.p >= 1 && P.p <= 3), k); });
 }
 
 // The whole town plan put up properly, in order, paid for in money and crops.
