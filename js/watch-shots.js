@@ -208,9 +208,9 @@ const SHOW_T = (nextShow(START + 800 * HOUR).at - START) / HOUR - 40;
 const show = {
   title: 'Somebody’s in town', farm: 'late', shots: [
     { s: 9, t: 800, hour: [8.6, 9], weather: 'fair', fov: 42, path: [[-15.4, 2.0, -40.2, -8.4, 1.7, -43.4], [-16, 1.9, -43.6, -8.4, 1.7, -43.4]], act: guest('circus') },
-    { s: 9, hour: [9.2, 9.6], weather: 'fair', fov: 42, path: [[-16, 1.9, -46.6, -8.4, 1.7, -43.4], [-15.4, 2.0, -42.4, -8.4, 1.7, -43.4]], act: guest('ferdie') },
+    { s: 9, hour: [9.2, 9.6], weather: 'fair', fov: 42, path: [[-14.2, 1.8, -43.8, -8.4, 1.6, -43.4], [-14.8, 1.9, -40.4, -8.4, 1.6, -43.4]], act: guest('ferdie') },
     { s: 9, hour: [10, 10.5], weather: 'fair', fov: 42, path: [[-15.4, 2.0, -40.2, -8.4, 2.0, -43.4], [-16, 1.9, -43.6, -8.4, 2.0, -43.4]], act: guest('band') },
-    { s: 14, t: SHOW_T, hour: [16.8, 17.6], weather: 'fair', fov: 44, path: [[-31, 2.2, -24, -43, 3.2, -42], [-38, 2.0, -23, -43.4, 3.4, -42]] },
+    { s: 14, t: SHOW_T, hour: [16.8, 17.6], weather: 'fair', fov: 44, path: [[-39, 2.4, -23, -43, 3.4, -42], [-44, 2.0, -25.5, -43.4, 3.6, -42]] },
     { s: 13, hour: [18.4, 19.2], weather: 'fair', fov: 42, path: [[-46, 1.8, -27, -43, 3.6, -42], [-41, 1.9, -28, -43, 3.6, -42]] },
   ],
 };
