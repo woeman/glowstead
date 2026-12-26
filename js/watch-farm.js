@@ -31,10 +31,10 @@ export const isTall = (id) => ['tree', 'vine'].includes(CROPS[id].model) || id =
 // The crops that look best, by the hour they look best at.
 export const DAY_MIX = ['wheat', 'saltbush', 'embercorn', 'lantern', 'rattlebean', 'sherbetpea', 'miragemelon', 'fairybread', 'torchcarrot', 'billabonglily', 'sparkbeet', 'duskspud', 'gossipfern', 'matinee', 'cathedral', 'eskymint', 'postcard', 'grandfinal'];
 // After dark the biggest, palest glowers read as flat shapes, so these are the ones that keep their detail.
-export const GLOW_MIX = ['lantern', 'aurora', 'torchcarrot', 'moonbasil', 'sparkbeet', 'milkyway', 'duskspud', 'embercorn', 'discogourd', 'drivein', 'thunderbeet', 'matinee', 'fairybread', 'rattlebean', 'headlight'];
+export const GLOW_MIX = ['lantern', 'aurora', 'torchcarrot', 'moonbasil', 'sparkbeet', 'discogourd', 'milkyway', 'duskspud', 'embercorn', 'billabonglily', 'drivein', 'thunderbeet', 'matinee', 'fairybread', 'postcard', 'headlight'];
 export function fill(s, mix, k = 1, cut = 3, skip = []) {
   let n = 0;
-  const next = (low) => { let id; do id = mix[(n++ * 5) % mix.length]; while (low && isTall(id)); return id; };
+  const next = (low) => { let id; do id = mix[(n++ * 7) % mix.length]; while (low && isTall(id)); return id; };
   // Nothing tree-high beside the west lanes: that's where the camera walks.
   PADDOCKS.forEach((P) => { if (!skip.includes(P.p)) for (const ids of strips(P.p, cut)) grown(s, ids, next(P.p >= 1 && P.p <= 3), k); });
 }
