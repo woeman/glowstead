@@ -54,7 +54,7 @@ export function createHoardings(scene) {
     root,
     night(k) {
       bulb.emissiveIntensity = 0.3 + k * 4;
-      for (const m of sheets) { if (m.map && m.emissiveMap !== m.map) { m.emissiveMap = m.map; m.needsUpdate = true; } m.emissiveIntensity = m.map ? k * 0.6 : 0; }
+      for (const m of sheets) { if (m.map && m.emissiveMap !== m.map) { m.emissiveMap = m.map; m.needsUpdate = true; } m.emissiveIntensity = m.map ? 0.2 + k * 0.4 : 0; }
     },
   };
 }

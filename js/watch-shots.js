@@ -70,7 +70,7 @@ function portrait(p, part, crop, { s = 7, hour = 20.4, fov = 34, turn = 0.5, r, 
   const at = (q, k) => [x + Math.sin(q) * r * k, up, z + Math.cos(q) * r * k, x, look, z];
   return { s, hour, fov, cut: true, path: [at(a, 1.15), at(a + turn, 0.92)], act: (S) => { grown(S, ids, crop); return null; }, ...rest };
 }
-function adShot(i, { s = 6.5, hour = 18.6, d = 5.4, ...rest } = {}) {
+function adShot(i, { s = 6.5, hour = 18.6, d = 5.8, ...rest } = {}) {
   const A = HOARDINGS[i];
   const mid = A.tall - 2.35;
   const at = (a, r, up, lk = 0) => [A.x + Math.sin(A.ry + a) * r, up, A.z + Math.cos(A.ry + a) * r, A.x, mid + lk, A.z];
